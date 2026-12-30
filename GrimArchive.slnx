@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/adapter/">
+    <Project Path="adapter/Grim.Game.csproj" />
+  </Folder>
+  <Folder Name="/core/">
+    <Project Path="core/Grim.Core.csproj" />
+  </Folder>
+  <Folder Name="/engine/">
+    <Project Path="engine/Grim.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Grim.Tests.csproj" />
+  </Folder>
+</Solution>

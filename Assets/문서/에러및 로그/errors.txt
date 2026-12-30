@@ -1,4 +1,0 @@
-Assets\Script\Unit\Skills\SkillAction_Heal.cs(110,18): error CS1061: 'Unit' does not contain a definition for 'party' and no accessible extension method 'party' accepting a first argument of type 'Unit' could be found (are you missing a using directive or an assembly reference?)
-
-Assets\Script\Unit\Skills\SkillAction_Heal.cs(113,36): error CS1061: 'Unit' does not contain a definition for 'party' and no accessible extension method 'party' accepting a first argument of type 'Unit' could be found (are you missing a using directive or an assembly reference?)
-

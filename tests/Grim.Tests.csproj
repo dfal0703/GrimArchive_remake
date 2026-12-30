@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Grim.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="../core/Grim.Core.csproj" />
+    <Content Include="../resources/data/**" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 지우거나 이름을 바꾼 데이터가 출력 폴더에 남아 시험되지 않게, 복사하기 전에 비운다. -->
+  <Target Name="CleanCopiedData" BeforeTargets="BeforeBuild">
+    <RemoveDir Directories="$(OutDir)data" />
+  </Target>
+</Project>

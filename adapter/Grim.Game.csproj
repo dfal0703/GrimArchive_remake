@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Grim.Adapter</RootNamespace>
+    <AssemblyName>GrimArchive</AssemblyName>
+  </PropertyGroup>
+
+  <!-- 배포용. .NET과 리소스를 모두 담은 exe 하나를 만든다. 콘솔 창은 띄우지 않는다. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputType>WinExe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishDir>$(MSBuildThisFileDirectory)../dist/GrimArchive-$(Version)-win-x64/</PublishDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../core/Grim.Core.csproj" />
+    <ProjectReference Include="../engine/Grim.Engine.csproj" />
+    <Content Include="../resources/**" LinkBase="resources" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 지우거나 이름을 바꾼 데이터가 출력 폴더에 남아 계속 읽히지 않게, 복사하기 전에 비운다. -->
+  <Target Name="CleanCopiedResources" BeforeTargets="BeforeBuild">
+    <RemoveDir Directories="$(OutDir)resources" />
+  </Target>
+</Project>

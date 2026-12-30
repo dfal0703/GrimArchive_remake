@@ -1,0 +1,18 @@
+{
+  "columns": 4,
+  "cell": 256,
+  "footX": 127,
+  "footY": 244,
+  "poses": {
+    "idle": 0,
+    "walk1": 1,
+    "walk2": 2,
+    "ready": 3,
+    "ready2": 4,
+    "ready3": 5,
+    "evade": 6,
+    "fight": 7,
+    "hit": 8,
+    "death": 9
+  }
+}
