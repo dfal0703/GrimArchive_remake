@@ -548,10 +548,13 @@ public sealed class Movement
                 if (rules.Within is not null && _dungeon.DoorAt(cell) != _standingIn)
                     return -1.0;
             }
-            else if ((rules.Within is not null && room != rules.Within && _standingIn?.Joins(room) != true)
-                // 들어가지 않는 방이라도 떠밀려 들어갔으면 걸어 나올 수는 있어야 한다.
-                || (unit.IsHuman && room != unit.Room && game.Territory.IsClosedToHumans(room)))
+            else if (rules.Within is not null && room != rules.Within && _standingIn?.Joins(room) != true)
             {
+                return -1.0;
+            }
+            else if (unit.IsHuman && room != unit.Room && game.Territory.IsClosedToHumans(room))
+            {
+                // 들어가지 않는 방이라도 떠밀려 들어갔으면 걸어 나올 수는 있다.
                 return -1.0;
             }
 
