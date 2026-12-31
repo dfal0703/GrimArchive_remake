@@ -7,7 +7,7 @@ namespace Grim.Core.Units;
 public sealed class Walk
 {
     /// <summary>비스듬한 걸음의 길이(칸).</summary>
-    internal const double Diagonal = 1.4142135f;
+    private const double Diagonal = 1.4142135f;
 
     /// <summary>아군에게 막혀 이만큼 서 있었으면 다른 적을 찾거나 다른 길을 뚫는다(초).</summary>
     private const double StuckSeconds = 1.0;
