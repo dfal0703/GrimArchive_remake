@@ -61,6 +61,9 @@ public sealed class Movement
     private readonly Pathfinder _pathfinder;
     private readonly List<Vector2> _shunned = [];
 
+    /// <summary>길을 내 달라고 이번에 이미 부탁해 본 유닛들.</summary>
+    private readonly HashSet<Unit> _asked = [];
+
     internal Movement(Game game)
     {
         _game = game;
@@ -499,13 +502,20 @@ public sealed class Movement
     /// 길을 내주고 잠시 기다린다. 비켜설 자리가 없으면 뒤로 물러나고, 뒤에 선 아군이 있으면 그 줄도 함께 물러난다.
     /// 그래도 자리가 없으면 거짓이다.
     /// </summary>
+    private bool Yield(Unit unit, Unit passer)
+    {
+        _asked.Clear();
+        return MakeWay(unit, passer, 0);
+    }
+
     /// <param name="line">이미 물러나기로 한 유닛 수</param>
-    private bool Yield(Unit unit, Unit passer, int line = 0)
+    private bool MakeWay(Unit unit, Unit passer, int line)
     {
         var walk = unit.Walk;
         if (walk.IsStepping)
             return true;
-        if (!unit.CanMove || unit.Cast is not null || line >= LongestRetreat)
+        // 한 번 거절한 유닛에게 다시 묻지 않는다. 붐비는 곳에서 서로 되물으면 끝이 없다.
+        if (!_asked.Add(unit) || !unit.CanMove || unit.Cast is not null || line >= LongestRetreat)
             return false;
         if (_game.Time < walk.YieldUntil && walk.Path.Count > 0 && _game.Dungeon.IsFree(new CellRect(walk.Path[0], unit.Definition.Size), unit))
             return true;
@@ -519,9 +529,9 @@ public sealed class Movement
         for (var side = Facing.North; side <= Facing.NorthWest; side++)
         {
             var cell = unit.At + side.Step();
-            if (_game.Dungeon.UnitAt(cell) is not { } behind || behind == passer || behind == unit || behind.IsEnemyOf(unit) || behind.Target is not null
+            if (_game.Dungeon.UnitAt(cell) is not { } behind || behind == passer || behind.IsEnemyOf(unit) || behind.Target is not null
                 || (room is not null && _game.Dungeon.RoomAt(cell) is { } other && other != room) || _game.Time < behind.Walk.YieldUntil
-                || !Yield(behind, unit, line + 1))
+                || !MakeWay(behind, unit, line + 1))
                 continue;
             Withdraw(unit, [cell]);
             return true;
