@@ -226,7 +226,7 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         ui.Label(new Rectangle(x, area.Y + 12f, 116f, 26f), $"연구시설 {number}", 21f, Palette.BronzeLight, bold: true);
         ui.Label(new Rectangle(x + 120f, area.Y + 12f, width - 120f, 26f), holdup ?? research!.Name, 21f, holdup is null ? Palette.Text : Palette.Warning);
         ui.Bar(new Rectangle(x, area.Y + 44f, width, 18f), research is null ? 0f : (float)Game.Laboratory.Progress(research), Slice.BarBlue);
-        int coming = Game.Units.Count(u => u.Order is WorkOrder order && order.Structure == studio);
+        int coming = Game.Units.WorkersOf(studio).Count();
         ui.Label(new Rectangle(x, area.Y + 72f, 160f, 30f), $"작업자 {workplace.Workers.Count}/{workplace.Capacity}", 20f, Palette.Dim);
         if (ui.Button(new Rectangle(area.X + area.Width - 190f, area.Y + 70f, 176f, 34f), "작업자 보내기", research is not null && coming < workplace.Capacity, size: 20f,
             note: () => new Note("작업자 보내기").Add("쉬고 있는 가장 가까운 유닛이 들어갑니다.")))

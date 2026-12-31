@@ -1,4 +1,5 @@
 using Grim.Core.Combat;
+using Grim.Core.Economy;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -7,9 +8,6 @@ namespace Grim.Core.Commands;
 /// <summary>플레이어의 명령을 따져 보고, 할 수 있으면 유닛과 시설에 맡긴다.</summary>
 internal sealed class Orders(Game game)
 {
-    /// <summary>한 곳에서 함께 일할 수 있는 수.</summary>
-    private const int MostHands = 4;
-
     /// <summary>갈 길이 있는지 볼 때의 규칙. 지금 적이 길목을 메우고 있어도 길은 있는 것이다.</summary>
     private static readonly WalkRules Way = new(PastEnemies: true);
 
@@ -182,7 +180,7 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
-        int coming = game.Units.Count(u => u.Order is WorkOrder order && order.Structure == structure);
+        int coming = game.Units.WorkersOf(structure).Count();
         var units = Hands(command.Units).Where(u => (u.Order as WorkOrder)?.Structure != structure).ToList();
         if (units.Count == 0)
             return Refusal.NotAvailable;
@@ -207,8 +205,8 @@ internal sealed class Orders(Game game)
 
     private Refusal? Assign(IWorkSite site, IReadOnlyList<int> ids)
     {
-        int busy = game.Units.Count(u => u.Order is BuildOrder order && order.Site == site && !ids.Contains(u.Id));
-        if (busy >= MostHands)
+        int busy = game.Units.BuildersOf(site).Count(u => !ids.Contains(u.Id));
+        if (busy >= Construction.MostHands)
             return Refusal.FacilityFull;
         var units = Hands(ids);
         if (units.Count == 0)
@@ -218,7 +216,7 @@ internal sealed class Orders(Game game)
             units = [.. game.Units.Where(u => u.IsSpare).OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
                 .ThenBy(u => u.Body.GapTo(site.Area)).ThenBy(u => u.Id).Where(u => CanGo(u, PathGoal.Within(site.Area, 1), default)).Take(1)];
         }
-        return units.Count == 0 ? Refusal.NoWorker : Send(units, site.Area, MostHands - busy, () => new BuildOrder(site));
+        return units.Count == 0 ? Refusal.NoWorker : Send(units, site.Area, Construction.MostHands - busy, () => new BuildOrder(site));
     }
 
     private Refusal? Plan(PlanCommand command)

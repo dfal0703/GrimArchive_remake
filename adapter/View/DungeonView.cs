@@ -126,7 +126,7 @@ internal sealed class DungeonView
         }
         foreach (var door in Dungeon.Doors)
         {
-            if (!IsKnown(door))
+            if (!_game.Territory.IsKnown(door))
                 continue;
             foreach (var cell in door.Area.Cells())
                 DrawSlab(cell, Tints.FloorOf(door.A.Definition.Id));
@@ -212,7 +212,7 @@ internal sealed class DungeonView
     {
         foreach (var door in Dungeon.Doors)
         {
-            if (!IsKnown(door))
+            if (!_game.Territory.IsKnown(door))
                 continue;
             DrawFrame(door);
             if (!door.IsStanding)
@@ -282,8 +282,6 @@ internal sealed class DungeonView
             }
         }
     }
-
-    private bool IsKnown(Door door) => _game.Territory.IsKnown(door.A) || _game.Territory.IsKnown(door.B);
 
     public static Rectangle Box(CellRect area) => new(area.X, area.Y, area.Width, area.Height);
 }

@@ -92,7 +92,7 @@ internal sealed class Marks(Desk desk, Theme theme)
         }
         foreach (var door in Game.Dungeon.Doors)
         {
-            if (Game.Territory.IsKnown(door.A) || Game.Territory.IsKnown(door.B))
+            if (Game.Territory.IsKnown(door))
                 DrawDoor(door, door == pointed || door == desk.Selection.Door);
         }
         foreach (var unit in Game.Units)
@@ -200,7 +200,7 @@ internal sealed class Marks(Desk desk, Theme theme)
     /// <summary>현장 작업. 아직 아무도 오지 않았으면 기다리는 중이라고 알린다.</summary>
     private void DrawJob(Job job, IWorkSite site, Vector2 at, float width)
     {
-        int hands = Game.Units.Count(u => u.Order is BuildOrder order && order.Site == site);
+        int hands = Game.Units.BuildersOf(site).Count();
         var bar = new Rectangle(MathF.Round(at.X - width / 2f), MathF.Round(at.Y), width, MathF.Round(9f * Zoom));
         DrawBar(bar, (float)job.Progress, Canvas.Rgb(0x7fd4ff));
         string text = job.Started ? $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}" : hands > 0 ? $"{Words.Of(job.Kind)} 준비" : "작업자 대기";

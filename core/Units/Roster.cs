@@ -26,6 +26,12 @@ public sealed class Roster : IReadOnlyList<Unit>
 
     internal Unit? Find(int id) => _units.Find(u => u.Id == id);
 
+    /// <summary>그 현장의 작업을 맡은 유닛들. 아직 가는 중이어도 든다.</summary>
+    public IEnumerable<Unit> BuildersOf(IWorkSite site) => _units.Where(u => u.Order is BuildOrder order && order.Site == site);
+
+    /// <summary>그 시설의 일을 맡은 유닛들. 아직 가는 중이어도 든다.</summary>
+    public IEnumerable<Unit> WorkersOf(Structure place) => _units.Where(u => u.Order is WorkOrder order && order.Structure == place);
+
     internal Unit Spawn(
         UnitDefinition definition, Side side, Cell at, Facing facing, Unit? summoner = null, double? lifetime = null, Structure? tower = null)
     {

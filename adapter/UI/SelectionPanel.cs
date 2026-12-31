@@ -5,6 +5,7 @@ using Grim.Core;
 using Grim.Core.Combat;
 using Grim.Core.Commands;
 using Grim.Core.Data;
+using Grim.Core.Economy;
 using Grim.Core.Units;
 using Grim.Core.World;
 using Grim.Engine;
@@ -469,7 +470,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
     {
         var workplace = structure.Workplace!;
         Divide();
-        var coming = Game.Units.Where(u => u.Order is WorkOrder order && order.Structure == structure).ToList();
+        var coming = Game.Units.WorkersOf(structure).ToList();
         Heading(structure.Definition.Kind == StructureKind.Resource ? $"자원 생산 {workplace.Workers.Count}/{workplace.Capacity}" : $"작업자 {workplace.Workers.Count}/{workplace.Capacity}");
         if (structure.Definition.Resource is { } resource)
         {
@@ -540,10 +541,10 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         if (site.Job is { } job)
         {
             Divide();
-            int hands = Game.Units.Count(u => u.Order is BuildOrder order && order.Site == site);
+            int hands = Game.Units.BuildersOf(site).Count();
             Gauge(job.Progress * 100.0, 100.0, Slice.BarBlue, $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}");
-            Line("작업자", hands == 0 ? "대기" : $"{hands} / 4", hands == 0 ? Palette.Warning : null);
-            int clicked = Buttons(("작업자 부르기", hands < 4, () => new Note("작업자 부르기").Add("쉬고 있는 가까운 유닛 하나가 더 옵니다.")), ("취소", true, null));
+            Line("작업자", hands == 0 ? "대기" : $"{hands} / {Construction.MostHands}", hands == 0 ? Palette.Warning : null);
+            int clicked = Buttons(("작업자 부르기", hands < Construction.MostHands, () => new Note("작업자 부르기").Add("쉬고 있는 가까운 유닛 하나가 더 옵니다.")), ("취소", true, null));
             if (clicked == 0)
                 desk.Do(new AssistCommand([], SiteId.Of(site)));
             else if (clicked == 1)

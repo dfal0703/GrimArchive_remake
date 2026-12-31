@@ -6,6 +6,9 @@ namespace Grim.Core.Economy;
 /// <summary>짓고, 고치고, 강화하고, 허무는 현장 작업.</summary>
 public sealed class Construction
 {
+    /// <summary>한 현장에서 함께 일할 수 있는 수.</summary>
+    public const int MostHands = 4;
+
     private readonly Game _game;
 
     internal Construction(Game game) => _game = game;
@@ -299,15 +302,12 @@ public sealed class Construction
     /// <summary>일을 마친 작업자들은 이어서 할 가까운 일을 찾는다.</summary>
     private void ReleaseCrew(IWorkSite site)
     {
-        foreach (var unit in _game.Units)
-        {
-            if (unit.Order is BuildOrder order && order.Site == site)
-                unit.Order = NextSite(unit) is { } next ? new BuildOrder(next) : null;
-        }
+        foreach (var unit in _game.Units.BuildersOf(site))
+            unit.Order = NextSite(unit) is { } next ? new BuildOrder(next) : null;
     }
 
     private IWorkSite? NextSite(Unit unit) => _game.Dungeon.Structures.Cast<IWorkSite>().Concat(_game.Dungeon.Doors)
-        .Where(s => s.Job is not null && !_game.Units.Any(u => u != unit && u.Order is BuildOrder o && o.Site == s))
+        .Where(s => s.Job is not null && _game.Units.BuildersOf(s).All(u => u == unit))
         .OrderBy(s => s.Area.GapTo(unit.Body))
         .FirstOrDefault(s => _game.Routes.Plan(unit, PathGoal.Within(s.Area, 1)) is not null);
 }

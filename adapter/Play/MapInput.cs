@@ -82,7 +82,7 @@ internal sealed class MapInput(Desk desk)
         if (UnitAt(at) is { } unit)
             return unit;
         if (desk.Game.Dungeon.RoomAt(Cell) is not { } room)
-            return desk.Game.Dungeon.DoorAt(Cell) is { } door && (desk.Game.Territory.IsKnown(door.A) || desk.Game.Territory.IsKnown(door.B)) ? door : null;
+            return desk.Game.Dungeon.DoorAt(Cell) is { } door && desk.Game.Territory.IsKnown(door) ? door : null;
         if (!desk.Game.Territory.IsKnown(room))
             return null;
         if (desk.Game.Dungeon.ItemsAt(Cell).LastOrDefault() is { } item)

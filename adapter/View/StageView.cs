@@ -176,7 +176,7 @@ internal sealed class StageView : IDisposable
             case DoorMoved door:
                 Hear(door.Door.IsOpen ? GameSounds.DoorOpen : GameSounds.DoorShut, door.Door.Area.Center);
                 break;
-            case DoorBroken broken when IsKnown(broken.Door):
+            case DoorBroken broken when _game.Territory.IsKnown(broken.Door):
                 foreach (var cell in broken.Door.Area.Cells())
                     _effects.Debris(cell.Center, Canvas.Rgb(0x7a5434), 10);
                 Shake(broken.Door.Area.Center, 0.45f);
@@ -518,7 +518,7 @@ internal sealed class StageView : IDisposable
         }
         foreach (var door in _game.Dungeon.Doors)
         {
-            if (!door.IsStanding || !IsKnown(door))
+            if (!door.IsStanding || !_game.Territory.IsKnown(door))
                 continue;
             foreach (var lamp in DungeonView.LampsOf(door))
                 map.Glow(lamp, 0.8f, Tints.Of(door.Owner).WithAlpha(0.6f));
@@ -750,8 +750,6 @@ internal sealed class StageView : IDisposable
     }
 
     // 도우미
-
-    private bool IsKnown(Door door) => _game.Territory.IsKnown(door.A) || _game.Territory.IsKnown(door.B);
 
     private static Vector2 Average(IReadOnlyList<Cell> cells) => cells.Aggregate(Vector2.Zero, (sum, c) => sum + c.Center) / cells.Count;
 
