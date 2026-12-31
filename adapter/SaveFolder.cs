@@ -31,10 +31,10 @@ public sealed class SaveFolder
 
     public void KeepCodex() => Write(CodexFile, Codex.ToJson());
 
-    /// <summary>봇이 하거나 화면을 저장하는 실행은 따로 시키지 않는 한 사람의 저장 폴더를 건드리지 않는다.</summary>
+    /// <summary>봇이 하거나, 화면을 저장하거나, 속도를 재는 실행은 따로 시키지 않는 한 사람의 저장 폴더를 건드리지 않는다.</summary>
     public static SaveFolder Open(LaunchOptions options)
     {
-        if (options.SaveDirectory is null && (options.Autoplay || options.ShotsDirectory is not null))
+        if (options.SaveDirectory is null && (options.Autoplay || options.Measure || options.ShotsDirectory is not null))
             return new SaveFolder(null);
         return new SaveFolder(options.SaveDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GrimArchive"));

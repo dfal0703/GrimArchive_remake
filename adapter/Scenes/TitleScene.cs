@@ -12,6 +12,7 @@ public sealed class TitleScene(GameContext context) : Scene
     private enum Page
     {
         Main,
+        Restart,
         Codex,
         Settings,
         Keys,
@@ -49,7 +50,10 @@ public sealed class TitleScene(GameContext context) : Scene
         DrawBackdrop(Host, 0f);
         float drop = (1f - Ease.OutBack(_age / 0.7f)) * -60f;
         float alpha = Ease.Clamp(_age / 0.4f);
-        Canvas.OutlinedText("GRIM ARCHIVE", new Vector2(Canvas.Width / 2f, 130f + drop), 128f, Canvas.Rgb(0xf0d8a0).WithAlpha(alpha), Canvas.Rgb(0x2a1a14).WithAlpha(alpha), TextAlign.Center);
+        // 그림의 용머리를 가리지 않게 두 줄로 쌓는다.
+        string[] title = ["GRIM", "ARCHIVE"];
+        for (int i = 0; i < title.Length; i++)
+            Canvas.OutlinedText(title[i], new Vector2(Canvas.Width / 2f - 30f, 92f + i * 118f + drop), 132f, Canvas.Rgb(0xf0d8a0).WithAlpha(alpha), Canvas.Rgb(0x2a1a14).WithAlpha(alpha), TextAlign.Center);
         _ui.Draw(_layers);
     }
 
@@ -78,7 +82,7 @@ public sealed class TitleScene(GameContext context) : Scene
         {
             var button = new Rectangle(area.X, area.Y + i * (Height + 12f), Width, Height);
             bool isResume = names[i] == "이어하기";
-            bool isAble = !isResume || _saved!.Fits(context.Data);
+            bool isAble = !isResume || CanResume;
             Func<Note>? note = isAble ? null : () => new Note("이어하기").Add("게임이 바뀌어 이 판은 이을 수 없습니다.");
             if (_ui.Button(button, names[i], isAble, size: 30f, note: note))
                 Choose(names[i]);
@@ -91,6 +95,9 @@ public sealed class TitleScene(GameContext context) : Scene
         {
             case "이어하기":
                 Host.SwitchTo(new LoadScene(context, _saved!));
+                break;
+            case "새로 시작" when CanResume:
+                _page = Page.Restart;
                 break;
             case "새로 시작":
                 Host.SwitchTo(PlayScene.Begin(context));
@@ -110,10 +117,14 @@ public sealed class TitleScene(GameContext context) : Scene
         }
     }
 
+    /// <summary>이어 할 수 있는 판이 남아 있는지.</summary>
+    private bool CanResume => _saved?.Fits(context.Data) == true;
+
     private void Over()
     {
         bool isClosed = _page switch
         {
+            Page.Restart => Restart(),
             Page.Codex => _codex.Run(),
             Page.Settings => Menus.Settings(_ui, Host),
             Page.Keys => Menus.Keys(_ui),
@@ -121,5 +132,13 @@ public sealed class TitleScene(GameContext context) : Scene
         };
         if (isClosed)
             _page = Page.Main;
+    }
+
+    private bool Restart()
+    {
+        bool? answer = Menus.Confirm(_ui, "새로 시작", "하던 판은 지워집니다.", "새로 시작");
+        if (answer == true)
+            Host.SwitchTo(PlayScene.Begin(context));
+        return answer is not null;
     }
 }

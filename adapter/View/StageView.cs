@@ -36,7 +36,7 @@ internal sealed class StageView : IDisposable
         _structures = new StructureView(game, sprites);
         _effects = new Effects(sprites);
         foreach (var unit in game.Units)
-            _figures[unit] = new Figure(unit, sprites);
+            _figures[unit] = new Figure(unit, sprites, appears: false);
         IsFaded = !game.Units.Any(u => u is { Side: Side.Wild, Definition.Boss: true });
     }
 
@@ -59,7 +59,7 @@ internal sealed class StageView : IDisposable
         foreach (var happened in events)
         {
             if (happened is Spawned spawned)
-                _figures[spawned.Unit] = new Figure(spawned.Unit, _sprites);
+                _figures[spawned.Unit] = new Figure(spawned.Unit, _sprites, appears: true);
         }
         foreach (var figure in _figures.Values)
             figure.Track();
@@ -319,8 +319,9 @@ internal sealed class StageView : IDisposable
                 float weight = struck.Critical || struck.Ambush ? look.Weight * 1.4f : look.Weight;
                 _effects.Spark(target.Chest, push, struck.Skill.Nature == DamageNature.Magic ? look.Color : Canvas.Rgb(0xffe0b0), weight);
                 bool isBig = struck.Critical || struck.Ambush;
+                string note = struck.Ambush && target.Surprise() ? " 기습" : struck.Critical ? "!" : "";
                 _effects.Text(
-                    target.Head, $"{struck.Damage:0}{(struck.Ambush ? " 기습" : struck.Critical ? "!" : "")}",
+                    target.Head, $"{struck.Damage:0}{note}",
                     isBig ? Canvas.Rgb(0xffcf4a) : struck.Target.Side == Side.Dungeon ? Canvas.Rgb(0xff9a8a) : Color.White, isBig ? 34f : 26f);
                 if (isBig && IsOnScreen(target.Position))
                     _shake.Kick(0.22f);

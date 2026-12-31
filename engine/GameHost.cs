@@ -17,6 +17,7 @@ public sealed record HostSettings(float Volume = 0.8f, bool Fullscreen = false);
 /// <param name="WindowSize">처음 여는 창의 크기</param>
 /// <param name="CaptureDirectory">null이 아니면 창을 숨기고 일정 간격으로 화면을 PNG로 저장한다</param>
 /// <param name="CaptureInterval">화면을 저장하는 간격(초)</param>
+/// <param name="MeasuresFrames">창을 숨기고 쉬지 않고 그려, 프레임마다 걸린 시간을 재고 끝날 때 알린다</param>
 /// <param name="MaxSeconds">이만큼 지나면 끝낸다. null이면 창을 닫을 때까지 돈다</param>
 /// <param name="Script">사람 대신 넣을 입력. 화면 캡처로 조작을 확인할 때 쓴다</param>
 public sealed record HostOptions(
@@ -29,6 +30,7 @@ public sealed record HostOptions(
     (int Width, int Height)? WindowSize = null,
     string? CaptureDirectory = null,
     float CaptureInterval = 1f,
+    bool MeasuresFrames = false,
     float? MaxSeconds = null,
     InputScript? Script = null);
 
@@ -36,6 +38,7 @@ public sealed record HostOptions(
 public sealed class GameHost
 {
     private const int CaptureFps = 30;
+    private const int MeasureFps = 60;
 
     /// <summary>창이 멈췄다 돌아왔을 때 게임이 건너뛰지 않게 하는 한 프레임의 상한(초).</summary>
     private const float MaxFrameSeconds = 0.1f;
@@ -83,17 +86,18 @@ public sealed class GameHost
     {
         Sounds.SetVolume(Settings.Volume);
         // 화면을 저장할 때는 창이 숨어 있고 크기가 늘 같아야 한다.
-        if (_options.CaptureDirectory is null && Raylib.IsWindowState(ConfigFlags.BorderlessWindowMode) != Settings.Fullscreen)
+        if (!IsHidden && Raylib.IsWindowState(ConfigFlags.BorderlessWindowMode) != Settings.Fullscreen)
             Raylib.ToggleBorderlessWindowed();
     }
 
+    private bool IsHidden => _options.CaptureDirectory is not null || _options.MeasuresFrames;
+
     private void Loop()
     {
-        bool capturing = _options.CaptureDirectory is not null;
         var (width, height) = _options.WindowSize ?? (1600, 900);
         Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
         var flags = ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow;
-        Raylib.SetConfigFlags(flags | (capturing ? ConfigFlags.HiddenWindow : ConfigFlags.VSyncHint));
+        Raylib.SetConfigFlags(flags | (IsHidden ? ConfigFlags.HiddenWindow : ConfigFlags.VSyncHint));
         Raylib.InitWindow(width, height, _options.Title);
         try
         {
@@ -106,13 +110,13 @@ public sealed class GameHost
             Raylib.SetWindowMinSize(Canvas.Width / 2, Canvas.Height / 2);
             Raylib.SetExitKey(KeyboardKey.Null);
             Canvas.LoadFonts(_options.FontDirectory);
-            Sounds = new SoundBank(enabled: !capturing);
+            Sounds = new SoundBank(enabled: !IsHidden);
             Sprites = new SpriteBank(_options.SpriteDirectory);
             Apply();
 
             _scene.Host = this;
             _scene.Enter();
-            RunFrames(capturing);
+            RunFrames();
             _scene.Exit();
         }
         finally
@@ -124,16 +128,19 @@ public sealed class GameHost
         }
     }
 
-    private void RunFrames(bool capturing)
+    private void RunFrames()
     {
+        bool capturing = _options.CaptureDirectory is not null;
+        var log = _options.MeasuresFrames ? new FrameLog() : null;
         float nextCapture = 0f;
         int captureIndex = 0;
 
         while (!_quit && !Raylib.WindowShouldClose() && !(Elapsed >= _options.MaxSeconds))
         {
-            // 캡처할 때는 실제 시간과 상관없이 일정한 간격으로 돌려 매번 같은 화면을 얻는다.
-            float dt = capturing ? 1f / CaptureFps : Math.Min(Raylib.GetFrameTime(), MaxFrameSeconds);
+            // 캡처하거나 잴 때는 실제 시간과 상관없이 일정한 간격으로 돌려 매번 같은 화면을 얻는다.
+            float dt = capturing ? 1f / CaptureFps : log is not null ? 1f / MeasureFps : Math.Min(Raylib.GetFrameTime(), MaxFrameSeconds);
             Elapsed += dt;
+            log?.Start();
 
             Canvas.View = FitView();
             Input.Poll(Canvas.View, Elapsed, dt);
@@ -141,6 +148,7 @@ public sealed class GameHost
                 Change(Settings with { Fullscreen = !Settings.Fullscreen });
 
             _scene.Update(dt);
+            log?.NoteUpdate();
 
             // 캡처할 때는 저장할 프레임만 그린다. 그리지 않는 프레임은 게임만 앞으로 간다.
             bool shoot = capturing && Elapsed >= nextCapture;
@@ -148,6 +156,7 @@ public sealed class GameHost
                 DrawFrame();
             else
                 Raylib.PollInputEvents();
+            log?.NoteDraw();
             if (shoot)
             {
                 Capture(captureIndex++);
@@ -163,6 +172,8 @@ public sealed class GameHost
                 _scene.Enter();
             }
         }
+        if (log is not null)
+            Console.WriteLine(log.Summary);
     }
 
     /// <summary>창 크기에 맞춰 1920×1080 화면을 비율대로 확대해 가운데 놓는다.</summary>

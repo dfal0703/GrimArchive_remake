@@ -73,6 +73,20 @@ internal static class Menus
         return ui.Button(new Rectangle(area.X + area.Width / 2f - 130f, area.Y + area.Height - 92f, 260f, 58f), "돌아가기", size: 26f);
     }
 
+    /// <summary>되돌릴 수 없는 일을 하기 전에 묻는다. 고르기 전에는 null이다.</summary>
+    /// <param name="action">하겠다는 단추의 글</param>
+    public static bool? Confirm(Ui ui, string title, string text, string action)
+    {
+        ui.Cover("confirm");
+        var area = Centered(620f, 272f);
+        var inner = ui.Window(area, title);
+        ui.Label(new Rectangle(inner.X, inner.Y + 34f, inner.Width, 40f), text, 26f, align: TextAlign.Center);
+        float y = area.Y + area.Height - 92f;
+        if (ui.Button(new Rectangle(area.X + 44f, y, 256f, 58f), action, size: 26f))
+            return true;
+        return ui.Button(new Rectangle(area.X + area.Width - 300f, y, 256f, 58f), "돌아가기", size: 26f) ? false : null;
+    }
+
     /// <summary>키 가이드. 닫으면 참이다.</summary>
     public static bool Keys(Ui ui)
     {

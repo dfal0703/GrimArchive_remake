@@ -8,6 +8,7 @@ namespace Grim.Adapter;
 /// <param name="Skip">화면을 띄우기 전에 봇이 이만큼(초) 미리 해 둔다</param>
 /// <param name="ShotsDirectory">창을 숨기고 화면을 PNG로 저장한다</param>
 /// <param name="ShotInterval">화면을 저장하는 간격(초)</param>
+/// <param name="Measure">창을 숨기고 쉬지 않고 돌려 프레임마다 걸린 시간을 잰다</param>
 /// <param name="Seconds">이만큼 지나면 끝낸다</param>
 /// <param name="ScriptPath">사람 대신 넣을 입력을 적은 파일</param>
 /// <param name="SaveDirectory">저장 폴더를 이것으로 바꾼다. 빈 폴더를 주면 처음 켠 것과 같다</param>
@@ -17,12 +18,13 @@ public sealed record LaunchOptions(
     double Skip = 0.0,
     string? ShotsDirectory = null,
     float ShotInterval = 1f,
+    bool Measure = false,
     float? Seconds = null,
     string? ScriptPath = null,
     string? SaveDirectory = null)
 {
     public const string Usage =
-        "사용법: GrimArchive [--autoplay] [--seed N] [--skip 초] [--shots 폴더 [--every 초]] [--seconds 초] [--script 파일] [--save 폴더]";
+        "사용법: GrimArchive [--autoplay] [--seed N] [--skip 초] [--shots 폴더 [--every 초]] [--measure] [--seconds 초] [--script 파일] [--save 폴더]";
 
     /// <summary>타이틀 없이 곧바로 판을 여는지.</summary>
     public bool StartsAtOnce => Autoplay || Seed is not null || Skip > 0.0;
@@ -42,6 +44,7 @@ public sealed record LaunchOptions(
                 "--skip" => options with { Skip = double.Parse(Value(), CultureInfo.InvariantCulture) },
                 "--shots" => options with { ShotsDirectory = Value() },
                 "--every" => options with { ShotInterval = float.Parse(Value(), CultureInfo.InvariantCulture) },
+                "--measure" => options with { Measure = true },
                 "--seconds" => options with { Seconds = float.Parse(Value(), CultureInfo.InvariantCulture) },
                 "--script" => options with { ScriptPath = Value() },
                 "--save" => options with { SaveDirectory = Value() },

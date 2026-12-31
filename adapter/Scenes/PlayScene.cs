@@ -88,6 +88,7 @@ public sealed class PlayScene : Scene
     public override void Enter()
     {
         GameSounds.Register(Host.Sounds);
+        Host.Sprites.LoadAll();
         _stage = new StageView(Game, Host.Sprites, Host.Sounds);
         var focus = Game.Units.Where(u => u is { Side: Side.Dungeon, Definition.Structure: false }).Select(u => u.Position)
             .DefaultIfEmpty(Game.Dungeon.Room("start").Area.Center).First();
@@ -112,6 +113,7 @@ public sealed class PlayScene : Scene
             RoomLabels, _hud.Resources, _hud.Raid, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
             () => _hud.Menu(_build), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
         ];
+        Save();
     }
 
     // 시간

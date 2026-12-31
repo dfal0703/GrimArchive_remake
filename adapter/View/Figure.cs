@@ -22,6 +22,9 @@ internal sealed class Figure
     private const float EvadeSeconds = 0.3f;
     private const float AppearSeconds = 0.45f;
 
+    /// <summary>난전에서는 뒤에서 맞는 일이 이어지므로, 기습이라는 말은 이만큼 쉬었다가 다시 띄운다.</summary>
+    private const float SurpriseSeconds = 4f;
+
     private readonly SpriteSheet _sheet;
     private readonly Gait _gait;
     private readonly float _phase;
@@ -32,6 +35,7 @@ internal sealed class Figure
     private float _hurt;
     private float _evade;
     private float _appear;
+    private float _surprise;
     private Vector2 _lunge;
     private Vector2 _recoil;
 
@@ -45,7 +49,8 @@ internal sealed class Figure
         Still,
     }
 
-    public Figure(Unit unit, SpriteBank sprites)
+    /// <param name="appears">막 나타났는지. 화면을 열 때 이미 있던 유닛은 처음부터 온전히 보인다</param>
+    public Figure(Unit unit, SpriteBank sprites, bool appears)
     {
         Unit = unit;
         _sheet = sprites.Sheet($"units/{unit.Definition.Look.Sheet}");
@@ -61,6 +66,7 @@ internal sealed class Figure
         _phase = unit.Id * 1.7f % MathF.Tau;
         _before = _now = Position = unit.Position;
         IsMirrored = unit.Facing is Facing.NorthEast or Facing.East or Facing.SouthEast;
+        _appear = appears ? 0f : AppearSeconds;
     }
 
     public Unit Unit { get; }
@@ -100,6 +106,7 @@ internal sealed class Figure
         _hurt = Math.Max(0f, _hurt - dt);
         _evade = Math.Max(0f, _evade - dt);
         _appear = Math.Min(AppearSeconds, _appear + dt);
+        _surprise = Math.Max(0f, _surprise - dt);
         Turn();
     }
 
@@ -129,6 +136,15 @@ internal sealed class Figure
     }
 
     public void Evade() => _evade = EvadeSeconds;
+
+    /// <summary>기습을 당했다. 그 말을 띄울 차례면 참이다.</summary>
+    public bool Surprise()
+    {
+        if (_surprise > 0f)
+            return false;
+        _surprise = SurpriseSeconds;
+        return true;
+    }
 
     // 그리기
 

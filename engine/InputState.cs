@@ -131,12 +131,17 @@ public sealed class InputScript(IEnumerable<InputStep> steps)
                 "click" => new InputStep(time, InputStepKind.LeftClick, Point(parts)),
                 "rclick" => new InputStep(time, InputStepKind.RightClick, Point(parts)),
                 "wheel" => new InputStep(time, InputStepKind.Wheel, Amount: float.Parse(parts[2])),
-                "key" => new InputStep(time, InputStepKind.Key, Key: Enum.Parse<KeyboardKey>(parts[2], ignoreCase: true)),
+                "key" => new InputStep(time, InputStepKind.Key, Key: KeyOf(parts[2])),
                 _ => throw new FormatException($"모르는 입력: {line}"),
             });
         }
         return new InputScript(steps);
 
         static Vector2 Point(string[] parts) => new(float.Parse(parts[2]), float.Parse(parts[3]));
+
+        // 숫자를 그대로 넘기면 이름이 아니라 번호로 읽힌다.
+        static KeyboardKey KeyOf(string name) => name is [>= '0' and <= '9' and var digit]
+            ? KeyboardKey.Zero + (digit - '0')
+            : Enum.Parse<KeyboardKey>(name, ignoreCase: true);
     }
 }

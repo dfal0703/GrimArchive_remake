@@ -42,7 +42,7 @@ internal static class ResultPanel
         [
             ("걸린 시간", Words.Clock(session.Game.Time)),
             ("찾아온 침공", $"{session.Game.Invasions.Arrived}"),
-            ("쓰러뜨린 인류", $"{chronicle.Slain}"),
+            ("쓰러진 인류", $"{chronicle.Slain}"),
             ("살아 돌아간 인류", $"{chronicle.Escaped}"),
             ("만든 유닛", $"{chronicle.Produced}"),
             ("잃은 유닛", $"{chronicle.Lost}"),

@@ -256,9 +256,10 @@ internal sealed class Orders(Game game)
 
     private Refusal? MoveDoor(DoorCommand command)
     {
-        if (game.Dungeon.Doors.ElementAtOrDefault(command.Door) is not { IsStanding: true, Job: null } door || !game.Territory.Owns(door)
-            || door.IsOpen == command.Open)
+        if (game.Dungeon.Doors.ElementAtOrDefault(command.Door) is not { IsStanding: true, Job: null } door || door.IsOpen == command.Open)
             return Refusal.NotAvailable;
+        if (!game.Territory.Owns(door))
+            return Refusal.NotOurDoor;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
         if (!command.Open && game.Territory.HasBodiesNear(door))

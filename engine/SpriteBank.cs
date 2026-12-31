@@ -29,6 +29,19 @@ public sealed class SpriteBank(string directory) : IDisposable
 
     public bool Has(string name) => File.Exists(Path.Combine(directory, name + ".png"));
 
+    /// <summary>모든 그림을 미리 읽는다. 처음 나오는 순간에 읽으면 그 프레임이 튄다.</summary>
+    public void LoadAll()
+    {
+        foreach (string path in Directory.EnumerateFiles(directory, "*.png", SearchOption.AllDirectories))
+        {
+            string name = Path.ChangeExtension(Path.GetRelativePath(directory, path), null).Replace('\\', '/');
+            if (File.Exists(Path.ChangeExtension(path, ".json")))
+                Sheet(name);
+            else
+                Image(name);
+        }
+    }
+
     public void Dispose()
     {
         foreach (var sheet in _sheets.Values)
