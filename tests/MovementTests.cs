@@ -72,6 +72,24 @@ public class MovementTests
     }
 
     [Fact]
+    public void 길이_막혀_서_있으면_가려던_쪽을_보아_막아선_적을_알아챈다()
+    {
+        var game = Stage.Empty();
+        game.Do(new DoorCommand(FirstDoor(game).Id, true));
+        // 한 줄짜리 길에서 등지고 선 두 유닛이다. 앞을 막은 적을 보지 못하면 언제까지고 서 있게 된다.
+        foreach (int y in new[] { 42, 44 })
+        {
+            for (int x = 9; x <= 12; x++)
+                game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+        }
+        var enemy = game.Send(MissionKind.Explore, hasLeader: false, ("novice_swordsman", 11, 43))[0].Freeze();
+        enemy.Facing = Facing.East;
+        var unit = game.Put("tumbler", 10, 43, facing: Facing.West);
+        Assert.Null(game.Do(new MoveCommand([unit.Id], new Cell(12, 36))));
+        Assert.True(game.RunUntil(() => enemy.Health < enemy.Base.MaxHealth, 5.0));
+    }
+
+    [Fact]
     public void 길을_내줄_때는_지나갈_길에서_완전히_벗어난다()
     {
         var game = Stage.Empty();

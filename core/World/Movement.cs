@@ -299,6 +299,9 @@ public sealed class Movement
             walk.Halt();
             return false;
         }
+        // 막혀 서 있는 동안에도 가려던 쪽을 본다. 그래야 앞을 막아선 적을 알아챈다.
+        var step = next - unit.At;
+        unit.Facing = Facings.Of(new Vector2(step.X, step.Y)) ?? unit.Facing;
         if (Occupant(body, unit) is { } other)
         {
             WaitFor(unit, other, dt);
@@ -310,12 +313,10 @@ public sealed class Movement
         walk.From = unit.At;
         walk.Next = next;
         walk.Progress = 0.0;
-        var step = next - unit.At;
         walk.Length = step.X != 0 && step.Y != 0 ? Diagonal : 1.0;
         // 비켜 있는 시간은 비켜선 자리에 닿은 뒤부터 센다. 걷는 동안 다 써 버리면 곧바로 되돌아와 길을 다시 막는다.
         if (_game.Time < walk.YieldUntil)
             walk.YieldUntil = _game.Time + walk.Length / Math.Max(0.1, unit.Stats.MoveSpeed * walk.Haste) + YieldSeconds;
-        unit.Facing = Facings.Of(new Vector2(step.X, step.Y)) ?? unit.Facing;
         dungeon.Occupy(body, unit);
         return true;
     }
