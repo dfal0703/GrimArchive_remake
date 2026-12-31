@@ -66,9 +66,6 @@ public enum SkillMotion
     /// <summary>대상을 지나 뒤 칸으로 나아간다</summary>
     PassThrough,
 
-    /// <summary>빠르게 달리며 지나는 길옆의 적을 벤다</summary>
-    FlankRush,
-
     /// <summary>아군과 자리를 바꾼다</summary>
     Swap,
 }
@@ -183,7 +180,11 @@ public abstract record SkillEffect;
 /// <param name="Ambush">언제나 기습으로 친다</param>
 /// <param name="FinishBelow">대상의 체력 비율이 이 값 이하이면 피해에 FinishBonus를 곱한다</param>
 public sealed record DamageEffect(
-    double Power, int Hits = 1, bool Ambush = false, double FinishBelow = 0.0, double FinishBonus = 1.0) : SkillEffect;
+    double Power, int Hits = 1, bool Ambush = false, double FinishBelow = 0.0, double FinishBonus = 1.0) : SkillEffect
+{
+    /// <summary>체력이 그 비율만큼 남은 대상에게 곱하는 배율.</summary>
+    public double FinishScale(double healthRatio) => FinishBelow > 0.0 && healthRatio <= FinishBelow ? FinishBonus : 1.0;
+}
 
 public sealed record HealEffect(double Amount) : SkillEffect;
 

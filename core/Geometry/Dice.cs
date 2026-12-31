@@ -27,8 +27,6 @@ public sealed class Dice(ulong seed)
     /// <summary>백분율로 적은 확률로 참이 된다.</summary>
     public bool Chance(double percent) => Next() * 100.0 < percent;
 
-    public T Pick<T>(IReadOnlyList<T> items) => items[Below(items.Count)];
-
     /// <summary>비중에 비례해 하나를 고른 번호. 비중이 모두 0이면 -1이다.</summary>
     public int Weighted(IReadOnlyList<double> weights)
     {

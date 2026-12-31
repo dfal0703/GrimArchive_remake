@@ -17,7 +17,13 @@ public sealed class Treasury(Cost initial)
     /// <summary>지금까지 벌어들인 양. 돌려받은 것은 세지 않는다.</summary>
     public Cost Earned { get; private set; }
 
-    public bool CanAfford(Cost cost) => Available.Energy >= cost.Energy - 1e-6 && Available.Shards >= cost.Shards - 1e-6;
+    public bool CanAfford(Cost cost) => Check(cost) is null;
+
+    /// <summary>그만큼 쓸 수 없으면 무엇이 모자란지. 쓸 수 있으면 null이다.</summary>
+    public Refusal? Check(Cost cost) =>
+        Available.Energy < cost.Energy - 1e-6 ? Refusal.NotEnoughEnergy
+        : Available.Shards < cost.Shards - 1e-6 ? Refusal.NotEnoughShards
+        : null;
 
     internal void Hold(Cost cost) => Held = new(Held.Energy + cost.Energy, Held.Shards + cost.Shards);
 

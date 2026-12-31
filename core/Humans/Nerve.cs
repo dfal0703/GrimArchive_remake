@@ -53,7 +53,7 @@ internal sealed class Nerve(Game game)
         double loss = CombatMath.MoraleDamage(damage, unit.Base.MaxHealth, critical, mind.LowestHealth, unit.HealthRatio);
         mind.LowestHealth = Math.Min(mind.LowestHealth, unit.HealthRatio);
         if (attacker is not null && damage >= unit.Base.MaxHealth * HeavyHit)
-            game.Witness(ExperienceKind.HeavyHit, attacker.Definition.Id, unit, unit.At);
+            game.Scouting.Record(ExperienceKind.HeavyHit, attacker.Definition.Id, unit, unit.At);
         if (unit.IsAlive)
             Shake(unit, loss);
     }
@@ -63,7 +63,7 @@ internal sealed class Nerve(Game game)
     {
         if (loss <= 0.0 || unit.Mind is not { } mind || !unit.IsAlive)
             return;
-        double scale = Morale.LossScale(Morale.StageOf(unit.Morale));
+        double scale = Morale.LossScale(unit.Mood);
         if (unit.Mind.Party.Leader == unit)
             scale *= 1.0 - unit.Stats.Leadership * 0.005;
         Set(unit, mind, unit.Morale - loss * scale);
@@ -82,12 +82,12 @@ internal sealed class Nerve(Game game)
     private void Set(Unit unit, HumanMind mind, double morale)
     {
         double before = unit.Morale;
-        var stage = Morale.StageOf(before);
+        var mood = unit.Mood;
         unit.Morale = Math.Clamp(morale, -100.0, 100.0);
-        if (Morale.StageOf(unit.Morale) != stage)
+        if (unit.Mood != mood)
         {
-            game.Refresh(unit);
-            if (Morale.StageOf(unit.Morale) == MoraleStage.Panic && stage != MoraleStage.Panic)
+            game.Units.Refresh(unit);
+            if (unit.Mood == MoraleStage.Panic)
                 game.Say(unit, SpeechTopic.Panicked);
         }
         if (mind.IsFleeing)
@@ -118,9 +118,9 @@ internal sealed class Nerve(Game game)
         mind.IsFleeing = true;
         mind.Chore = null;
         game.Fighting.Cancel(unit);
-        game.PutDownLoad(unit);
+        game.Goods.PutDownLoad(unit);
         game.Say(unit, SpeechTopic.Fled);
-        game.Expeditions.OnFled(unit);
+        game.Succession.OnFled(unit);
     }
 
     /// <summary>동료를 잃은 것을 알게 되었다. 같은 일로는 한 번만 흔들린다.</summary>
@@ -143,7 +143,7 @@ internal sealed class Nerve(Game game)
         if (wasLeader && !fled)
         {
             unit.Apply(new Status(StatusKind.Shock, ShockSeconds, ShockRatio, null));
-            game.Refresh(unit);
+            game.Units.Refresh(unit);
             game.Emit(new StatusApplied(unit, StatusKind.Shock));
         }
         Shake(unit, loss);

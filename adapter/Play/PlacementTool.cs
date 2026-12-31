@@ -125,7 +125,7 @@ internal sealed class PlacementTool(Desk desk)
     private void Click(Cell pointer, object? pointed)
     {
         // 자리를 표시한 비치는 모습을 누르면 그 유닛을 고르고, 곧바로 다시 누르면 자리를 지운다.
-        var owner = Posted().FirstOrDefault(u => new CellRect(u.Post!.Value.Cell, u.Definition.Size).Contains(pointer));
+        var owner = Posted().FirstOrDefault(u => u.BodyAt(u.Post!.Value.Cell).Contains(pointer));
         var clicked = owner ?? pointed as Unit;
         if (clicked is { IsCommandable: true } && !(owner is null && _hand.Count > 0))
         {
@@ -159,7 +159,7 @@ internal sealed class PlacementTool(Desk desk)
             bool isHeld = _hand.Contains(unit);
             DrawPost(unit, post.Cell, post.Facing, Canvas.Rgb(isHeld ? 0xfff0b0u : 0x8fe0ffu), 0.6f);
             if (unit.At != post.Cell && unit.IsPresent)
-                DrawWay(unit.Position + new Vector2(0f, 0.3f), new CellRect(post.Cell, unit.Definition.Size).Center, Canvas.Rgb(0x8fe0ff).WithAlpha(0.5f));
+                DrawWay(unit.Position + new Vector2(0f, 0.3f), unit.BodyAt(post.Cell).Center, Canvas.Rgb(0x8fe0ff).WithAlpha(0.5f));
         }
         if (_hand.Count > 0 && onDungeon && desk.Game.Dungeon.RoomAt(pointer) is not null)
             DrawPost(_hand[0], pointer, Facing, Canvas.Rgb(0xfff0b0), 0.75f);
@@ -167,7 +167,7 @@ internal sealed class PlacementTool(Desk desk)
 
     private void DrawPost(Unit unit, Cell cell, Facing facing, Color color, float alpha)
     {
-        var body = new CellRect(cell, unit.Definition.Size);
+        var body = unit.BodyAt(cell);
         if (ShowsReach)
         {
             foreach (var near in body.Grow(unit.Definition.Basic.Range).Cells())

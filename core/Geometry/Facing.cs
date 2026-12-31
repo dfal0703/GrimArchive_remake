@@ -20,6 +20,10 @@ public static class Facings
     private static readonly Cell[] Steps =
         [new(0, -1), new(1, -1), new(1, 0), new(1, 1), new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1)];
 
+    /// <summary>북쪽부터 시계 방향으로 여덟 방향.</summary>
+    public static ReadOnlySpan<Facing> All =>
+        [Facing.North, Facing.NorthEast, Facing.East, Facing.SouthEast, Facing.South, Facing.SouthWest, Facing.West, Facing.NorthWest];
+
     /// <summary>그쪽으로 한 칸 움직이는 걸음.</summary>
     public static Cell Step(this Facing facing) => Steps[(int)facing];
 

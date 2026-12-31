@@ -68,7 +68,7 @@ public class EconomyTests
         game.Run(8.0);
         Assert.True(tower.Line!.IsStuck);
         Assert.Equal(5, Mine(game).Count());
-        game.Vanish(Mine(game).First());
+        game.Units.Vanish(Mine(game).First());
         Assert.True(game.RunUntil(() => Mine(game).Count() == 5, 1.0));
     }
 
@@ -102,7 +102,7 @@ public class EconomyTests
         var game = Stage.Empty();
         var worker = game.Put("tumbler", 18, 36);
         var corpse = new Item(game.NextId(), ItemKind.Corpse, 1.0) { Of = game.Data.Unit("novice_swordsman"), Side = Side.Human };
-        game.Drop(corpse, new Cell(21, 36), game.Room("mending"));
+        game.Goods.Drop(corpse, new Cell(21, 36), game.Room("mending"));
         Assert.Null(game.Do(new CollectCommand([worker.Id], corpse.Id)));
         Assert.True(game.RunUntil(() => game.Treasury.Earned.Shards > 0.0, 40.0));
         Assert.Equal((40.0, 15.0), (game.Treasury.Earned.Energy, game.Treasury.Earned.Shards));
@@ -118,7 +118,7 @@ public class EconomyTests
         while (refinery.Used + 1.0 <= refinery.Capacity)
             refinery.Bodies.Add(new Item(game.NextId(), ItemKind.Corpse, 1.0) { Of = game.Data.Unit("tumbler"), Side = Side.Wild });
         var corpse = new Item(game.NextId(), ItemKind.Corpse, 1.0) { Of = game.Data.Unit("tumbler"), Side = Side.Wild };
-        game.Drop(corpse, new Cell(21, 36), game.Room("mending"));
+        game.Goods.Drop(corpse, new Cell(21, 36), game.Room("mending"));
         Assert.Equal(Refusal.FacilityFull, game.Do(new CollectCommand([worker.Id], corpse.Id)));
     }
 

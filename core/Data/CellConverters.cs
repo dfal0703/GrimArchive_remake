@@ -6,65 +6,37 @@ namespace Grim.Core.Data;
 /// <summary>칸과 네모를 숫자 배열로 읽고 쓴다. 칸은 [x, y], 네모는 [x, y, 가로, 세로]다.</summary>
 public static class CellConverters
 {
-    public static readonly IReadOnlyList<JsonConverter> All = [new CellConverter(), new SizeConverter(), new RectConverter()];
+    public static readonly IReadOnlyList<JsonConverter> All =
+    [
+        new NumbersConverter<Cell>(2, n => new Cell(n[0], n[1]), c => [c.X, c.Y]),
+        new NumbersConverter<CellSize>(2, n => new CellSize(n[0], n[1]), s => [s.Width, s.Height]),
+        new NumbersConverter<CellRect>(4, n => new CellRect(n[0], n[1], n[2], n[3]), r => [r.X, r.Y, r.Width, r.Height]),
+    ];
 
-    private sealed class CellConverter : JsonConverter<Cell>
+    /// <summary>정해진 수의 정수 배열로 적는 값.</summary>
+    private sealed class NumbersConverter<T>(int count, Func<int[], T> join, Func<T, int[]> split) : JsonConverter<T>
     {
-        public override Cell Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
         {
-            Span<int> values = stackalloc int[2];
-            ReadNumbers(ref reader, values);
-            return new Cell(values[0], values[1]);
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw new JsonException($"숫자 {count}개를 [ ]로 묶어 적어야 한다.");
+            var numbers = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                if (!reader.Read() || reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out numbers[i]))
+                    throw new JsonException($"숫자 {count}개를 [ ]로 묶어 적어야 한다.");
+            }
+            if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray)
+                throw new JsonException($"숫자는 {count}개만 적어야 한다.");
+            return join(numbers);
         }
 
-        public override void Write(Utf8JsonWriter writer, Cell value, JsonSerializerOptions options) =>
-            WriteNumbers(writer, value.X, value.Y);
-    }
-
-    private sealed class SizeConverter : JsonConverter<CellSize>
-    {
-        public override CellSize Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
         {
-            Span<int> values = stackalloc int[2];
-            ReadNumbers(ref reader, values);
-            return new CellSize(values[0], values[1]);
+            writer.WriteStartArray();
+            foreach (int number in split(value))
+                writer.WriteNumberValue(number);
+            writer.WriteEndArray();
         }
-
-        public override void Write(Utf8JsonWriter writer, CellSize value, JsonSerializerOptions options) =>
-            WriteNumbers(writer, value.Width, value.Height);
-    }
-
-    private sealed class RectConverter : JsonConverter<CellRect>
-    {
-        public override CellRect Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
-        {
-            Span<int> values = stackalloc int[4];
-            ReadNumbers(ref reader, values);
-            return new CellRect(values[0], values[1], values[2], values[3]);
-        }
-
-        public override void Write(Utf8JsonWriter writer, CellRect value, JsonSerializerOptions options) =>
-            WriteNumbers(writer, value.X, value.Y, value.Width, value.Height);
-    }
-
-    private static void ReadNumbers(ref Utf8JsonReader reader, scoped Span<int> values)
-    {
-        if (reader.TokenType != JsonTokenType.StartArray)
-            throw new JsonException($"숫자 {values.Length}개를 [ ]로 묶어 적어야 한다.");
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (!reader.Read() || reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out values[i]))
-                throw new JsonException($"숫자 {values.Length}개를 [ ]로 묶어 적어야 한다.");
-        }
-        if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray)
-            throw new JsonException($"숫자는 {values.Length}개만 적어야 한다.");
-    }
-
-    private static void WriteNumbers(Utf8JsonWriter writer, params ReadOnlySpan<int> values)
-    {
-        writer.WriteStartArray();
-        foreach (int value in values)
-            writer.WriteNumberValue(value);
-        writer.WriteEndArray();
     }
 }

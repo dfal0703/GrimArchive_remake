@@ -53,7 +53,7 @@ public static class ExperienceMath
     private static readonly double[] Trust = [5.0, 3.0, 2.0];
 
     /// <summary>그 일 하나로 늘어나는 이해도와 위험도.</summary>
-    public static (double Understanding, double Danger) Change(ExperienceKind kind, Witness witness) => (kind, witness) switch
+    private static (double Understanding, double Danger) Change(ExperienceKind kind, Witness witness) => (kind, witness) switch
     {
         (ExperienceKind.HumanKilled, Witness.Told) => (0.0, 1.5),
         (ExperienceKind.HumanKilled, _) => (0.0, 3.0),

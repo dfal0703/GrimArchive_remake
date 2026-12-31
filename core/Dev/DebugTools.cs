@@ -1,4 +1,3 @@
-using Grim.Core.Units;
 using Grim.Core.World;
 
 namespace Grim.Core.Dev;
@@ -92,7 +91,7 @@ public sealed class DebugTools
     {
         foreach (var unit in _game.Units.Where(u => u is { Side: Side.Wild, IsAlive: true, Definition.Structure: false }).ToList())
         {
-            _game.Vanish(unit);
+            _game.Units.Vanish(unit);
             if (unit.Definition.Boss)
                 _game.Emit(new IllusionLifted());
         }

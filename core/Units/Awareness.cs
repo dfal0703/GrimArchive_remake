@@ -1,3 +1,5 @@
+using Grim.Core.World;
+
 namespace Grim.Core.Units;
 
 /// <summary>적 하나에 대해 아는 것.</summary>
@@ -28,7 +30,8 @@ public sealed class Awareness
 
     public bool Sees(Unit enemy) => _enemies.TryGetValue(enemy, out var sighting) && sighting.InSight;
 
-    public bool Knows(Unit enemy) => _enemies.ContainsKey(enemy);
+    /// <summary>그 방에 노릴 수 있는 적이 있다고 아는지. 방을 주지 않으면 어디에 있든 센다.</summary>
+    internal bool HasEnemy(Room? within = null) => _enemies.Keys.Any(e => e.IsTargetable && (within is null || e.Room == within));
 
     /// <summary>적을 보거나 전해 들었다. 처음 안 것이면 참을 돌려준다.</summary>
     internal bool Note(Unit enemy, Cell cell, double time, bool inSight)

@@ -129,7 +129,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         var side = new Rectangle(top.X + 104f, top.Y, top.Width - 104f, 26f);
         string role = isOpen ? $"{Words.Of(unit.Side)} · {Words.Of(unit.Definition.Role)}" : Words.Of(unit.Side);
         ui.Label(side, unit.Summoner is null ? role : $"{role} · 소환", 20f, Palette.Dim);
-        ui.Label(side with { Y = top.Y + 30f }, unit.Side == Side.Dungeon ? Words.Of(unit.Intent.Kind) : unit.Room.Name, 23f);
+        ui.Label(side with { Y = top.Y + 30f }, unit.Side == Side.Dungeon ? Words.Of(unit.Intent) : unit.Room.Name, 23f);
         ui.Label(side with { Y = top.Y + 60f }, unit.Side == Side.Dungeon ? unit.Room.Name : "", 20f, Palette.Dim);
 
         Gauge(unit.Health, unit.Base.MaxHealth, Slice.BarRed, isOpen ? null : Words.Percent(unit.HealthRatio));
@@ -273,7 +273,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
             var box = new Rectangle(grid.X + i % Columns * (Slot + 9f), grid.Y + i / Columns * (Slot + 14f), Slot, Slot);
             Icons.Portrait(ui, unit.Definition, box);
             ui.Bar(new Rectangle(box.X, box.Y + Slot, Slot, 9f), (float)unit.HealthRatio, Slice.BarRed);
-            ui.Hint(box, () => new Note(unit.Name).Add($"체력 {Words.Whole(unit.Health)} / {Words.Whole(unit.Base.MaxHealth)}").Add(Words.Of(unit.Intent.Kind), Palette.Dim));
+            ui.Hint(box, () => new Note(unit.Name).Add($"체력 {Words.Whole(unit.Health)} / {Words.Whole(unit.Base.MaxHealth)}").Add(Words.Of(unit.Intent), Palette.Dim));
             if (ui.Clicked(box))
             {
                 if (desk.Host.Input.Shift)
@@ -484,7 +484,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         if (coming.Count >= workplace.Capacity)
             return;
         var idle = Game.Units
-            .Where(u => u.IsCommandable && u.IsPresent && u.Order is null && u.Target is null)
+            .Where(u => u.IsSpare)
             .OrderByDescending(u => u.Room == structure.Room).ThenBy(u => u.Room.Index).ThenBy(u => u.Id)
             .ToList();
         const float Row = 46f;
@@ -625,7 +625,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         if (Buttons((item.Kind == ItemKind.Corpse ? "정제 시설로 나르기" : "거두기", true, () => new Note("나르기").Add("쉬고 있는 가장 가까운 유닛이 갑니다."))) == 0)
         {
             var hand = Game.Units
-                .Where(u => u.IsCommandable && u.IsPresent && u.Order is null && u.Target is null)
+                .Where(u => u.IsSpare)
                 .MinBy(u => Vector2.Distance(u.Position, item.At?.Center ?? u.Position));
             if (hand is null)
                 desk.Complain(Words.Of(Core.Commands.Refusal.NoWorker));

@@ -9,9 +9,8 @@ namespace Grim.Core.Combat;
 public sealed class Projectile
 {
     /// <param name="spot">상대의 몸에서 겨눈 곳. 몸 한가운데에서 떨어진 거리다</param>
-    internal Projectile(int id, Cast cast, Unit target, Vector2 position, Vector2 spot)
+    internal Projectile(Cast cast, Unit target, Vector2 position, Vector2 spot)
     {
-        Id = id;
         Cast = cast;
         Target = target;
         Position = position;
@@ -20,7 +19,6 @@ public sealed class Projectile
         Direction = Vector2.Normalize(Aim - position + new Vector2(1e-4f, 0f));
     }
 
-    public int Id { get; }
     public Cast Cast { get; }
     public SkillDefinition Skill => Cast.Skill;
     public Unit Target { get; }

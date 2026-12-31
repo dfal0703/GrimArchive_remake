@@ -2,8 +2,6 @@ using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Humans;
-using Grim.Core.Units;
-using Grim.Core.World;
 
 namespace Grim.Tests;
 
@@ -22,7 +20,7 @@ public class AftermathTests
         var intruder = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 13, 43))[0].Freeze();
         Assert.True(game.RunUntil(() => guard.Target == intruder, 5.0));
         game.Run(steps * Game.StepSeconds);
-        game.Fighting.HurtBy(intruder, 1e9);
+        game.Wounds.HurtBy(intruder, 1e9);
         Assert.True(game.RunUntil(() => guard.Alert > 0.0, 2.0));
         Assert.Equal(game.Tuning.Monsters.AlertSeconds, guard.Alert, 0.02);
         Assert.Null(guard.Target);
@@ -37,7 +35,7 @@ public class AftermathTests
         var guard = game.Put("tumbler", 13, 43).Freeze();
         Assert.True(game.RunUntil(() => party.All(u => u.Target == guard), 5.0));
         game.Run(steps * Game.StepSeconds);
-        game.Fighting.HurtBy(guard, 1e9);
+        game.Wounds.HurtBy(guard, 1e9);
         Assert.True(game.RunUntil(() => party.All(u => u.Alert > 0.0), 2.0));
         Assert.Equal(game.Tuning.Humans.AlertSeconds, party.Max(u => u.Alert), 0.02);
         double elapsed = party[0].Mind!.Squad.Elapsed;
@@ -67,7 +65,7 @@ public class AftermathTests
 
         var guard = game.Put("tumbler", 14, 43).Freeze();
         Assert.True(game.RunUntil(() => device.At is not null, 5.0));
-        game.Fighting.HurtBy(guard, 1e9);
+        game.Wounds.HurtBy(guard, 1e9);
         Assert.True(game.RunUntil(() => bearer.Load.Contains(device) || squad.Room != start, 30.0));
         Assert.Contains(device, bearer.Load);
         Assert.Equal(start, bearer.Room);
@@ -101,7 +99,7 @@ public class AftermathTests
         var game = Stage.Empty();
         var party = game.Send(MissionKind.Occupy, ("squire", 11, 43), ("escort", 12, 44), ("clubman", 10, 44));
         var device = Assert.Single(party[0].Load);
-        game.Fighting.HurtBy(party[0], 1e9);
+        game.Wounds.HurtBy(party[0], 1e9);
         Assert.True(game.RunUntil(() => party.Any(u => u.IsAlive && u.Load.Contains(device)), 20.0));
     }
 }

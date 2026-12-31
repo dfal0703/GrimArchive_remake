@@ -44,7 +44,7 @@ public class MovementTests
             game.Put("tumbler", 10 + i, 36);
         int[] two = [game.Put("tumbler", 12, 42).Id, game.Put("tumbler", 13, 42).Id];
         Assert.Equal(Refusal.RoomFull, game.Do(new MoveCommand(two, new Cell(12, 37))));
-        Assert.All(two, id => Assert.Null(game.FindUnit(id)!.Order));
+        Assert.All(two, id => Assert.Null(game.Units.Find(id)!.Order));
         Assert.Null(game.Do(new MoveCommand([two[0]], new Cell(12, 37))));
         // 이미 정원만큼 가고 있으면 더 보낼 수 없다.
         Assert.Equal(Refusal.RoomFull, game.Do(new MoveCommand([two[1]], new Cell(12, 37))));
@@ -61,7 +61,7 @@ public class MovementTests
             foreach (int y in new[] { 40, 41, 42, 44, 45 })
             {
                 if (game.Dungeon.IsFree(Stage.At(x, y)))
-                    game.CreateStructure(wall, Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+                    game.Facilities.Create(wall, Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
             }
         }
         var left = game.Put("tumbler", 9, 43);
@@ -78,7 +78,7 @@ public class MovementTests
         foreach (int y in new[] { 42, 44 })
         {
             for (int x = 10; x <= 13; x++)
-                game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+                game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
         }
         // 바깥으로 돌아가지는 못하게 위아래도 막는다.
         game.Barricade((11, 40), (11, 41), (11, 45));
@@ -124,7 +124,7 @@ public class MovementTests
         foreach (int y in new[] { 42, 44 })
         {
             for (int x = 9; x <= 12; x++)
-                game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+                game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
         }
         var enemy = game.Send(MissionKind.Explore, hasLeader: false, ("novice_swordsman", 11, 43))[0].Freeze();
         enemy.Facing = Facing.East;
@@ -140,7 +140,7 @@ public class MovementTests
         // 두 칸 높이의 틈을 사이에 두고, 몸이 두 칸인 유닛은 나와서 문으로 가려 하고 다른 유닛은 들어가려 한다.
         // 틈의 바로 앞 칸들은 모두 나오는 길 위라서, 한 걸음만 비켜서는 끝나지 않는다.
         foreach (var (x, y) in new[] { (11, 40), (11, 43), (11, 44), (11, 45), (12, 43) })
-            game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+            game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
         Assert.Null(game.Do(new DoorCommand(FirstDoor(game).Id, true)));
         var leaving = game.Put("ambulance", 10, 41);
         var entering = game.Put("tumbler", 11, 42);
@@ -174,7 +174,7 @@ public class MovementTests
     public void 꽉_찬_방에서_비켜_달라고_해도_게임이_멈추지_않는다()
     {
         var game = Stage.Empty();
-        foreach (var cell in game.Room("start").Area.Cells().Where(c => game.Dungeon.IsFree(new CellRect(c, new CellSize(1, 1)))).ToList())
+        foreach (var cell in game.Room("start").Area.Cells().Where(c => game.Dungeon.IsFree(c.ToRect())).ToList())
             game.Put("tumbler", cell.X, cell.Y);
         // 어디에도 빈칸이 없으니 모두 거절한다. 거절한 유닛에게 되묻기를 되풀이하면 이 1초가 끝나지 않는다.
         var units = game.Units.Where(u => u.Room == game.Room("start")).ToList();
@@ -202,10 +202,10 @@ public class MovementTests
         var game = Stage.Empty();
         var room = game.Room("start");
         for (int i = 0; i < 12; i++)
-            Assert.True(game.Drop(game.Corpse(), new Cell(12, 40), room));
+            Assert.True(game.Goods.Drop(game.Corpse(), new Cell(12, 40), room));
         Assert.DoesNotContain(game.Dungeon.Items, i => room.Doors.Any(d => d.Threshold(1).Contains(i.At!.Value)));
         var walker = game.Put("tumbler", 9, 43);
-        Assert.NotNull(game.Movement.Plan(walker, PathGoal.Exactly(new Cell(12, 40))));
+        Assert.NotNull(game.Routes.Plan(walker, PathGoal.Exactly(new Cell(12, 40))));
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class MovementTests
         var game = Stage.Empty();
         var room = game.Room("start");
         for (int i = 0; i < 9; i++)
-            game.Drop(game.Corpse(), new Cell(12, 43), room);
+            game.Goods.Drop(game.Corpse(), new Cell(12, 43), room);
         int cells = game.Dungeon.Items.Select(i => i.At).Distinct().Count();
         Assert.Equal(4, cells);
         Assert.Equal(9, game.Dungeon.Items.Count);
@@ -226,7 +226,7 @@ public class MovementTests
         // 앞서 옮긴 쪽이 깜짝 상자에 밀려 제자리로 돌아온 뒤, 남은 쪽이 그 칸에 놓이던 결함이다.
         var game = Stage.Empty();
         var box = game.Data.Structure("trap_box");
-        game.CreateStructure(box, Stage.At(12, 43), Facing.West, game.Room("start"), Side.Dungeon);
+        game.Facilities.Create(box, Stage.At(12, 43), Facing.West, game.Room("start"), Side.Dungeon);
         var party = game.Send(MissionKind.Hide, ("squire", 11, 43), ("novice_swordsman", 13, 45));
         var (knight, mate) = (party[0].Freeze(), party[1].Freeze());
         // 함정이 있는 칸의 동료와 자리를 바꾼다.
@@ -242,10 +242,10 @@ public class MovementTests
     {
         var game = Stage.Empty();
         var lego = game.Data.Structure("trap_lego");
-        game.CreateStructure(lego, Stage.At(12, 43), Facing.South, game.Room("start"), Side.Dungeon);
+        game.Facilities.Create(lego, Stage.At(12, 43), Facing.South, game.Room("start"), Side.Dungeon);
         var unit = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 11, 43))[0].Freeze();
         unit.Health = 1.0;
-        game.Movement.Go(unit, PathGoal.Exactly(new Cell(13, 43)), new Movement.Rules(Blind: true));
+        game.Movement.Go(unit, PathGoal.Exactly(new Cell(13, 43)), new WalkRules(Blind: true));
         Assert.True(game.RunUntil(() => !unit.IsAlive, 5.0));
         game.Run(1.0);
         Assert.False(unit.IsAlive);

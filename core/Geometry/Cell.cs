@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Numerics;
 
 namespace Grim.Core.Geometry;
@@ -11,6 +12,9 @@ public readonly record struct Cell(int X, int Y)
     public Vector2 Center => new(X + 0.5f, Y + 0.5f);
 
     public Vector2 ToVector() => new(X, Y);
+
+    /// <summary>이 칸 하나로 된 네모.</summary>
+    public CellRect ToRect() => new(X, Y, 1, 1);
 
     public static Cell operator +(Cell a, Cell b) => new(a.X + b.X, a.Y + b.Y);
     public static Cell operator -(Cell a, Cell b) => new(a.X - b.X, a.Y - b.Y);
@@ -62,14 +66,45 @@ public readonly record struct CellRect(int X, int Y, int Width, int Height)
         return Math.Max(dx, dy);
     }
 
-    public int GapTo(Cell cell) => GapTo(new CellRect(cell.X, cell.Y, 1, 1));
+    public int GapTo(Cell cell) => GapTo(cell.ToRect());
 
-    public IEnumerable<Cell> Cells()
+    public CellGrid Cells() => new(this);
+}
+
+/// <summary>
+/// 네모 안의 칸들. 윗줄부터 왼쪽에서 오른쪽으로 돈다. 길 찾기처럼 쉴 새 없이 도는 곳에서도 쓰도록, foreach로 돌 때는 메모리를 새로 쓰지 않는다.
+/// </summary>
+public readonly struct CellGrid(CellRect area) : IEnumerable<Cell>
+{
+    public Walker GetEnumerator() => new(area);
+
+    IEnumerator<Cell> IEnumerable<Cell>.GetEnumerator() => GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public struct Walker(CellRect area) : IEnumerator<Cell>
     {
-        for (int y = Y; y < Bottom; y++)
+        private int _x = area.X - 1;
+        private int _y = area.Width > 0 ? area.Y : area.Bottom;
+
+        public readonly Cell Current => new(_x, _y);
+
+        readonly object IEnumerator.Current => Current;
+
+        public bool MoveNext()
         {
-            for (int x = X; x < Right; x++)
-                yield return new Cell(x, y);
+            if (++_x >= area.Right)
+            {
+                _x = area.X;
+                _y++;
+            }
+            return _y < area.Bottom;
+        }
+
+        public readonly void Reset() => throw new NotSupportedException();
+
+        public readonly void Dispose()
+        {
         }
     }
 }

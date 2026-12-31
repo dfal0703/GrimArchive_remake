@@ -9,15 +9,6 @@ namespace Grim.Core.Humans;
 /// </summary>
 internal sealed class HumanBrain(Game game)
 {
-    /// <summary>아는 것을 동료에게 전하는 간격(초).</summary>
-    private const double TalkInterval = 1.0;
-
-    /// <summary>한 파티가 적을 보았다고 다시 외칠 때까지의 시간(초).</summary>
-    private const double ShoutInterval = 6.0;
-
-    /// <summary>눈앞에 두고도 보이지 않으면 그만두는 시간(초).</summary>
-    private const double PeerSeconds = 0.8;
-
     /// <summary>조사하다 끊기면 잃는 진행의 비율.</summary>
     private const double InterruptLoss = 0.5;
 
@@ -45,8 +36,8 @@ internal sealed class HumanBrain(Game game)
             Guard(unit);
             return;
         }
-        Talk(unit, mind);
-        if (Collect(unit, mind, dt) || (TakesNotice(unit, mind) && game.Senses.Listen(unit)))
+        game.Scouting.Talk(unit, mind);
+        if (game.Errands.Collect(unit, mind, dt) || (TakesNotice(unit, mind) && game.Senses.Listen(unit)))
             return;
         switch (squad.Stage)
         {
@@ -60,7 +51,8 @@ internal sealed class HumanBrain(Game game)
                 GoOut(unit, mind, dt);
                 break;
             default:
-                Work(unit, mind, dt);
+                if (!game.Errands.Work(unit, mind, dt))
+                    StayClose(unit, mind);
                 break;
         }
     }
@@ -70,25 +62,17 @@ internal sealed class HumanBrain(Game game)
     private bool Fight(Unit unit, HumanMind mind, Room? within)
     {
         bool wasFighting = unit.Target is not null;
-        if (unit.Load.Count > 0 && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && (within is null || e.Room == within)))
+        if (unit.Load.Count > 0 && unit.Awareness.HasEnemy(within))
         {
             // 두 손을 비우고 싸운다. 싸움이 끝나면 다시 들고 나서 하던 일을 잇는다.
             mind.Dropped.UnionWith(unit.Load);
-            game.PutDownLoad(unit);
+            game.Goods.PutDownLoad(unit);
         }
-        if (game.Tactics.Fight(unit, within))
-        {
-            unit.Alert = 0.0;
-            if (!wasFighting && mind.Chore is InvestigateChore investigation)
-                investigation.Done *= InterruptLoss;
-            return true;
-        }
-        if (wasFighting)
-        {
-            unit.Alert = game.Tuning.Humans.AlertSeconds;
-            game.Movement.Stop(unit);
-        }
-        return false;
+        if (!game.Tactics.FightOrWatch(unit, within, game.Tuning.Humans.AlertSeconds))
+            return false;
+        if (!wasFighting && mind.Chore is InvestigateChore investigation)
+            investigation.Done *= InterruptLoss;
+        return true;
     }
 
     /// <summary>싸움이 끝난 뒤 잠시 둘러본다. 들려온 소리가 있으면 그쪽을 본다.</summary>
@@ -96,7 +80,7 @@ internal sealed class HumanBrain(Game game)
     {
         if (game.Senses.Listen(unit))
             return;
-        unit.Intent = new Intent(IntentKind.Alert);
+        unit.Intent = Intent.Alert;
         Glance(unit, 1.2);
     }
 
@@ -108,13 +92,13 @@ internal sealed class HumanBrain(Game game)
     {
         if (mind.Squad.Stage != SquadStage.Act || mind.Chore is not (null or LookChore or InvestigateChore))
             return false;
-        if (unit.Intent.Kind == IntentKind.Listen)
+        if (unit.Intent == Intent.Listen)
             return true;
         if (unit.Awareness.Heard is not { } heard || game.Time < mind.NextListen || (heard.Kind == NoiseKind.Trap && mind.Chore is InvestigateChore))
             return false;
         mind.NextListen = game.Time + ListenInterval;
         // 여럿이 한꺼번에 같은 말을 하지 않는다.
-        if (!mind.Squad.Members.Any(m => m.Intent.Kind == IntentKind.Listen))
+        if (!mind.Squad.Members.Any(m => m.Intent == Intent.Listen))
             game.Say(unit, SpeechTopic.HeardNoise);
         return true;
     }
@@ -134,7 +118,7 @@ internal sealed class HumanBrain(Game game)
         unit.Target = null;
         unit.Alert = 0.0;
         mind.Chore = null;
-        if (HeadOut(unit, mind.IsFleeing ? IntentKind.Flee : IntentKind.Retreat, mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
+        if (HeadOut(unit, mind.IsFleeing ? Intent.Flee : Intent.Retreat, mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
             return;
         // 적이 길을 막아섰다. 살려면 싸우는 수밖에 없다.
         if (!game.Tactics.Fight(unit, null))
@@ -145,7 +129,7 @@ internal sealed class HumanBrain(Game game)
     private void GoOut(Unit unit, HumanMind mind, double dt)
     {
         mind.Chore = null;
-        if (HeadOut(unit, IntentKind.Leave, WalkHaste(mind), dt))
+        if (HeadOut(unit, Intent.Leave, mind.WalkHaste, dt))
             return;
         if (!Fight(unit, mind, null))
             game.Movement.Stop(unit);
@@ -154,15 +138,12 @@ internal sealed class HumanBrain(Game game)
     /// <summary>
     /// 던전 밖으로 향한다. 계단을 올라, 던전 입구의 어둠 속으로 걸어 들어가면 나간 것이다. 갈 길이 없으면 거짓이다.
     /// </summary>
-    private bool HeadOut(Unit unit, IntentKind why, double haste, double dt)
+    private bool HeadOut(Unit unit, Intent why, double haste, double dt)
     {
+        unit.Intent = why;
         if (!unit.Room.IsHall)
-        {
-            unit.Intent = new Intent(why, null, game.Dungeon.Entrance.On(unit.Room.Floor).Area.Corner);
             return TakeStairs(unit, haste, dt);
-        }
         var outside = game.Dungeon.Definition.Hall.Outside;
-        unit.Intent = new Intent(why, null, new Cell(outside.Right - 1, unit.At.Y));
         if (outside.Contains(unit.Body) && !unit.Walk.IsStepping)
         {
             game.Expeditions.Leave(unit);
@@ -188,17 +169,14 @@ internal sealed class HumanBrain(Game game)
     /// </summary>
     private bool Travel(Unit unit, PathGoal goal, double haste, double dt)
     {
-        if (game.Movement.Go(unit, goal, default, haste) || game.Movement.Go(unit, goal, new Movement.Rules(Blind: true), haste))
+        if (game.Movement.Go(unit, goal, default, haste) || game.Movement.Go(unit, goal, new WalkRules(Blind: true), haste))
             return true;
-        if (game.Movement.Plan(unit, goal, new Movement.Rules(OpenDoors: true, Blind: true)) is not { } path
+        if (game.Routes.Plan(unit, goal, new WalkRules(OpenDoors: true, Blind: true)) is not { } path
             || path.Select(game.Dungeon.DoorAt).FirstOrDefault(d => d is { IsShut: true }) is not { } door)
             return false;
         game.Demolition.Assault(unit, door, null, haste, dt);
         return true;
     }
-
-    /// <summary>지도에 적힌 길을 따라 걸을 때 빨라지는 배율.</summary>
-    private static double WalkHaste(HumanMind mind) => 1.0 + mind.Briefing.Perks.Haste;
 
     // 문과 계단 지나기
 
@@ -208,13 +186,13 @@ internal sealed class HumanBrain(Game game)
     private bool Cross(Unit unit, HumanMind mind, double dt)
     {
         var room = mind.Squad.Room;
-        var walk = new Movement.Rules(Blind: true);
+        var walk = new WalkRules(Blind: true);
         if (unit.Room == room && game.Dungeon.DoorAt(unit.At) is null)
         {
-            bool mustFight = !unit.Definition.IsRanged && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && e.Room == room);
+            bool mustFight = !unit.Definition.IsRanged && unit.Awareness.HasEnemy(room);
             if (!mustFight && mind.Slot is { } inner && unit.At != inner && game.Movement.Go(unit, PathGoal.Exactly(inner), walk))
             {
-                unit.Intent = new Intent(IntentKind.Enter, null, inner);
+                unit.Intent = Intent.Enter;
                 return true;
             }
             mind.EnterAt = null;
@@ -223,19 +201,16 @@ internal sealed class HumanBrain(Game game)
         }
 
         bool isWaiting = mind.EnterAt is { } turn && game.Time < turn;
-        if ((isWaiting && Fight(unit, mind, unit.Room)) || Collect(unit, mind, dt))
+        if ((isWaiting && Fight(unit, mind, unit.Room)) || game.Errands.Collect(unit, mind, dt))
             return true;
         if (isWaiting)
         {
-            unit.Intent = new Intent(IntentKind.Rally);
+            unit.Intent = Intent.Rally;
             return true;
         }
+        unit.Intent = Intent.Enter;
         if (unit.Room.Floor != room.Floor)
-        {
-            unit.Intent = new Intent(IntentKind.Enter, null, game.Dungeon.Entrance.On(unit.Room.Floor).Area.Corner);
             return TakeStairs(unit, 1.0, dt) || Fight(unit, mind, null);
-        }
-        unit.Intent = new Intent(IntentKind.Enter, null, mind.Slot);
         if (mind.Slot is { } slot && game.Movement.Go(unit, PathGoal.Exactly(slot), walk))
             return true;
         // 맡은 자리가 없거나 빼앗겼으면 방 안 아무 데로나 들어간다. 문턱은 아직 방이 아니다.
@@ -251,18 +226,18 @@ internal sealed class HumanBrain(Game game)
     /// <summary>맡은 자리로 가서 모이거나 쉰다. 이미 시작한 일은 마치고 간다.</summary>
     private void TakePlace(Unit unit, HumanMind mind, double dt)
     {
-        if (mind.Chore is InvestigateChore or TakeRelicChore && DoChore(unit, mind, dt))
+        if (mind.Chore is InvestigateChore or TakeRelicChore && game.Errands.DoChore(unit, mind, dt))
             return;
         mind.Chore = null;
         var squad = mind.Squad;
-        unit.Intent = new Intent(squad.Stage == SquadStage.Rest ? IntentKind.Rest : IntentKind.Rally, null, mind.Slot);
+        unit.Intent = squad.Stage == SquadStage.Rest ? Intent.Rest : Intent.Rally;
         if (mind.Slot is { } slot && unit.At != slot
-            && game.Movement.Go(unit, PathGoal.Exactly(slot), new Movement.Rules(squad.Room), WalkHaste(mind)))
+            && game.Movement.Go(unit, PathGoal.Exactly(slot), new WalkRules(squad.Room), mind.WalkHaste))
             return;
         if (unit.Walk.IsMoving)
             return;
         if ((squad.Door?.Area ?? squad.Room.Stairs) is { } ahead)
-            unit.Facing = Facings.Of(ahead.Center - unit.Position) ?? unit.Facing;
+            unit.Face(ahead.Center);
     }
 
     private void Breach(Unit unit, HumanMind mind, double dt)
@@ -270,195 +245,8 @@ internal sealed class HumanBrain(Game game)
         var squad = mind.Squad;
         if (squad.Door is not { IsShut: true } door)
             return;
-        unit.Intent = new Intent(IntentKind.Breach, null, door.Area.Corner);
+        unit.Intent = Intent.Breach;
         game.Demolition.Assault(unit, door, squad.Room, 1.0, dt);
-    }
-
-    // 제 할 일
-
-    private void Work(Unit unit, HumanMind mind, double dt)
-    {
-        if (DealWithCore(unit, mind, dt))
-            return;
-        if (mind.Chore is null || !DoChore(unit, mind, dt))
-        {
-            mind.Chore = ChooseChore(unit, mind);
-            if (mind.Chore is null)
-                StayClose(unit, mind);
-        }
-    }
-
-    private Chore? ChooseChore(Unit unit, HumanMind mind)
-    {
-        if (FindItem(unit, mind) is { } item)
-            return Claim(unit, item);
-        bool isSalvager = mind.Party.Mission == MissionKind.Salvage;
-        if (isSalvager && Nearest(unit, mind, s => s.Definition.Kind == StructureKind.Relic && RoomLeft(unit) >= 1.0) is { } relic)
-            return new TakeRelicChore(relic);
-        if (Nearest(unit, mind, s => IsNovel(mind, s)) is { } novelty)
-        {
-            game.Say(unit, SpeechTopic.Investigate, novelty.Name);
-            return new InvestigateChore(novelty);
-        }
-        if (isSalvager && FindPrey(unit, mind) is { } prey)
-            return new BreakChore(prey);
-        if (FindUnseen(unit, mind) is { } cell)
-        {
-            mind.Peering = 0.0;
-            return new LookChore(cell);
-        }
-        return mind.Party.Mission is MissionKind.Explore or MissionKind.Hunt or MissionKind.HuntKind && FindPrey(unit, mind) is { } spare
-            ? new BreakChore(spare)
-            : null;
-    }
-
-    /// <summary>하던 일을 잇는다. 끝났거나 할 수 없게 되었으면 거짓이다.</summary>
-    private bool DoChore(Unit unit, HumanMind mind, double dt) => mind.Chore switch
-    {
-        LookChore look => DoLook(unit, mind, look, dt),
-        InvestigateChore investigate => DoInvestigate(unit, mind, investigate, dt),
-        TakeRelicChore take => DoTakeRelic(unit, mind, take, dt),
-        BreakChore smash => DoBreak(unit, mind, smash, dt),
-        _ => false,
-    };
-
-    private bool DoLook(Unit unit, HumanMind mind, LookChore look, double dt)
-    {
-        if (mind.HasSeen(game.Dungeon.Index(look.From)))
-            return false;
-        unit.Intent = new Intent(IntentKind.Explore, null, look.From);
-        int range = (int)Senses.SightOf(unit) - 1;
-        var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, Opening.Sight);
-        if (!game.Movement.IsAt(unit, goal))
-        {
-            if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), WalkHaste(mind)))
-                return true;
-            mind.GivenUp.Add(look.From);
-            return false;
-        }
-        game.Movement.Stop(unit);
-        unit.Facing = Facings.Of(look.From.Center - unit.Position) ?? unit.Facing;
-        mind.Peering += dt;
-        if (mind.Peering < PeerSeconds)
-            return true;
-        mind.GivenUp.Add(look.From);
-        return false;
-    }
-
-    /// <summary>맞닿을 때까지 다가간다. 다 왔으면 참, 갈 수 없으면 null이다.</summary>
-    private bool? Reach(Unit unit, HumanMind mind, CellRect area, object what)
-    {
-        if (!unit.Walk.IsStepping && game.Dungeon.Reaches(unit.Body, area, 1))
-        {
-            game.Movement.Stop(unit);
-            unit.Facing = Facings.Of(area.Center - unit.Position) ?? unit.Facing;
-            return true;
-        }
-        var room = mind.Squad.Stage == SquadStage.Leave ? null : unit.Room;
-        if (game.Movement.Go(unit, PathGoal.Within(area, 1), new Movement.Rules(room), WalkHaste(mind)))
-            return false;
-        mind.GivenUp.Add(what);
-        return null;
-    }
-
-    /// <summary>
-    /// 집으러 가던 물건이나 싸우느라 내려놓은 짐을 챙긴다. 무엇을 하는 중이었든 짐부터 다시 들고 나서 잇는다. 챙길 것이 없으면 거짓이다.
-    /// </summary>
-    private bool Collect(Unit unit, HumanMind mind, double dt)
-    {
-        if (mind.Chore is not PickUpChore && FindDropped(unit, mind) is { } dropped)
-            mind.Chore = Claim(unit, dropped);
-        return mind.Chore is PickUpChore pick && DoPickUp(unit, mind, pick, dt);
-    }
-
-    /// <summary>다른 사람이 집지 않게 맡아 둔다.</summary>
-    private static PickUpChore Claim(Unit unit, Item item)
-    {
-        item.ClaimedBy = unit;
-        return new PickUpChore(item);
-    }
-
-    private bool DoPickUp(Unit unit, HumanMind mind, PickUpChore pick, double dt)
-    {
-        var item = pick.Item;
-        if (item.At is not { } at || (item.ClaimedBy is { } other && other != unit) || item.Load > RoomLeft(unit) + 1e-6)
-        {
-            mind.Dropped.Remove(item);
-            mind.Items.Remove(item);
-            mind.Chore = null;
-            return false;
-        }
-        unit.Intent = new Intent(IntentKind.Collect, null, at);
-        if (Reach(unit, mind, new CellRect(at.X, at.Y, 1, 1), item) is not { } arrived)
-        {
-            mind.Chore = null;
-            return false;
-        }
-        if (!arrived)
-            return true;
-        pick.Done += dt;
-        if (pick.Done < game.Tuning.Humans.PickUpSeconds)
-            return true;
-        if (!mind.Dropped.Remove(item))
-            game.Say(unit, SpeechTopic.PickUp, NameOf(item));
-        mind.Items.Remove(item);
-        mind.Chore = null;
-        game.PickUp(unit, item);
-        return false;
-    }
-
-    /// <summary>물건을 부르는 이름.</summary>
-    private static string NameOf(Item item) => item.Kind switch
-    {
-        ItemKind.Corpse => item.Of!.Name,
-        ItemKind.Salvage => item.From!.Name,
-        _ => "",
-    };
-
-    private bool DoInvestigate(Unit unit, HumanMind mind, InvestigateChore investigate, double dt)
-    {
-        var target = investigate.Structure;
-        if (game.FindStructure(target.Id) is null || !IsNovel(mind, target))
-            return false;
-        unit.Intent = new Intent(IntentKind.Investigate, null, target.Area.Corner);
-        if (Reach(unit, mind, target.Area, target) is not { } arrived)
-            return false;
-        if (!arrived)
-            return true;
-        investigate.Done += dt;
-        if (investigate.Done < game.Tuning.Humans.InvestigateSeconds)
-            return true;
-        mind.Party.Investigated.Add(target.Definition.Id);
-        game.Learn(unit, ExperienceKind.Investigated, target.Definition.Id);
-        return false;
-    }
-
-    private bool DoTakeRelic(Unit unit, HumanMind mind, TakeRelicChore take, double dt)
-    {
-        var relic = take.Relic;
-        if (game.FindStructure(relic.Id) is null || RoomLeft(unit) < 1.0)
-            return false;
-        unit.Intent = new Intent(IntentKind.Collect, null, relic.Area.Corner);
-        if (Reach(unit, mind, relic.Area, relic) is not { } arrived)
-            return false;
-        if (!arrived)
-            return true;
-        take.Done += dt;
-        if (take.Done < game.Tuning.Humans.PickUpSeconds * 2.0)
-            return true;
-        game.Say(unit, SpeechTopic.PickUp, relic.Name);
-        game.TakeRelic(unit, relic);
-        return false;
-    }
-
-    private bool DoBreak(Unit unit, HumanMind mind, BreakChore smash, double dt)
-    {
-        var target = smash.Structure;
-        if (game.FindStructure(target.Id) is null || RoomLeft(unit) < 1.0)
-            return false;
-        unit.Intent = new Intent(IntentKind.Demolish, null, target.Area.Corner);
-        game.Demolition.Assault(unit, target, mind.Squad.Room, 1.0, dt);
-        return true;
     }
 
     /// <summary>할 일이 없으면 리더 가까이에서 둘러본다.</summary>
@@ -467,239 +255,9 @@ internal sealed class HumanBrain(Game game)
         unit.Intent = Intent.Idle;
         if (mind.Squad.Leader is { } leader && leader != unit && leader.Room == unit.Room && unit.Body.GapTo(leader.Body) > 3)
         {
-            game.Movement.Go(unit, PathGoal.Within(leader.Body, 2), new Movement.Rules(unit.Room));
+            game.Movement.Go(unit, PathGoal.Within(leader.Body, 2), new WalkRules(unit.Room));
             return;
         }
         Glance(unit, 1.5);
-    }
-
-    // 할 일 찾기
-
-    /// <summary>싸우느라 내려놓고 아직 다시 들지 않은 짐이 있는지.</summary>
-    internal bool HasDropped(Unit unit) => FindDropped(unit, unit.Mind!) is not null;
-
-    /// <summary>같은 방에 챙길 물건이 남아 있는지.</summary>
-    internal bool HasLoot(Unit unit) => HasDropped(unit) || FindItem(unit, unit.Mind!) is not null;
-
-    /// <summary>더 들 수 있는 몫.</summary>
-    private double RoomLeft(Unit unit) => game.Tuning.Humans.Capacity - unit.Load.Sum(i => i.Load);
-
-    /// <summary>싸우느라 내려놓은 물건 가운데 같은 방에 아직 있는 것.</summary>
-    private Item? FindDropped(Unit unit, HumanMind mind) => mind.Dropped.Count == 0 ? null : mind.Dropped
-        .Where(i => IsPickable(unit, mind, i, unit.Room))
-        .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id)
-        .FirstOrDefault();
-
-    private Item? FindItem(Unit unit, HumanMind mind) => mind.Items
-        .Where(i => IsWanted(mind.Party.Mission, i) && IsPickable(unit, mind, i, unit.Room))
-        .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id)
-        .FirstOrDefault();
-
-    private bool IsPickable(Unit unit, HumanMind mind, Item item, Room room) =>
-        item.At is { } at && game.Dungeon.RoomAt(at) == room && (item.ClaimedBy is null || item.ClaimedBy == unit)
-        && item.Load <= RoomLeft(unit) + 1e-6 && !mind.GivenUp.Contains(item);
-
-    /// <summary>맡은 임무에서 챙길 물건인지. 코어의 잔해는 누구나 챙긴다.</summary>
-    private static bool IsWanted(MissionKind mission, Item item) => item.Kind switch
-    {
-        ItemKind.CoreShard => mission != MissionKind.Occupy,
-        ItemKind.Device => mission == MissionKind.Occupy,
-        _ => mission == MissionKind.Salvage,
-    };
-
-    private static bool IsNovel(HumanMind mind, Structure structure) =>
-        structure.Definition.Kind is StructureKind.Production or StructureKind.Resource or StructureKind.Refinery or StructureKind.Research
-            or StructureKind.Relic
-        && structure.IsSolid && !mind.Party.Investigated.Contains(structure.Definition.Id);
-
-    /// <summary>부수면 조각이 나오는, 이미 조사해 본 종류의 시설.</summary>
-    private Structure? FindPrey(Unit unit, HumanMind mind) => RoomLeft(unit) < 1.0 ? null : Nearest(unit, mind, s =>
-        s.Definition.Kind is StructureKind.Production or StructureKind.Resource or StructureKind.Refinery or StructureKind.Research
-        && s.IsSolid && mind.Party.Investigated.Contains(s.Definition.Id));
-
-    /// <summary>같은 방에서 본 시설 가운데 가장 가까운 것. 같은 종류를 이미 조사하는 동료가 있으면 고르지 않는다.</summary>
-    private Structure? Nearest(Unit unit, HumanMind mind, Func<Structure, bool> wanted)
-    {
-        Structure? best = null;
-        int bestGap = int.MaxValue;
-        foreach (var structure in mind.Structures)
-        {
-            if (structure.Room != unit.Room || mind.GivenUp.Contains(structure) || game.FindStructure(structure.Id) is null || !wanted(structure))
-                continue;
-            if (mind.Squad.Members.Any(m => m != unit && m.Mind!.Chore is InvestigateChore i && i.Structure.Definition == structure.Definition
-                || m != unit && m.Mind!.Chore is TakeRelicChore t && t.Relic == structure))
-                continue;
-            int gap = unit.Body.GapTo(structure.Area);
-            if (gap < bestGap || (gap == bestGap && structure.Id < best!.Id))
-                (best, bestGap) = (structure, gap);
-        }
-        return best;
-    }
-
-    /// <summary>무리의 누구도 못 본 칸 가운데 가까운 곳. 동료가 보러 가는 곳과는 떨어진 쪽을 고른다.</summary>
-    private Cell? FindUnseen(Unit unit, HumanMind mind)
-    {
-        var squad = mind.Squad;
-        Cell? best = null;
-        double bestScore = double.MaxValue;
-        foreach (var cell in squad.Room.Area.Cells())
-        {
-            if (mind.GivenUp.Contains(cell) || IsSeen(squad, game.Dungeon.Index(cell)))
-                continue;
-            double score = System.Numerics.Vector2.Distance(cell.Center, unit.Position);
-            foreach (var mate in squad.Members)
-            {
-                if (mate != unit && mate.Mind!.Chore is LookChore look && new CellRect(look.From.X, look.From.Y, 1, 1).GapTo(cell) <= 3)
-                    score += 6.0;
-            }
-            if (score < bestScore)
-                (best, bestScore) = (cell, score);
-        }
-        return best;
-    }
-
-    internal static bool IsSeen(Squad squad, int cell)
-    {
-        foreach (var member in squad.Members)
-        {
-            if (member.Mind!.HasSeen(cell))
-                return true;
-        }
-        return false;
-    }
-
-    // 코어
-
-    /// <summary>
-    /// 깨어난 코어를 찾으면 리더가 살펴본 뒤 모두가 부순다. 부서진 코어에는 장치를 가져온 사람이 결합한다.
-    /// </summary>
-    private bool DealWithCore(Unit unit, HumanMind mind, double dt)
-    {
-        var squad = mind.Squad;
-        var core = game.Core;
-        var heart = core.Heart;
-        if (squad.Leader is not { } leader || heart.Room != squad.Room || !core.IsKnownTo(mind))
-            return false;
-
-        if (core.State == CoreState.Broken && !core.IsRestoring)
-        {
-            if (mind.Party.Mission != MissionKind.Occupy || !unit.Load.Any(i => i.Kind == ItemKind.Device))
-                return false;
-            unit.Intent = new Intent(IntentKind.Work, null, heart.Area.Corner);
-            if (Reach(unit, mind, heart.Area, heart) == true)
-                core.Attach(unit, dt);
-            return true;
-        }
-        if (!core.IsVulnerable)
-            return false;
-
-        if (!squad.KnowsCore)
-        {
-            if (unit != leader)
-                return false;
-            unit.Intent = new Intent(IntentKind.Investigate, null, heart.Area.Corner);
-            if (Reach(unit, mind, heart.Area, heart) != true)
-                return true;
-            unit.Effort += dt;
-            if (unit.Effort < game.Tuning.Humans.InvestigateSeconds)
-                return true;
-            unit.Effort = 0.0;
-            squad.KnowsCore = true;
-            mind.Party.Investigated.Add(heart.Definition.Id);
-            game.Learn(unit, ExperienceKind.Investigated, heart.Definition.Id);
-            game.Say(unit, SpeechTopic.StrikeCore);
-            return true;
-        }
-        unit.Intent = new Intent(IntentKind.Demolish, null, heart.Area.Corner);
-        game.Demolition.Assault(unit, heart, squad.Room, 1.0, dt);
-        return true;
-    }
-
-    // 보고 알리기
-
-    /// <summary>눈에 들어온 지형과 시설과 물건을 기억한다.</summary>
-    internal void LookAround(Unit unit, HumanMind mind)
-    {
-        double range = Senses.SightOf(unit);
-        double recognition = Senses.RecognitionRange(unit.Stats.Sense);
-        int reach = (int)range;
-        var eye = unit.Eye;
-        for (int y = eye.Y - reach; y <= eye.Y + reach; y++)
-        {
-            for (int x = eye.X - reach; x <= eye.X + reach; x++)
-            {
-                var cell = new Cell(x, y);
-                if (game.Dungeon.IsRock(cell) || !game.Senses.CanSee(unit, cell, range))
-                    continue;
-                See(mind, cell);
-                if (game.Dungeon.ItemAt(cell) is not null)
-                    mind.Items.UnionWith(game.Dungeon.ItemsAt(cell));
-                if (game.Dungeon.StructureAt(cell) is { IsSolid: true, Definition.IsTrap: false } structure && mind.Structures.Add(structure))
-                    OnFound(unit, mind, structure);
-                if (mind.KnowsTrapAt(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }
-                    && game.Senses.CanSee(unit, cell, recognition))
-                    mind.NoteTrap(cell, null, game.Time);
-                if (mind.KnowsBuildingAt(cell) && game.Dungeon.StructureAt(cell)?.Area.Corner != cell)
-                    mind.NoteBuilding(cell, null, game.Time);
-            }
-        }
-    }
-
-    private void See(HumanMind mind, Cell cell)
-    {
-        int index = game.Dungeon.Index(cell);
-        if (!mind.See(index))
-            return;
-        var party = mind.Party;
-        if (!party.Briefing.Seen[index] && party.Discovered.Add(index) && party.Mission is MissionKind.Explore or MissionKind.Hide)
-            party.Done = party.Discovered.Count;
-    }
-
-    /// <summary>시설을 처음 보았다. 어느 한쪽만 보아도 어디까지가 그 시설인지는 안다.</summary>
-    private void OnFound(Unit unit, HumanMind mind, Structure structure)
-    {
-        foreach (var cell in structure.Area.Cells())
-            See(mind, cell);
-        mind.NoteBuilding(structure.Area.Corner, structure.Definition.Id, game.Time);
-        if (structure == game.Core.Heart && game.Core.IsVulnerable && mind.Squad.Leader is not null && !mind.Squad.KnowsCore)
-            game.Say(unit, SpeechTopic.CoreFound);
-        else if (structure.Definition.Kind == StructureKind.Relic && mind.Party.Mission == MissionKind.Salvage)
-            game.Say(unit, SpeechTopic.FoundTarget, structure.Name);
-    }
-
-    /// <summary>적을 처음 알아보았다. 가까운 동료에게 곧바로 알린다.</summary>
-    internal void OnSpotted(Unit unit, HumanMind mind, Unit enemy)
-    {
-        var room = game.Dungeon.RoomAt(enemy.At) ?? enemy.Room;
-        mind.NoteMonster(room, enemy, game.Time);
-        var party = mind.Party;
-        // 기록으로 아는 종은 처음 만났을 때 꼭 말하고, 그 밖에는 여럿이 한꺼번에 외치지 않는다.
-        bool isRemembered = mind.Briefing.Knows(enemy.Definition, Insight.Role) && party.Remembered.Add(enemy.Definition.Id);
-        if (!mind.IsAlone && (isRemembered || game.Time >= party.NextShout))
-        {
-            party.NextShout = game.Time + ShoutInterval;
-            game.Say(unit, isRemembered ? SpeechTopic.KindRemembered : SpeechTopic.EnemySpotted, enemy.Name);
-        }
-        foreach (var ally in game.Units)
-        {
-            if (ally == unit || ally is not { IsHuman: true, IsPresent: true, Mind: { } other } || !game.Senses.CanTell(unit, ally))
-                continue;
-            other.NoteMonster(room, enemy, game.Time);
-            if (ally.Awareness.Note(enemy, enemy.At, game.Time, game.Senses.CanSee(ally, enemy)))
-                ally.Think = 0.0;
-        }
-    }
-
-    /// <summary>싸우지 않을 때 가까운 동료와 아는 것을 나눈다.</summary>
-    private void Talk(Unit unit, HumanMind mind)
-    {
-        if (game.Time < mind.NextTalk)
-            return;
-        mind.NextTalk = game.Time + TalkInterval;
-        foreach (var ally in game.Units)
-        {
-            if (ally != unit && ally is { IsHuman: true, IsPresent: true, Target: null, Mind: { } other } && game.Senses.CanTell(unit, ally))
-                other.Hear(mind);
-        }
     }
 }

@@ -35,8 +35,6 @@ public sealed record TakeRelicChore(Structure Relic) : Chore
 public sealed class HumanMind
 {
     private readonly Dungeon _dungeon;
-    private readonly Dictionary<Cell, (string? Trap, double Time)> _traps = [];
-    private readonly Dictionary<Cell, (string? Structure, double Time)> _buildings = [];
     private readonly Dictionary<int, (double Time, HashSet<Unit> Monsters)> _rooms = [];
     private readonly HashSet<Experience> _experiences = [];
 
@@ -47,9 +45,9 @@ public sealed class HumanMind
         Briefing = briefing;
         Seen = new BitArray(briefing.Seen);
         foreach (var (cell, trap) in briefing.Traps)
-            _traps[cell] = (trap, double.NegativeInfinity);
+            Traps.Note(cell, trap, double.NegativeInfinity);
         foreach (var (corner, structure) in briefing.Buildings)
-            _buildings[corner] = (structure, double.NegativeInfinity);
+            Buildings.Note(corner, structure, double.NegativeInfinity);
     }
 
     public Party Party { get; }
@@ -63,10 +61,11 @@ public sealed class HumanMind
     /// <summary>지형을 아는 칸.</summary>
     internal BitArray Seen { get; }
 
-    internal IReadOnlyDictionary<Cell, (string? Trap, double Time)> TrapNotes => _traps;
+    /// <summary>함정이 있다고 아는 칸.</summary>
+    internal SiteNotes Traps { get; } = new();
 
-    /// <summary>시설이 있는 자리. 시설의 왼쪽 위 칸으로 적는다.</summary>
-    internal IReadOnlyDictionary<Cell, (string? Structure, double Time)> BuildingNotes => _buildings;
+    /// <summary>시설이 있다고 아는 자리. 시설의 왼쪽 위 칸으로 적는다.</summary>
+    internal SiteNotes Buildings { get; } = new();
 
     internal IReadOnlyDictionary<int, (double Time, HashSet<Unit> Monsters)> RoomNotes => _rooms;
 
@@ -111,6 +110,9 @@ public sealed class HumanMind
     /// <summary>나간 뒤에는 파티와 함께 움직이지 않는다.</summary>
     public bool IsAlone => IsFleeing || IsWithdrawing;
 
+    /// <summary>싸우지 않고 걸을 때의 배율. 지도에 적힌 길이라 빨라진다.</summary>
+    internal double WalkHaste => 1.0 + Briefing.Perks.Haste;
+
     /// <summary>던전 밖으로 나가는 길인지.</summary>
     internal bool IsHomebound => IsAlone || Squad.Stage is SquadStage.Leave or SquadStage.Withdraw;
 
@@ -131,9 +133,6 @@ public sealed class HumanMind
 
     public bool HasSeen(int cell) => Seen[cell];
 
-    /// <summary>함정이 있다고 아는 칸인지.</summary>
-    public bool KnowsTrapAt(Cell cell) => _traps.TryGetValue(cell, out var note) && note.Trap is not null;
-
     /// <summary>그 칸을 보았다. 처음 본 칸이면 참이다.</summary>
     internal bool See(int cell)
     {
@@ -142,15 +141,6 @@ public sealed class HumanMind
         Seen[cell] = true;
         return true;
     }
-
-    /// <summary>그 칸에 함정이 있거나(이름) 없다는(null) 것을 확인했다.</summary>
-    internal void NoteTrap(Cell cell, string? trap, double time) => _traps[cell] = (trap, time);
-
-    /// <summary>시설이 있다고 아는 자리인지.</summary>
-    internal bool KnowsBuildingAt(Cell corner) => _buildings.TryGetValue(corner, out var note) && note.Structure is not null;
-
-    /// <summary>그 자리에 시설이 있거나(이름) 없다는(null) 것을 확인했다.</summary>
-    internal void NoteBuilding(Cell corner, string? structure, double time) => _buildings[corner] = (structure, time);
 
     internal void NoteMonster(Room room, Unit monster, double time)
     {
@@ -184,16 +174,8 @@ public sealed class HumanMind
     internal void Hear(HumanMind other)
     {
         Seen.Or(other.Seen);
-        foreach (var (cell, note) in other._traps)
-        {
-            if (!_traps.TryGetValue(cell, out var known) || known.Time < note.Time)
-                _traps[cell] = note;
-        }
-        foreach (var (corner, note) in other._buildings)
-        {
-            if (!_buildings.TryGetValue(corner, out var known) || known.Time < note.Time)
-                _buildings[corner] = note;
-        }
+        Traps.Merge(other.Traps);
+        Buildings.Merge(other.Buildings);
         foreach (var (room, note) in other._rooms)
         {
             if (!_rooms.TryGetValue(room, out var known) || known.Time < note.Time)

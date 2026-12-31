@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Grim.Core.World;
 
 /// <summary>벽과 문으로 나뉜 방 하나. 0번은 층 하나를 통째로 쓰는 던전 입구다.</summary>
@@ -44,6 +46,25 @@ public sealed class Room
 
     /// <summary>적을 모두 몰아내고 확보했는지. 아군이 떠나도 풀리지 않는다.</summary>
     public bool IsCleared { get; internal set; }
+
+    /// <summary>방 안에서 그 칸에 가장 가까운, 조건에 맞는 자리.</summary>
+    internal Cell? Nearest(Cell near, CellSize size, Func<CellRect, bool> fits)
+    {
+        Cell? best = null;
+        float bestDistance = float.MaxValue;
+        var center = new CellRect(near, size).Center;
+        for (int y = Area.Y; y + size.Height <= Area.Bottom; y++)
+        {
+            for (int x = Area.X; x + size.Width <= Area.Right; x++)
+            {
+                var body = new CellRect(new Cell(x, y), size);
+                float distance = Vector2.DistanceSquared(body.Center, center);
+                if (distance < bestDistance && fits(body))
+                    (best, bestDistance) = (body.Corner, distance);
+            }
+        }
+        return best;
+    }
 
     internal void Add(Door door) => _doors.Add(door);
 

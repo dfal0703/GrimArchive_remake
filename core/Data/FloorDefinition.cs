@@ -30,8 +30,6 @@ public sealed record HallDefinition(CellRect Area, CellRect Outside, CellRect St
 public sealed record EntranceDefinition(string Room, CellRect Area);
 
 public sealed record FloorDefinition(
-    string Id,
-    string Name,
     int Width,
     int Height,
     HallDefinition Hall,

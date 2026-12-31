@@ -1,3 +1,4 @@
+using Grim.Core.Combat;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -10,10 +11,10 @@ internal sealed class Orders(Game game)
     private const int MostHands = 4;
 
     /// <summary>갈 길이 있는지 볼 때의 규칙. 지금 적이 길목을 메우고 있어도 길은 있는 것이다.</summary>
-    private static readonly Movement.Rules Way = new(PastEnemies: true);
+    private static readonly WalkRules Way = new(PastEnemies: true);
 
     /// <summary>문이 닫혀 있어서 못 가는 것인지 볼 때의 규칙.</summary>
-    private static readonly Movement.Rules WayThroughDoors = new(OpenDoors: true, PastEnemies: true);
+    private static readonly WalkRules WayThroughDoors = new(OpenDoors: true, PastEnemies: true);
 
     internal Refusal? Do(Command command) => command switch
     {
@@ -29,14 +30,14 @@ internal sealed class Orders(Game game)
         JobCommand job => StartJob(job),
         CancelJobCommand cancel => Site(cancel.Site) is { } site ? game.Construction.Cancel(site) : Refusal.NotAvailable,
         QueueUnitCommand queue => Queue(queue),
-        DequeueUnitCommand dequeue => game.FindStructure(dequeue.Structure) is { } structure
+        DequeueUnitCommand dequeue => game.Dungeon.FindStructure(dequeue.Structure) is { } structure
             ? game.Industry.Dequeue(structure, dequeue.Index)
             : Refusal.NotAvailable,
         SetPostCommand post => SetPost(post),
         ClearPostCommand clear => ClearPost(clear),
         ApplyPostsCommand apply => ApplyPosts(apply),
         ActivateCoreCommand => game.Core.Activate(),
-        ResearchCommand research => game.FindStructure(research.Structure) is { } structure
+        ResearchCommand research => game.Dungeon.FindStructure(research.Structure) is { } structure
             && game.Data.Research.TryGetValue(research.Research, out var definition)
             ? game.Laboratory.Enqueue(structure, definition)
             : Refusal.NotAvailable,
@@ -50,9 +51,9 @@ internal sealed class Orders(Game game)
     };
 
     /// <summary>명령을 따를 수 있는 던전의 유닛들.</summary>
-    private List<Unit> Hands(IReadOnlyList<int> ids) => [.. ids.Distinct().Select(game.FindUnit).OfType<Unit>().Where(u => u.IsCommandable)];
+    private List<Unit> Hands(IReadOnlyList<int> ids) => [.. ids.Distinct().Select(game.Units.Find).OfType<Unit>().Where(u => u.IsCommandable)];
 
-    private IWorkSite? Site(SiteId id) => id.IsDoor ? game.Dungeon.Doors.ElementAtOrDefault(id.Id) : game.FindStructure(id.Id);
+    private IWorkSite? Site(SiteId id) => id.IsDoor ? game.Dungeon.Doors.ElementAtOrDefault(id.Id) : game.Dungeon.FindStructure(id.Id);
 
     // 움직임
 
@@ -76,7 +77,7 @@ internal sealed class Orders(Game game)
             if (refusal is not null)
                 return refusal;
             places.Add((unit, cell));
-            taken.Add(new CellRect(cell, unit.Definition.Size));
+            taken.Add(unit.BodyAt(cell));
         }
         foreach (var (unit, cell) in places)
             Give(unit, new MoveOrder(cell, room, PlaceFirst: unit.Room == room));
@@ -87,7 +88,7 @@ internal sealed class Orders(Game game)
     private Cell Beyond(Door door, Cell pressed, Unit from)
     {
         var room = from.Room == door.A || (from.Room != door.B && from.Body.GapTo(door.A.Area) < from.Body.GapTo(door.B.Area)) ? door.B : door.A;
-        return door.Threshold(1).Cells().Where(c => game.Dungeon.RoomAt(c) == room).MinBy(c => new CellRect(c.X, c.Y, 1, 1).GapTo(pressed));
+        return door.Threshold(1).Cells().Where(c => game.Dungeon.RoomAt(c) == room).MinBy(c => pressed.ToRect().GapTo(c));
     }
 
     private (Cell Cell, Refusal? Refusal) FindPlace(Unit unit, Cell near, Room room, List<Unit> group, List<CellRect> taken)
@@ -105,7 +106,7 @@ internal sealed class Orders(Game game)
         }
 
         var candidates = room.Area.Cells()
-            .Select(c => new CellRect(c, unit.Definition.Size))
+            .Select(unit.BodyAt)
             .Where(IsOpen)
             .OrderBy(b => System.Numerics.Vector2.DistanceSquared(b.Center, near.Center))
             .Take(6)
@@ -114,20 +115,25 @@ internal sealed class Orders(Game game)
             return (default, Refusal.NoSpace);
         foreach (var body in candidates)
         {
-            if (game.Movement.Plan(unit, PathGoal.Exactly(body.Corner), Way) is not null)
+            if (CanGo(unit, PathGoal.Exactly(body.Corner), Way))
                 return (body.Corner, null);
         }
-        bool doorShut = game.Movement.Plan(unit, PathGoal.Exactly(candidates[0].Corner), WayThroughDoors) is not null;
-        return (default, doorShut ? Refusal.DoorShut : Refusal.NoWay);
+        return (default, WhyNoWay([unit], PathGoal.Exactly(candidates[0].Corner)));
     }
+
+    private bool CanGo(Unit unit, PathGoal goal, WalkRules rules) => game.Routes.Plan(unit, goal, rules) is not null;
+
+    /// <summary>아무도 갈 수 없는 까닭. 문만 열리면 갈 수 있는지, 아예 길이 없는지.</summary>
+    private Refusal WhyNoWay(IEnumerable<Unit> units, PathGoal goal) =>
+        units.Any(u => CanGo(u, goal, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
 
     /// <summary>새 명령을 맡긴다. 시설 안에 있었으면 나오고, 들고 있던 것은 내려놓는다.</summary>
     private void Give(Unit unit, Order? order)
     {
         if (order is not WorkOrder { Structure: var place } || place != unit.Inside)
-            game.ComeOut(unit);
+            game.Facilities.Leave(unit);
         if (order is not CollectOrder && unit.Load.Count > 0)
-            game.PutDownLoad(unit);
+            game.Goods.PutDownLoad(unit);
         unit.Order = order;
         unit.Home = null;
         unit.Effort = 0.0;
@@ -144,11 +150,11 @@ internal sealed class Orders(Game game)
     private Refusal? Attack(AttackCommand command)
     {
         var units = Hands(command.Units);
-        if (units.Count == 0 || game.FindUnit(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
+        if (units.Count == 0 || game.Units.Find(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
             return Refusal.NotAvailable;
-        var able = units.Where(u => CanGo(u, Combat.Tactics.StanceAgainst(u, target.Body), Way)).ToList();
+        var able = units.Where(u => CanGo(u, Stance.Against(u, target.Body), Way)).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanGo(u, PathGoal.Within(target.Body, 1), WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
+            return WhyNoWay(units, PathGoal.Within(target.Body, 1));
         foreach (var unit in able)
         {
             Give(unit, new AttackOrder(target));
@@ -157,15 +163,13 @@ internal sealed class Orders(Game game)
         return null;
     }
 
-    private bool CanGo(Unit unit, PathGoal goal, Movement.Rules rules) => game.Movement.Plan(unit, goal, rules) is not null;
-
     private Refusal? Stop(StopCommand command)
     {
         var units = Hands(command.Units);
         foreach (var unit in units)
         {
             Give(unit, null);
-            unit.Home = new Post(unit.Walk.IsStepping ? unit.Walk.Next : unit.At, unit.Facing);
+            unit.Home = new Post(unit.Footing, unit.Facing);
         }
         return units.Count == 0 ? Refusal.NotAvailable : null;
     }
@@ -174,7 +178,7 @@ internal sealed class Orders(Game game)
 
     private Refusal? Work(WorkCommand command)
     {
-        if (game.FindStructure(command.Structure) is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true } structure)
+        if (game.Dungeon.FindStructure(command.Structure) is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true } structure)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
@@ -184,7 +188,7 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         if (coming >= workplace.Capacity)
             return Refusal.FacilityFull;
-        if (structure.Definition.Kind == StructureKind.Research && structure.Queue.Count == 0)
+        if (structure.IsIdleStudio)
             return Refusal.NeedsResearch;
         return Send(units, structure.Area, workplace.Capacity - coming, () => new WorkOrder(structure));
     }
@@ -195,7 +199,7 @@ internal sealed class Orders(Game game)
         var beside = PathGoal.Within(area, 1);
         var able = units.Where(u => CanGo(u, beside, Way)).OrderBy(u => u.Body.GapTo(area)).ThenBy(u => u.Id).Take(most).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanGo(u, beside, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
+            return WhyNoWay(units, beside);
         foreach (var unit in able)
             Give(unit, order());
         return null;
@@ -211,14 +215,11 @@ internal sealed class Orders(Game game)
         {
             if (busy > 0)
                 return null;
-            units = [.. Resting().OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
+            units = [.. game.Units.Where(u => u.IsSpare).OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
                 .ThenBy(u => u.Body.GapTo(site.Area)).ThenBy(u => u.Id).Where(u => CanGo(u, PathGoal.Within(site.Area, 1), default)).Take(1)];
         }
         return units.Count == 0 ? Refusal.NoWorker : Send(units, site.Area, MostHands - busy, () => new BuildOrder(site));
     }
-
-    /// <summary>맡은 일이 없어 불러 쓸 수 있는 유닛들.</summary>
-    private IEnumerable<Unit> Resting() => game.Units.Where(u => u is { IsCommandable: true, Order: null, Target: null, Inside: null });
 
     private Refusal? Plan(PlanCommand command)
     {
@@ -250,12 +251,12 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         if (first.Kind == ItemKind.Corpse && !game.Dungeon.Structures.Any(s => s is { Refinery: not null, Owner: Side.Dungeon, IsBuilt: true }))
             return Refusal.NoRefinery;
-        if (!game.CanCollect(first))
+        if (!game.Goods.CanCollect(first))
             return first.Kind == ItemKind.Corpse ? Refusal.FacilityFull : Refusal.NotAvailable;
 
         var items = game.Dungeon.Items
             .Where(i => i == first || (i.At is { } cell && game.Dungeon.RoomAt(cell) == room && i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.ClaimedBy is null))
-            .OrderBy(i => i == first ? -1 : new CellRect(at.X, at.Y, 1, 1).GapTo(i.At!.Value)).ThenBy(i => i.Id)
+            .OrderBy(i => i == first ? -1 : at.ToRect().GapTo(i.At!.Value)).ThenBy(i => i.Id)
             .ToList();
         Refusal? last = null;
         int sent = 0;
@@ -263,8 +264,7 @@ internal sealed class Orders(Game game)
         {
             if (sent >= items.Count)
                 break;
-            var cell = items[sent].At!.Value;
-            last = Send([unit], new CellRect(cell.X, cell.Y, 1, 1), 1, () => new CollectOrder(items[sent], room));
+            last = Send([unit], items[sent].At!.Value.ToRect(), 1, () => new CollectOrder(items[sent], room));
             if (last is null)
                 sent++;
         }
@@ -296,7 +296,7 @@ internal sealed class Orders(Game game)
     }
 
     private Refusal? Queue(QueueUnitCommand command) =>
-        game.FindStructure(command.Structure) is { } structure && game.Data.Units.TryGetValue(command.Unit, out var unit)
+        game.Dungeon.FindStructure(command.Structure) is { } structure && game.Data.Units.TryGetValue(command.Unit, out var unit)
             ? game.Industry.Enqueue(structure, unit, command.Count)
             : Refusal.NotAvailable;
 
@@ -304,15 +304,15 @@ internal sealed class Orders(Game game)
 
     private Refusal? SetPost(SetPostCommand command)
     {
-        if (game.FindUnit(command.Unit) is not { IsCommandable: true } unit)
+        if (game.Units.Find(command.Unit) is not { IsCommandable: true } unit)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
-        var body = new CellRect(command.Cell, unit.Definition.Size);
+        var body = unit.BodyAt(command.Cell);
         if (game.Dungeon.RoomAt(command.Cell) is not { IsCleared: true } room || !room.Area.Contains(body))
             return Refusal.NotOurRoom;
         if (game.Dungeon.IsBlocked(body) || body.Cells().Any(c => game.Dungeon.StructureAt(c) is not null)
-            || game.Units.Any(u => u != unit && u.Post is { } post && new CellRect(post.Cell, u.Definition.Size).Overlaps(body)))
+            || game.Units.Any(u => u != unit && u.Post is { } post && u.BodyAt(post.Cell).Overlaps(body)))
             return Refusal.NoSpace;
         unit.Post = new Post(command.Cell, command.Facing);
         return null;
@@ -320,7 +320,7 @@ internal sealed class Orders(Game game)
 
     private Refusal? ClearPost(ClearPostCommand command)
     {
-        if (game.FindUnit(command.Unit) is not { Post: not null } unit)
+        if (game.Units.Find(command.Unit) is not { Post: not null } unit)
             return Refusal.NotAvailable;
         unit.Post = null;
         return null;
@@ -340,12 +340,9 @@ internal sealed class Orders(Game game)
         }
         foreach (var unit in units)
         {
-            if (game.Movement.Plan(unit, PathGoal.Exactly(unit.Post!.Value.Cell), Way) is null)
-            {
-                return game.Movement.Plan(unit, PathGoal.Exactly(unit.Post.Value.Cell), WayThroughDoors) is null
-                    ? Refusal.NoWay
-                    : Refusal.DoorShut;
-            }
+            var place = PathGoal.Exactly(unit.Post!.Value.Cell);
+            if (!CanGo(unit, place, Way))
+                return WhyNoWay([unit], place);
         }
         foreach (var unit in units)
         {

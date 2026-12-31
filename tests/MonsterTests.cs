@@ -57,9 +57,9 @@ public class MonsterTests
         var mine = game.Put("tumbler", 12, 37);
         var outside = game.Send(MissionKind.Explore, ("escort", 12, 42))[0].Freeze();
         var inside = game.Put("signalman", 13, 37, Side.Wild).Freeze();
-        game.Fighting.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
-        game.Vanish(inside);
-        bool hid = game.RunUntil(() => mine.Intent.Kind == IntentKind.TakeCover, 2.0);
+        game.Wounds.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
+        game.Units.Vanish(inside);
+        bool hid = game.RunUntil(() => mine.Intent == Intent.TakeCover, 2.0);
         Assert.Contains(outside, mine.Awareness.Enemies.Keys);
         Assert.Equal(isHurtFromOutside, hid);
     }
@@ -70,7 +70,7 @@ public class MonsterTests
         var game = new Game(Stage.Data, 1);
         var room = game.Room("mending");
         foreach (var wild in game.Units.Where(u => u.Room == room).ToList())
-            game.Fighting.HurtBy(wild, 1e9);
+            game.Wounds.HurtBy(wild, 1e9);
         game.Run(0.5);
         // 아직 아무도 들어가지 않았다.
         Assert.False(room.IsCleared);
@@ -141,7 +141,7 @@ public class MonsterTests
         }
         Assert.True(game.TakeEvents().OfType<Spawned>().Count(e => e.Unit.Summoner == king) >= 4);
 
-        game.Fighting.HurtBy(king, 1e9);
+        game.Wounds.HurtBy(king, 1e9);
         Assert.DoesNotContain(game.Units, u => u.IsAlive && u.Summoner == king);
     }
 
@@ -149,7 +149,7 @@ public class MonsterTests
     public void 왕을_쓰러뜨리면_환각이_풀리고_왕을_만들_수_있게_된다()
     {
         var game = new Game(Stage.Data, 1);
-        game.Fighting.HurtBy(game.Units.Single(u => u.Definition.Boss), 1e9);
+        game.Wounds.HurtBy(game.Units.Single(u => u.Definition.Boss), 1e9);
         Assert.Contains(game.TakeEvents(), e => e is IllusionLifted);
         Assert.True(game.Industry.IsUnlocked(game.Data.Unit("toy_king")));
     }
@@ -160,7 +160,7 @@ public class MonsterTests
         var game = Stage.Empty();
         var worker = game.Put("tumbler", 18, 36);
         var corpse = new Item(game.NextId(), ItemKind.Corpse, 3.0) { Of = game.Data.Unit("escort"), Side = Side.Human };
-        game.Drop(corpse, new Cell(24, 36), game.Room("mending"));
+        game.Goods.Drop(corpse, new Cell(24, 36), game.Room("mending"));
         game.Do(new CollectCommand([worker.Id], corpse.Id));
         Assert.True(game.RunUntil(() => worker.Load.Count == 1, 20.0));
         var intruder = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 21, 34))[0].Freeze();

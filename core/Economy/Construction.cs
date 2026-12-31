@@ -45,20 +45,18 @@ public sealed class Construction
         {
             if (room.Gates.Any(g => g.Overlaps(area)))
                 return Refusal.BlocksDoor;
-            if (!_game.Dungeon.KeepsWay(room, area, needsAccess: definition.Kind != StructureKind.Wall))
+            if (!_game.Passage.KeepsOpen(room, area, needsAccess: definition.Kind != StructureKind.Wall))
                 return Refusal.BlocksWay;
         }
         if (LimitOf(definition) is { } limit && CountOf(definition) >= limit)
             return Refusal.LimitReached;
-        if (!_game.Treasury.CanAfford(new Cost(definition.Cost)))
-            return Refusal.NotEnoughEnergy;
-        return null;
+        return _game.Treasury.Check(new Cost(definition.Cost));
     }
 
     internal Structure Plan(StructureDefinition definition, Cell at, Facing facing)
     {
         var area = AreaOf(definition, at, facing);
-        var structure = _game.CreateStructure(definition, area, facing, _game.Dungeon.RoomAt(at)!, Side.Dungeon);
+        var structure = _game.Facilities.Create(definition, area, facing, _game.Dungeon.RoomAt(at)!, Side.Dungeon);
         structure.IsBuilt = false;
         structure.Health = 0.0;
         var cost = new Cost(definition.Cost);
@@ -72,35 +70,28 @@ public sealed class Construction
     {
         if (site.Job is not null)
             return Refusal.AlreadyWorking;
-        var (check, job) = site switch
-        {
-            Structure structure => JobFor(structure, kind),
-            Door door => JobFor(door, kind),
-            _ => (Refusal.NotAvailable, null),
-        };
-        if (check is not null)
-            return check;
-        if (!_game.Treasury.CanAfford(job!.Cost))
-            return job.Cost.Energy > _game.Treasury.Available.Energy ? Refusal.NotEnoughEnergy : Refusal.NotEnoughShards;
+        var (refusal, job) = JobFor(site, kind);
+        if (job is null)
+            return refusal;
+        if (_game.Treasury.Check(job.Cost) is { } shortage)
+            return shortage;
         _game.Treasury.Hold(job.Cost);
         site.Job = job;
         return null;
     }
 
     /// <summary>작업에 드는 값. 화면에서 누르기 전에 보여 준다.</summary>
-    public Cost CostOf(IWorkSite site, JobKind kind) => site switch
-    {
-        Structure structure => JobFor(structure, kind).Job?.Cost ?? Cost.Free,
-        Door door => JobFor(door, kind).Job?.Cost ?? Cost.Free,
-        _ => Cost.Free,
-    };
+    public Cost CostOf(IWorkSite site, JobKind kind) => JobFor(site, kind).Job?.Cost ?? Cost.Free;
 
     /// <summary>지금 그 작업을 걸 수 있는지.</summary>
-    public Refusal? Check(IWorkSite site, JobKind kind) => site.Job is not null ? Refusal.AlreadyWorking : site switch
+    public Refusal? Check(IWorkSite site, JobKind kind) => site.Job is not null ? Refusal.AlreadyWorking : JobFor(site, kind).Refusal;
+
+    /// <summary>그곳에 걸 작업. 걸 수 없으면 그 까닭이다.</summary>
+    private (Refusal? Refusal, Job? Job) JobFor(IWorkSite site, JobKind kind) => site switch
     {
-        Structure structure => JobFor(structure, kind).Refusal,
-        Door door => JobFor(door, kind).Refusal,
-        _ => Refusal.NotAvailable,
+        Structure structure => JobFor(structure, kind),
+        Door door => JobFor(door, kind),
+        _ => (Refusal.NotAvailable, null),
     };
 
     private (Refusal? Refusal, Job? Job) JobFor(Structure structure, JobKind kind)
@@ -148,7 +139,7 @@ public sealed class Construction
     }
 
     /// <summary>양쪽으로 절반씩 넓힌 문의 자리. 옆이 방 밖이면 넓힐 수 없어 null이다.</summary>
-    public CellRect? WidenedArea(Door door)
+    private CellRect? WidenedArea(Door door)
     {
         int width = Math.Max(door.Area.Width, door.Area.Height);
         if (width >= 4)
@@ -178,7 +169,7 @@ public sealed class Construction
         if (job is { Kind: JobKind.Restore, Started: true })
             _game.Core.AbandonRestore();
         if (site is Structure { IsBuilt: false } structure)
-            _game.RemoveStructure(structure);
+            _game.Dungeon.Remove(structure);
         ReleaseCrew(site);
         _game.Dungeon.NoteChange();
         return null;
@@ -218,7 +209,7 @@ public sealed class Construction
         double speed = Workplace.TeamSpeed(crew.Select(WorkSpeed)) * (1.0 + _game.Laboratory.Bonus(OperationKind.BuildSpeed));
         job.Done += dt * speed;
         foreach (var worker in crew)
-            worker.Facing = Facings.Of(site.Area.Center - worker.Position) ?? worker.Facing;
+            worker.Face(site.Area.Center);
         if (job.Done >= job.Work)
             Finish(site, job);
     }
@@ -254,7 +245,8 @@ public sealed class Construction
             case JobKind.Build:
                 structure.IsBuilt = true;
                 structure.Health = structure.MaxHealth;
-                _game.OnBuilt(structure);
+                _game.Facilities.RaiseTurret(structure);
+                _game.Emit(new StructureBuilt(structure));
                 break;
             case JobKind.Repair:
                 structure.Health = structure.MaxHealth;
@@ -264,7 +256,7 @@ public sealed class Construction
                 double ratio = structure.Health / structure.MaxHealth;
                 structure.IsUpgraded = true;
                 if (structure.Turret is { } body)
-                    _game.Refresh(body);
+                    _game.Units.Refresh(body);
                 else
                     structure.MaxHealth *= Tuning.UpgradeHealth;
                 structure.Health = structure.MaxHealth * ratio;
@@ -275,7 +267,7 @@ public sealed class Construction
                 break;
             case JobKind.Dismantle:
                 _game.Treasury.Refund(new Cost(Math.Floor(structure.Definition.Cost * Tuning.DismantleRefund)));
-                _game.Dismantle(structure);
+                _game.Facilities.Dismantle(structure);
                 break;
         }
     }
@@ -284,15 +276,15 @@ public sealed class Construction
     private bool ClearGround(Structure plan)
     {
         bool clear = true;
-        foreach (var unit in plan.Area.Cells().Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct())
+        foreach (var unit in _game.Dungeon.UnitsIn(plan.Area.Cells()))
         {
             clear = false;
             if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null
-                || _game.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
+                || _game.Dungeon.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
                 continue;
             _game.Movement.Go(unit, PathGoal.Exactly(aside));
             // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
-            if (unit.Home is { } home && new CellRect(home.Cell, unit.Definition.Size).Overlaps(plan.Area))
+            if (unit.Home is { } home && unit.BodyAt(home.Cell).Overlaps(plan.Area))
                 unit.Home = home with { Cell = aside };
         }
         return clear;
@@ -317,5 +309,5 @@ public sealed class Construction
     private IWorkSite? NextSite(Unit unit) => _game.Dungeon.Structures.Cast<IWorkSite>().Concat(_game.Dungeon.Doors)
         .Where(s => s.Job is not null && !_game.Units.Any(u => u != unit && u.Order is BuildOrder o && o.Site == s))
         .OrderBy(s => s.Area.GapTo(unit.Body))
-        .FirstOrDefault(s => _game.Movement.Plan(unit, PathGoal.Within(s.Area, 1)) is not null);
+        .FirstOrDefault(s => _game.Routes.Plan(unit, PathGoal.Within(s.Area, 1)) is not null);
 }

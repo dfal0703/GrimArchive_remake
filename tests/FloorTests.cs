@@ -4,7 +4,6 @@ using Grim.Core.Data;
 using Grim.Core.Geometry;
 using Grim.Core.Humans;
 using Grim.Core.Units;
-using Grim.Core.World;
 
 namespace Grim.Tests;
 
@@ -117,8 +116,8 @@ public class FloorTests
     {
         var game = Stage.Empty();
         var party = Gather(game, "novice_swordsman");
-        var trap = game.CreateStructure(game.Data.Structure("trap_box"), Stage.At(9, 43), Facing.South, game.Room("start"), Side.Dungeon);
-        party.Members[0].Mind!.NoteTrap(trap.Area.Corner, trap.Definition.Id, game.Time);
+        var trap = game.Facilities.Create(game.Data.Structure("trap_box"), Stage.At(9, 43), Facing.South, game.Room("start"), Side.Dungeon);
+        party.Members[0].Mind!.Traps.Note(trap.Area.Corner, trap.Definition.Id, game.Time);
         game.Expeditions.Launch(party, game.Time, 1.0, game.Tuning.Humans.Morale);
         Assert.True(game.RunUntil(() => !party.Members[0].Room.IsHall, 10.0));
         Assert.NotEqual(trap.Area.Corner, party.Members[0].At);
@@ -237,10 +236,10 @@ public class FloorTests
     {
         var game = Stage.Empty();
         var human = game.Send(MissionKind.Explore, ("escort", 30, 80))[0];
-        game.Fighting.HurtBy(human, 1e9);
+        game.Wounds.HurtBy(human, 1e9);
         var corpse = Assert.Single(game.Dungeon.Items);
         Assert.Equal(game.Room("start"), game.Dungeon.RoomAt(corpse.At!.Value));
-        Assert.Equal(2, new CellRect(corpse.At.Value, new CellSize(1, 1)).GapTo(game.Dungeon.Entrance.Lower.Area));
+        Assert.Equal(2, corpse.At.Value.ToRect().GapTo(game.Dungeon.Entrance.Lower.Area));
     }
 
     [Fact]
@@ -248,7 +247,7 @@ public class FloorTests
     {
         var game = Stage.Empty();
         var party = game.Send(MissionKind.Explore, ("squire", 30, 80), ("escort", 31, 80));
-        game.Fighting.HurtBy(party[0], 1e9);
+        game.Wounds.HurtBy(party[0], 1e9);
         Assert.True(game.RunUntil(() => party[1].IsGone, 40.0));
         Assert.True(game.Dungeon.Definition.Hall.Outside.Contains(party[1].At));
     }
