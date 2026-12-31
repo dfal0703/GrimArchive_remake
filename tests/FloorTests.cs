@@ -236,7 +236,7 @@ public class FloorTests
     {
         var game = Stage.Empty();
         var human = game.Send(MissionKind.Explore, ("escort", 30, 80))[0];
-        game.Fighting.HurtBy(human, 1e9);
+        game.Wounds.HurtBy(human, 1e9);
         var corpse = Assert.Single(game.Dungeon.Items);
         Assert.Equal(game.Room("start"), game.Dungeon.RoomAt(corpse.At!.Value));
         Assert.Equal(2, corpse.At.Value.ToRect().GapTo(game.Dungeon.Entrance.Lower.Area));
@@ -247,7 +247,7 @@ public class FloorTests
     {
         var game = Stage.Empty();
         var party = game.Send(MissionKind.Explore, ("squire", 30, 80), ("escort", 31, 80));
-        game.Fighting.HurtBy(party[0], 1e9);
+        game.Wounds.HurtBy(party[0], 1e9);
         Assert.True(game.RunUntil(() => party[1].IsGone, 40.0));
         Assert.True(game.Dungeon.Definition.Hall.Outside.Contains(party[1].At));
     }

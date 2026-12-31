@@ -1,10 +1,9 @@
 using System.Numerics;
-using Grim.Core.Humans;
 using Grim.Core.Units;
 
 namespace Grim.Core.Combat;
 
-/// <summary>기술을 쓰고 피해를 주고받는 일. 식은 <see cref="CombatMath"/>에 있다.</summary>
+/// <summary>기술을 쓰는 일. 준비하고, 뻗거나 쏘고, 효과를 주고, 몸을 추스른다.</summary>
 public sealed class Fighting
 {
     /// <summary>한 바퀴 휘두를 때 한 칸에서 다음 칸으로 넘어가는 시간(초).</summary>
@@ -16,18 +15,15 @@ public sealed class Fighting
     /// <summary>날아가던 것이 벽 모서리를 이만큼까지 파고들어도 스친 것으로 본다(칸). 움직이는 상대를 따라가느라 길이 휠 수 있다.</summary>
     private const float Graze = 0.15f;
 
-    /// <summary>공격을 피하려고 비켜서는 거리(칸).</summary>
-    private const double DodgeDistance = 1.0;
-
-    private const double EvadeSeconds = 0.18;
-    private const double PushSeconds = 0.22;
-
-    private static readonly Defense[] AllDefenses = [Defense.Guard, Defense.Evade, Defense.Blink, Defense.Parry];
-
     private readonly Game _game;
+    private readonly Strikes _strikes;
     private readonly List<Projectile> _projectiles = [];
 
-    internal Fighting(Game game) => _game = game;
+    internal Fighting(Game game)
+    {
+        _game = game;
+        _strikes = new Strikes(game);
+    }
 
     public IReadOnlyList<Projectile> Projectiles => _projectiles;
 
@@ -47,40 +43,15 @@ public sealed class Fighting
         if (target is not null && target != unit)
             unit.Face(target.Position);
         bool critical = skill is { Critical: true, Damage: not null } && _game.Dice.Chance(unit.Stats.Critical);
-        double windup = CombatMath.Windup(skill, unit.Stats, unit.IsHuman ? Morale.WindupScale(StageOf(unit)) : 1.0);
-        var cast = new Cast(unit, slot, target, unit.Facing, CellsOf(unit, skill, target), windup, critical);
+        double windup = CombatMath.Windup(skill, unit.Stats, unit.IsHuman ? Morale.WindupScale(unit.Mood) : 1.0);
+        var cast = new Cast(unit, slot, target, unit.Facing, Footprint.Of(_game.Dungeon, unit, skill, target), windup, critical);
         unit.Cast = cast;
         unit.HasBackedOff = false;
         if (skill.When is { Use: SkillUse.Rage })
             unit.Spent.Add(skill.Id);
-        NoteFight(unit, target);
+        unit.NoteFight(target, _game.Time);
         NoticeThreat(cast);
         _game.Emit(new CastStarted(cast));
-    }
-
-    /// <summary>기술이 닿을 칸들.</summary>
-    public IReadOnlyList<Cell> CellsOf(Unit unit, SkillDefinition skill, Unit? target)
-    {
-        var body = unit.Body;
-        var toward = target is null || target == unit ? unit.Facing : Facings.Of(target.Position - unit.Position) ?? unit.Facing;
-        switch (skill.Area)
-        {
-            case SkillArea.Target:
-                return target is null ? [] : [.. AimedBody(target).Cells()];
-            case SkillArea.Front:
-                return [.. body.Cells().Select(c => c + toward.Step()).Where(c => !body.Contains(c)).Distinct()];
-            case SkillArea.Around:
-                return [.. body.Grow(skill.Reach).Cells().Where(c => !body.Contains(c) && !_game.Dungeon.IsRock(c))];
-            case SkillArea.Ring:
-                return [.. body.Grow(1).Cells().Where(c => !body.Contains(c)).OrderBy(c => TurnFrom(toward, c, body))];
-            case SkillArea.FrontRow:
-                var side = Straight(target is null ? unit.Facing.Step().ToVector() : target.Position - unit.Position);
-                return [.. body.Cells().Select(c => c + side.Step()).Where(c => !body.Contains(c))];
-            case SkillArea.Line:
-                return Line(unit, target, skill.Reach);
-            default:
-                throw new ArgumentOutOfRangeException(nameof(skill));
-        }
     }
 
     internal void Step(double dt)
@@ -91,7 +62,7 @@ public sealed class Fighting
             var unit = _game.Units[i];
             if (!unit.IsAlive)
                 continue;
-            StepStatuses(unit, dt);
+            _game.Wounds.StepStatuses(unit, dt);
             StepRecovery(unit, dt);
             if (unit.Cast is { } cast && !unit.Has(StatusKind.Stagger))
                 StepCast(cast, dt);
@@ -122,30 +93,6 @@ public sealed class Fighting
     }
 
     // 시간의 흐름
-
-    private void StepStatuses(Unit unit, double dt)
-    {
-        if (unit.Statuses.Count == 0)
-            return;
-        // 독으로 쓰러지는 순간 새 상태가 걸릴 수 있어서 뒤에서부터 돈다.
-        for (int i = unit.Statuses.Count - 1; i >= 0; i--)
-        {
-            var status = unit.Statuses[i];
-            status.Remaining -= dt;
-            if (status.Kind is not (StatusKind.Poison or StatusKind.Mend))
-                continue;
-            status.Tick += dt;
-            if (status.Tick < 1.0)
-                continue;
-            status.Tick -= 1.0;
-            if (status.Kind == StatusKind.Mend)
-                Heal(unit, status.Value, null);
-            else if (HurtBy(unit, status.Value, StatusKind.Poison))
-                return;
-        }
-        if (unit.RemoveExpired() > 0)
-            _game.Units.Refresh(unit);
-    }
 
     private static void StepRecovery(Unit unit, double dt)
     {
@@ -220,7 +167,7 @@ public sealed class Fighting
         : null;
 
     /// <summary>노리던 상대가 쓰러진 자리에 대신 맞을 적이 있는지.</summary>
-    private bool IsAnyoneInWay(Cast cast) => CellsOf(cast.Caster, cast.Skill, cast.Target)
+    private bool IsAnyoneInWay(Cast cast) => Footprint.Of(_game.Dungeon, cast.Caster, cast.Skill, cast.Target)
         .Any(c => _game.Dungeon.UnitAt(c) is { IsTargetable: true } other && other.IsEnemyOf(cast.Caster));
 
     /// <summary>
@@ -248,7 +195,7 @@ public sealed class Fighting
             if (skill.Aim is SkillAim.Enemy or SkillAim.Self)
                 unit.OnStruck();
             if (skill.Motion == SkillMotion.Behind && cast.Target is { } prey)
-                MoveBehind(unit, prey);
+                _game.Footwork.MoveBehind(unit, prey);
             _game.Emit(new CastReleased(cast, strike));
             _game.Senses.Noise(unit.Eye, NoiseKind.Attack, unit);
         }
@@ -280,30 +227,18 @@ public sealed class Fighting
             switch (effect)
             {
                 case StatusEffect { Self: true } status:
-                    Afflict(unit, status, unit);
+                    _game.Wounds.Afflict(unit, status, unit);
                     break;
                 case SummonEffect summon:
                     _game.Units.Summon(unit, summon);
                     break;
                 case CommandEffect when cast.Target is { } prey:
-                    foreach (var doll in _game.Units.Where(u => IsDollOf(u, unit)))
-                        Afflict(doll, new StatusEffect(StatusKind.Taunt, skill.Cooldown, 0.0), prey);
+                    foreach (var doll in _game.Units.Where(u => u.IsDollOf(unit)))
+                        _game.Wounds.Afflict(doll, new StatusEffect(StatusKind.Taunt, skill.Cooldown, 0.0), prey);
                     break;
             }
         }
-
-        switch (skill.Motion)
-        {
-            case SkillMotion.LeapBack when cast.Target is { } from:
-                LeapBack(unit, from, skill.MotionCells);
-                break;
-            case SkillMotion.PassThrough when cast.Target is { } through:
-                PassThrough(unit, through, skill.MotionCells);
-                break;
-            case SkillMotion.Swap when cast.Target is { } ally:
-                Swap(unit, ally);
-                break;
-        }
+        _game.Footwork.Follow(cast);
     }
 
     private IEnumerable<Unit> TargetsOf(Cast cast, int strike)
@@ -340,22 +275,22 @@ public sealed class Fighting
             switch (effect)
             {
                 case DamageEffect damage:
-                    result = Strike(cast, target, damage);
+                    result = _strikes.Land(cast, target, damage);
                     if (result is not (StrikeResult.Hit or StrikeResult.Guarded) || !target.IsAlive)
                         return;
                     break;
                 case HealEffect heal:
-                    Heal(target, heal.Amount * HealPower(unit), unit);
+                    _game.Wounds.Heal(target, heal.Amount * HealPower(unit), unit);
                     break;
                 case ShieldEffect shield:
                     target.Shield = Math.Max(target.Shield, shield.Amount);
                     target.ShieldSeconds = shield.Seconds;
                     break;
                 case StatusEffect { Self: false } status when _game.Dice.Next() * 100.0 >= target.Stats.Resistance || cast.Skill.Aim != SkillAim.Enemy:
-                    Afflict(target, status, unit);
+                    _game.Wounds.Afflict(target, status, unit);
                     break;
-                case PushEffect push:
-                    Push(unit, target, push, result == StrikeResult.Guarded);
+                case PushEffect push when result != StrikeResult.Guarded:
+                    _game.Footwork.Push(unit, target, push);
                     break;
                 case MoraleEffect morale when target.IsHuman:
                     _game.Nerve.Shake(target, -morale.Change);
@@ -364,400 +299,9 @@ public sealed class Fighting
         }
     }
 
-    // 공격과 방어
-
-    private StrikeResult Strike(Cast cast, Unit target, DamageEffect damage)
-    {
-        var attacker = cast.Caster;
-        var skill = cast.Skill;
-        double noticedFor = cast.Noticed.TryGetValue(target, out double since) ? _game.Time - since : -1.0;
-        double reaction = CombatMath.ReactionSeconds(
-            target.Stats, target.IsHuman ? Morale.ReactionScale(StageOf(target)) : 1.0);
-        bool ready = noticedFor >= reaction && !damage.Ambush;
-        bool ambush = !ready;
-        bool stout = ambush && target.Definition.Trait(TraitKind.AmbushGuard) is not null;
-
-        var result = StrikeResult.Hit;
-        double guard = 0.0;
-        bool critical = cast.IsCritical;
-        if ((ready || stout) && CanDefend(target) && _game.Dice.Next() < _game.Tuning.Combat.DefenseTrigger)
-            result = Defend(cast, target, Math.Max(0.0, noticedFor - reaction), ref critical, out guard);
-
-        double dealt = 0.0;
-        if (result is StrikeResult.Hit or StrikeResult.Guarded)
-        {
-            double raw = skill.Nature == DamageNature.Magic
-                ? CombatMath.RawDamage(attacker.Stats.Magic, damage.Power, target.Stats.MagicDefense)
-                : CombatMath.RawDamage(attacker.Stats.Attack, damage.Power, target.Stats.Defense);
-            double scale = (ambush && !stout ? CombatMath.AmbushScale : 1.0) * (critical ? CombatMath.CriticalScale : 1.0)
-                * (damage.FinishBelow > 0.0 && target.HealthRatio <= damage.FinishBelow ? damage.FinishBonus : 1.0)
-                * TakenScale(target, attacker) * GearScale(attacker, target)
-                * (attacker.Tower?.Efficiency ?? 1.0);
-            dealt = CombatMath.ScaledDamage(raw, scale);
-            if (result == StrikeResult.Guarded)
-                dealt = CombatMath.GuardedDamage(dealt, guard);
-        }
-
-        NoteFight(attacker, target);
-        _game.Emit(new Struck(attacker, target, skill, result, dealt, critical && dealt > 0.0, ambush && !stout));
-        if (dealt > 0.0)
-        {
-            _game.Senses.Noise(target.Eye, NoiseKind.Blow, target);
-            if (attacker.IsHuman)
-                _game.Scouting.Record(ExperienceKind.MonsterHit, target.Definition.Id, attacker, target.At);
-            Hurt(target, dealt, attacker, critical);
-        }
-        return result;
-    }
-
-    private bool CanDefend(Unit unit) => !unit.IsHelpless && !unit.Has(StatusKind.Lock) && !unit.Definition.Structure;
-
-    private StrikeResult Defend(Cast cast, Unit target, double leeway, ref bool critical, out double guard)
-    {
-        guard = 0.0;
-        var attacker = cast.Caster;
-        double? morale = target.IsHuman ? target.Morale : null;
-        double bonus = target.IsHuman ? Morale.DefenseBonus(StageOf(target)) : 0.0;
-        var escape = SafeCell(cast, target);
-        double reach = CombatMath.EvadeReach(target.Stats, leeway);
-
-        var options = new List<Defense>(4);
-        var scores = new List<double>(4);
-        foreach (var defense in AllDefenses)
-        {
-            bool possible = defense switch
-            {
-                Defense.Evade => escape is not null && target.CanMove && !target.Walk.IsStepping && reach >= DodgeDistance,
-                Defense.Blink => escape is not null && target.CanMove && !target.Walk.IsStepping
-                    && target.Stats.Arcana >= CombatMath.BlinkArcana && target.Mana >= target.Stats.MaxMana * CombatMath.BlinkManaRatio
-                    && target.Stats.MaxMana > 0.0,
-                _ => true,
-            };
-            if (!possible)
-                continue;
-            options.Add(defense);
-            scores.Add(CombatMath.DefenseScore(defense, target.Stats, morale));
-        }
-        int pick = _game.Dice.Weighted(CombatMath.DefenseWeights(scores));
-        if (pick < 0)
-            return StrikeResult.Hit;
-
-        double score = scores[pick];
-        double strength = attacker.Stats.Strength;
-        switch (options[pick])
-        {
-            case Defense.Guard:
-                guard = CombatMath.GuardChance(score, strength, bonus);
-                return StrikeResult.Guarded;
-
-            case Defense.Evade:
-                if (_game.Dice.Chance(CombatMath.EvadeChance(score, strength, reach - DodgeDistance, bonus)))
-                {
-                    Shift(target, escape!.Value, EvadeSeconds, StrikeResult.Evaded);
-                    return StrikeResult.Evaded;
-                }
-                critical = true;
-                return StrikeResult.Hit;
-
-            case Defense.Blink:
-                bool blinked = _game.Dice.Chance(CombatMath.BlinkChance(score, strength, bonus));
-                target.Mana -= CombatMath.BlinkMana(target.Stats.MaxMana, target.Mana, blinked);
-                if (!blinked)
-                    return StrikeResult.Hit;
-                Shift(target, escape!.Value, 0.01, StrikeResult.Blinked);
-                return StrikeResult.Blinked;
-
-            default:
-                if (_game.Dice.Chance(CombatMath.ParryChance(score, attacker.Stats, leeway, bonus)))
-                {
-                    if (attacker.Body.GapTo(target.Body) <= 1)
-                        Afflict(attacker, new StatusEffect(StatusKind.Stagger, CombatMath.StaggerSeconds), target);
-                    return StrikeResult.Parried;
-                }
-                Afflict(target, new StatusEffect(StatusKind.Stagger, CombatMath.StaggerSeconds), attacker);
-                return StrikeResult.Hit;
-        }
-    }
-
-    /// <summary>공격 범위 밖의 가까운 빈 칸. 때린 쪽에서 멀어지는 칸을 먼저 고른다.</summary>
-    private Cell? SafeCell(Cast cast, Unit target)
-    {
-        Cell? best = null;
-        double bestScore = double.MaxValue;
-        var room = _game.Dungeon.RoomAt(target.At);
-        for (var side = Facing.North; side <= Facing.NorthWest; side++)
-        {
-            var cell = target.At + side.Step();
-            var body = new CellRect(cell, target.Definition.Size);
-            if (!_game.Dungeon.IsFree(body, target) || (room is not null && _game.Dungeon.RoomAt(cell) != room)
-                || cast.Cells.Any(body.Contains) || _game.Traps.IsKnownAt(target, body))
-                continue;
-            double score = -Vector2.Distance(body.Center, cast.Caster.Position) + (side.IsDiagonal() ? 0.2 : 0.0);
-            if (score < bestScore)
-                (best, bestScore) = (cell, score);
-        }
-        return best;
-    }
-
-    /// <summary>맞는 쪽의 상태와 특성에 따라 받는 피해가 달라지는 배율.</summary>
-    private double TakenScale(Unit target, Unit attacker)
-    {
-        double scale = (target.Status(StatusKind.Guard)?.Value ?? 1.0) * (target.Status(StatusKind.Lock)?.Value ?? 1.0);
-        bool close = target.Body.GapTo(attacker.Body) <= 1;
-        if (close && target.Definition.Trait(TraitKind.Paired) is { } paired
-            && _game.Units.Any(u => u != target && u.IsPresent && u.Side == target.Side && u.Body.GapTo(target.Body) <= 1))
-            scale *= paired.Value;
-        if (target.Definition.Trait(TraitKind.WoodenShield) is { } shield && IsAhead(target, attacker))
-            scale *= shield.Value;
-        return scale;
-    }
-
-    /// <summary>그 종에 맞춰 만든 장비를 갖춘 인류는 더 세게 때리고 덜 맞는다.</summary>
-    private double GearScale(Unit attacker, Unit target)
-    {
-        double scale = 1.0;
-        if (attacker.Mind?.Briefing.Knows(target.Definition, Insight.Gear) == true)
-            scale *= _game.Tuning.Humans.GearAttack;
-        if (target.Mind?.Briefing.Knows(attacker.Definition, Insight.Gear) == true)
-            scale *= _game.Tuning.Humans.GearDefense;
-        return scale;
-    }
-
-    private static bool IsAhead(Unit unit, Unit other)
-    {
-        var to = other.Position - unit.Position;
-        return Facings.AngleBetween(MathF.Atan2(to.Y, to.X), unit.Facing.Angle()) <= MathF.PI * 0.4f;
-    }
-
-    // 피해와 회복
-
-    /// <summary>체력을 깎는다. 보호막과 겹과 대신 맞는 인형을 차례로 따진다.</summary>
-    internal void Hurt(Unit target, double damage, Unit? attacker, bool critical = false)
-    {
-        if (!target.IsAlive)
-            return;
-        if (target.Shield > 0.0)
-        {
-            double absorbed = Math.Min(target.Shield, damage);
-            target.Shield -= absorbed;
-            damage -= absorbed;
-        }
-        if (damage > 0.0 && target.Definition.Trait(TraitKind.StandIn) is { } standIn && NearestDoll(target) is { } doll)
-        {
-            double shared = Math.Floor(damage * standIn.Value);
-            damage -= shared;
-            if (shared > 0.0)
-            {
-                _game.Emit(new Harmed(doll, shared, null));
-                Hurt(doll, shared, attacker);
-            }
-        }
-        if (damage <= 0.0)
-            return;
-
-        target.LastFought = _game.Time;
-        target.LastHurt = _game.Time;
-        target.LastAttacker = attacker ?? target.LastAttacker;
-        if (damage >= target.Base.MaxHealth * 0.1)
-            _game.Senses.Noise(target.Eye, NoiseKind.Cry, target);
-        if (damage >= target.Health && target.Shells > 1)
-        {
-            // 겹이 깨지면 넘친 피해는 사라지고, 안에 있던 다음 겹이 온전한 몸으로 나온다.
-            target.Shells--;
-            target.Health = target.Base.MaxHealth;
-            _game.Emit(new ShellBroken(target));
-            return;
-        }
-        if (damage >= target.Health && !target.HasPlayedDead && target.Definition.Trait(TraitKind.PlayDead) is { } trick)
-        {
-            target.HasPlayedDead = true;
-            target.Health = 1.0;
-            Cancel(target);
-            Afflict(target, new StatusEffect(StatusKind.PlayDead, trick.Value), target);
-            return;
-        }
-
-        target.Health = Math.Max(0.0, target.Health - damage);
-        if (target.IsHuman)
-            _game.Nerve.OnHurt(target, damage, critical, attacker);
-        if (target.Health <= 0.0)
-            _game.Units.Die(target, attacker);
-        else
-            _game.Senses.FeelBlow(target, attacker);
-    }
-
-    /// <summary>때린 사람이 없는 피해를 준다. 죽었으면 참이다.</summary>
-    internal bool HurtBy(Unit target, double damage, StatusKind? status = null)
-    {
-        _game.Emit(new Harmed(target, damage, status));
-        Hurt(target, damage, null);
-        return !target.IsAlive;
-    }
-
-    private void Heal(Unit target, double amount, Unit? healer)
-    {
-        if (!target.IsAlive)
-            return;
-        Restore(target, amount);
-        if (healer?.Definition.Trait(TraitKind.SpillingLight) is not { } light)
-            return;
-        foreach (var ally in _game.Units)
-        {
-            if (ally != target && ally.IsPresent && ally.Side == target.Side && ally.Body.GapTo(target.Body) <= 1)
-                Restore(ally, amount * light.Value);
-        }
-    }
-
-    private void Restore(Unit target, double amount)
-    {
-        double healed = Math.Min(amount * (target.Status(StatusKind.HealCut)?.Value ?? 1.0), target.Base.MaxHealth - target.Health);
-        target.LastHealed = _game.Time;
-        if (healed < 0.5)
-            return;
-        target.Health += healed;
-        _game.Emit(new Healed(target, healed));
-    }
-
     /// <summary>마력이 셀수록 잘 낫게 한다. 기술에 적힌 양은 마법 공격력이 유닛 정의와 같을 때의 값이다.</summary>
     private static double HealPower(Unit healer) =>
         healer.Definition.Stats.Magic <= 0.0 ? 1.0 : healer.Stats.Magic / healer.Definition.Stats.Magic;
-
-    internal void Afflict(Unit target, StatusEffect effect, Unit source)
-    {
-        if (!target.IsAlive)
-            return;
-        double seconds = effect.Status == StatusKind.Stagger
-            ? effect.Seconds * 100.0 / (100.0 + target.Stats.Resistance)
-            : effect.Seconds;
-        target.Apply(new Status(effect.Status, seconds, effect.Value, source));
-        if (target.IsHuman && target.IsEnemyOf(source))
-            _game.Scouting.Record(ExperienceKind.Afflicted, source.Definition.Id, target, target.At);
-        if (effect.Status is StatusKind.Stun or StatusKind.Caught or StatusKind.Lock)
-            Cancel(target);
-        _game.Units.Refresh(target);
-        _game.Emit(new StatusApplied(target, effect.Status));
-    }
-
-    // 움직임이 딸린 효과
-
-    private void Push(Unit unit, Unit target, PushEffect push, bool guarded)
-    {
-        if (target.Definition.Structure || target.Definition.Size.Area > 2 || guarded)
-            return;
-        var away = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
-        var cell = target.At;
-        Unit? bumped = null;
-        for (int i = 0; i < push.Cells; i++)
-        {
-            var body = new CellRect(cell + away.Step(), target.Definition.Size);
-            if (!_game.Dungeon.IsFree(body, target))
-            {
-                bumped = body.Cells().Select(_game.Dungeon.UnitAt).FirstOrDefault(u => u is not null && u != target);
-                break;
-            }
-            cell = body.Corner;
-        }
-        if (cell != target.At)
-        {
-            Cancel(target);
-            Shift(target, cell, PushSeconds, null);
-        }
-        if (bumped is not null && bumped.IsEnemyOf(unit) && push.Collision > 0.0)
-            HurtBy(bumped, CombatMath.RawDamage(unit.Stats.Attack, push.Collision, 0.0));
-    }
-
-    /// <summary>주변 어딘가로 밀어낸다. 함정이 쓴다.</summary>
-    internal void Shove(Unit target, Facing away, int cells)
-    {
-        var cell = target.At;
-        for (int i = 0; i < cells; i++)
-        {
-            var next = cell + away.Step();
-            if (!_game.Dungeon.IsFree(new CellRect(next, target.Definition.Size), target))
-                break;
-            cell = next;
-        }
-        if (cell == target.At)
-            return;
-        Cancel(target);
-        Shift(target, cell, PushSeconds, null);
-    }
-
-    /// <summary>그 유닛의 등 뒤 칸. 비어 있지 않으면 null이다.</summary>
-    public Cell? CellBehind(Unit unit, Unit target)
-    {
-        var cell = target.At + target.Facing.Turn(4).Step();
-        var body = new CellRect(cell, unit.Definition.Size);
-        return _game.Dungeon.IsFree(body, unit) && _game.Dungeon.RoomAt(cell) == _game.Dungeon.RoomAt(unit.At)
-            && !_game.Traps.IsKnownAt(unit, body) ? cell : null;
-    }
-
-    private void MoveBehind(Unit unit, Unit target)
-    {
-        if (CellBehind(unit, target) is not { } cell)
-            return;
-        Shift(unit, cell, 0.12, null);
-        unit.Turn(target.Position - unit.Body.Center);
-    }
-
-    private void LeapBack(Unit unit, Unit from, int cells)
-    {
-        var away = Facings.Of(unit.Position - from.Position) ?? unit.Facing.Turn(4);
-        var facing = unit.Facing;
-        // 곧장 뒤가 막혔으면 비스듬한 뒤쪽으로 뛴다.
-        foreach (int turn in new[] { 0, 1, -1, 2, -2 })
-        {
-            var side = away.Turn(turn);
-            var cell = unit.At;
-            for (int i = 0; i < cells; i++)
-            {
-                var body = new CellRect(cell + side.Step(), unit.Definition.Size);
-                if (!_game.Dungeon.IsFree(body, unit) || _game.Dungeon.RoomAt(body.Corner) != _game.Dungeon.RoomAt(unit.At)
-                    || _game.Traps.IsKnownAt(unit, body))
-                    break;
-                cell = body.Corner;
-            }
-            if (cell == unit.At)
-                continue;
-            Shift(unit, cell, 0.25, null);
-            unit.Facing = facing;
-            return;
-        }
-    }
-
-    /// <summary>대상을 지나 반대쪽으로 나아간다. 지나온 뒤에는 대상을 등지지 않는다.</summary>
-    private void PassThrough(Unit unit, Unit target, int cells)
-    {
-        var ahead = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
-        for (int i = cells + 1; i >= 2; i--)
-        {
-            var cell = unit.At + ahead.Step() * i;
-            var body = new CellRect(cell, unit.Definition.Size);
-            if (!_game.Dungeon.IsFree(body, unit) || _game.Dungeon.RoomAt(cell) != _game.Dungeon.RoomAt(unit.At)
-                || !_game.Dungeon.HasSight(unit.At, cell))
-                continue;
-            Shift(unit, cell, 0.2, null);
-            unit.Turn(target.Position - unit.Body.Center);
-            return;
-        }
-    }
-
-    private void Swap(Unit unit, Unit ally)
-    {
-        if (unit.Definition.Size != ally.Definition.Size || !ally.IsPresent || ally.Walk.IsStepping || unit.Walk.IsStepping)
-            return;
-        Cancel(ally);
-        _game.Movement.Swap(unit, ally, 0.2);
-    }
-
-    private void Shift(Unit unit, Cell cell, double seconds, StrikeResult? cause)
-    {
-        var from = unit.Position;
-        _game.Movement.Shift(unit, cell, seconds);
-        _game.Emit(new Shifted(unit, from, cause));
-    }
-
-    // 도움
 
     /// <summary>위협받는 유닛들 가운데 공격하는 쪽을 보고 있는 유닛이 위협을 알아차린다.</summary>
     private void NoticeThreat(Cast cast)
@@ -781,13 +325,6 @@ public sealed class Fighting
             cast.Noticed[unit] = _game.Time;
     }
 
-    private void NoteFight(Unit attacker, Unit? target)
-    {
-        attacker.LastFought = _game.Time;
-        if (target is not null && target.IsEnemyOf(attacker))
-            target.LastFought = _game.Time;
-    }
-
     /// <summary>한자리에서 이어 쏘면 다음 평타가 빨라진다. 움직이면 처음부터다.</summary>
     private static double SteadyScale(Unit unit, int slot)
     {
@@ -797,47 +334,4 @@ public sealed class Fighting
         unit.SteadyAt = unit.At;
         return Math.Max(0.6, 1.0 - aim.Value * unit.SteadyShots);
     }
-
-    private Unit? NearestDoll(Unit master) => _game.Units
-        .Where(u => u.IsPresent && IsDollOf(u, master))
-        .MinBy(u => u.Body.GapTo(master.Body));
-
-    /// <summary>그 유닛이 불러낸 일반 인형인지. 필살기로 부른 골렘은 스스로 싸우고, 대신 맞지도 않는다.</summary>
-    internal static bool IsDollOf(Unit unit, Unit master) => unit.IsAlive && unit.Summoner == master && unit.Lifetime is not null;
-
-    /// <summary>움직이는 상대는 곧 들어설 칸을 노린다.</summary>
-    private static CellRect AimedBody(Unit target) =>
-        target.Walk.IsStepping ? new CellRect(target.Walk.Next, target.Definition.Size) : target.Body;
-
-    private List<Cell> Line(Unit unit, Unit? target, int reach)
-    {
-        var to = target is null ? unit.Facing.Step().ToVector() : target.Position - unit.Position;
-        float longest = MathF.Max(MathF.Abs(to.X), MathF.Abs(to.Y));
-        var cells = new List<Cell>();
-        if (longest < 1e-3f)
-            return cells;
-        for (int i = 1; cells.Count < reach && i < reach + 4; i++)
-        {
-            var cell = Cell.At(unit.Body.Center + to / longest * i);
-            if (unit.Body.Contains(cell))
-                continue;
-            if (_game.Dungeon.BlocksSight(cell))
-                break;
-            cells.Add(cell);
-        }
-        return cells;
-    }
-
-    private static float TurnFrom(Facing start, Cell cell, CellRect body)
-    {
-        var to = cell.Center - body.Center;
-        float turn = MathF.Atan2(to.Y, to.X) - start.Angle();
-        return (turn + MathF.Tau * 2f + 1e-3f) % MathF.Tau;
-    }
-
-    private static Facing Straight(Vector2 to) => MathF.Abs(to.X) >= MathF.Abs(to.Y)
-        ? to.X >= 0f ? Facing.East : Facing.West
-        : to.Y >= 0f ? Facing.South : Facing.North;
-
-    private static MoraleStage StageOf(Unit unit) => Morale.StageOf(unit.Morale);
 }

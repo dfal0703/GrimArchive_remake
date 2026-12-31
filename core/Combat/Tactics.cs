@@ -438,12 +438,8 @@ public sealed class Tactics
         double expected = 0.0;
         if (skill.Damage is { } damage)
         {
-            double raw = skill.Nature == DamageNature.Magic
-                ? CombatMath.RawDamage(unit.Stats.Magic, damage.Power, target.Stats.MagicDefense)
-                : CombatMath.RawDamage(unit.Stats.Attack, damage.Power, target.Stats.Defense);
-            double scale = (damage.Ambush ? CombatMath.AmbushScale : 1.0)
-                * (damage.FinishBelow > 0.0 && target.HealthRatio <= damage.FinishBelow ? damage.FinishBonus : 1.0);
-            expected = raw * scale * damage.Hits;
+            double scale = (damage.Ambush ? CombatMath.AmbushScale : 1.0) * damage.FinishScale(target.HealthRatio);
+            expected = CombatMath.RawDamage(skill.Nature, damage.Power, unit.Stats, target.Stats) * scale * damage.Hits;
         }
 
         // 인류는 그 종의 체력을 알 만큼 겪어야 얼마나 깎이는지를 셈에 넣는다.
@@ -462,7 +458,7 @@ public sealed class Tactics
 
     private double AreaBonus(Unit unit, SkillDefinition skill, Unit target)
     {
-        var cells = _game.Fighting.CellsOf(unit, skill, target);
+        var cells = Footprint.Of(_game.Dungeon, unit, skill, target);
         int targets = cells.Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct().Count(u => u.IsEnemyOf(unit) && u.IsTargetable);
         return CombatMath.AreaBonus(cells.Count, targets);
     }
@@ -476,11 +472,11 @@ public sealed class Tactics
     /// <summary>기술이 닿는 자리에 그 상대가 있는지.</summary>
     private bool InReach(Unit unit, SkillDefinition skill, Unit target)
     {
-        if (skill.Motion == SkillMotion.Behind && _game.Fighting.CellBehind(unit, target) is null)
+        if (skill.Motion == SkillMotion.Behind && _game.Footwork.CellBehind(unit, target) is null)
             return false;
         return skill.Area == SkillArea.Target
             ? _game.Dungeon.Reaches(unit.Body, target.Body, skill.Range, skill.IsStraight ? Opening.Shot : Opening.Sight)
-            : _game.Fighting.CellsOf(unit, skill, target).Any(target.Body.Contains) && _game.Dungeon.HasSight(unit.Body, target.Body);
+            : Footprint.Of(_game.Dungeon, unit, skill, target).Any(target.Body.Contains) && _game.Dungeon.HasSight(unit.Body, target.Body);
     }
 
     /// <summary>기술을 쓰기 알맞은 때인지.</summary>
@@ -508,7 +504,7 @@ public sealed class Tactics
             if (effect is SummonEffect summon
                 && _game.Units.Count(u => u.IsAlive && u.Summoner == unit && u.Definition.Id == summon.Unit) >= summon.Limit)
                 return false;
-            if (effect is CommandEffect && !_game.Units.Any(u => Fighting.IsDollOf(u, unit) && !u.Has(StatusKind.Taunt)))
+            if (effect is CommandEffect && !_game.Units.Any(u => u.IsDollOf(unit) && !u.Has(StatusKind.Taunt)))
                 return false;
         }
         return true;

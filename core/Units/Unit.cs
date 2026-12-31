@@ -143,6 +143,14 @@ public sealed class Unit
     /// <summary>마지막으로 때리거나 맞은 때.</summary>
     public double LastFought { get; internal set; } = double.NegativeInfinity;
 
+    /// <summary>그 상대에게 기술을 썼다. 적에게 썼으면 그쪽도 싸우는 중이 된다.</summary>
+    internal void NoteFight(Unit? target, double time)
+    {
+        LastFought = time;
+        if (target is not null && target.IsEnemyOf(this))
+            target.LastFought = time;
+    }
+
     /// <summary>마지막으로 다친 때.</summary>
     public double LastHurt { get; internal set; } = double.NegativeInfinity;
 
@@ -206,6 +214,9 @@ public sealed class Unit
     /// <summary>정신력(−100~+100). 인류에게만 있다.</summary>
     public double Morale { get; internal set; }
 
+    /// <summary>지금 정신력의 단계.</summary>
+    public MoraleStage Mood => Combat.Morale.StageOf(Morale);
+
     /// <summary>인류로서의 기억과 파티. 몬스터에게는 없다.</summary>
     public HumanMind? Mind { get; internal set; }
 
@@ -264,6 +275,9 @@ public sealed class Unit
     public bool Has(StatusKind kind) => Status(kind) is not null;
 
     public bool IsEnemyOf(Unit other) => Side != other.Side;
+
+    /// <summary>그 유닛이 불러낸 일반 인형인지. 필살기로 부른 골렘은 스스로 싸우고, 대신 맞지도 않는다.</summary>
+    internal bool IsDollOf(Unit master) => IsAlive && Summoner == master && Lifetime is not null;
 
     /// <summary>맞을 수 있는 몸이 던전에 나와 있는지.</summary>
     public bool IsPresent => IsAlive && Inside is null;

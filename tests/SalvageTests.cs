@@ -28,7 +28,7 @@ public class SalvageTests
     {
         var game = Unguarded();
         var place = Relic(game)!.Area;
-        game.Fighting.HurtBy(Steal(game), 1e9);
+        game.Wounds.HurtBy(Steal(game), 1e9);
         var dropped = Assert.Single(game.Dungeon.Items, i => i.Kind == ItemKind.Relic);
         var worker = game.Put("tumbler", 33, 28);
         Assert.Null(game.Do(new CollectCommand([worker.Id], dropped.Id)));
@@ -43,7 +43,7 @@ public class SalvageTests
     {
         var game = Unguarded();
         var place = Relic(game)!.Area.Corner;
-        game.Fighting.HurtBy(Steal(game), 1e9);
+        game.Wounds.HurtBy(Steal(game), 1e9);
         var dropped = Assert.Single(game.Dungeon.Items, i => i.Kind == ItemKind.Relic);
         game.Dungeon.Take(dropped);
         game.Barricade((place.X, place.Y));

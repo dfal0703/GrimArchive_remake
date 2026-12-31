@@ -64,7 +64,7 @@ public sealed class Roster : IReadOnlyList<Unit>
 
         if (unit.Status(StatusKind.Shock) is { } shock)
             stats = stats.Scaled(1.0 - shock.Value);
-        double power = (1.0 + (unit.Status(StatusKind.AttackUp)?.Value ?? 0.0)) * (unit.IsHuman ? Morale.AttackScale(Morale.StageOf(unit.Morale)) : 1.0);
+        double power = (1.0 + (unit.Status(StatusKind.AttackUp)?.Value ?? 0.0)) * (unit.IsHuman ? Morale.AttackScale(unit.Mood) : 1.0);
         if (unit.Load.Count > 0)
         {
             double speed = stats.MoveSpeed;

@@ -99,6 +99,11 @@ public static class CombatMath
     public static double RawDamage(double power, double coefficient, double defense) =>
         Math.Max(1.0, Drop(power * coefficient - defense));
 
+    /// <summary>그 공격이 방어력만 뺀 채로 주는 피해. 마법은 마력과 마법 방어력으로 셈한다. 4</summary>
+    public static double RawDamage(DamageNature nature, double coefficient, UnitStats attacker, UnitStats target) => nature == DamageNature.Magic
+        ? RawDamage(attacker.Magic, coefficient, target.MagicDefense)
+        : RawDamage(attacker.Attack, coefficient, target.Defense);
+
     /// <summary>배율을 모두 곱한 뒤 한 번만 버린다. 4</summary>
     public static double ScaledDamage(double raw, double scale) => Math.Max(1.0, Drop(raw * scale));
 

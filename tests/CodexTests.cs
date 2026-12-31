@@ -136,7 +136,7 @@ public class CodexTests
         var scout = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0].Freeze();
         scout.Mind!.NoteMonster(game.Room("start"), monster, game.Time);
         scout.Mind.Note(new Experience(1, ExperienceKind.MonsterKilled, "tumbler", Witness.Direct));
-        game.Fighting.HurtBy(scout, 1e9);
+        game.Wounds.HurtBy(scout, 1e9);
         game.Run(1.0);
         Assert.False(game.Archive.IsRegistered("tumbler"));
         Assert.False(game.Archive.IsNamed("tumbler"));
@@ -164,7 +164,7 @@ public class CodexTests
         var tower = Assert.IsType<Unit>(game.Dungeon.Structures.First(s => s.Turret is not null).Turret);
         var scout = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0].Freeze();
         scout.Mind!.NoteMonster(tower.Room, tower, game.Time);
-        game.Fighting.Hurt(tower, 1e9, scout);
+        game.Wounds.Hurt(tower, 1e9, scout);
         scout.Mind.Note(new Experience(1, ExperienceKind.TowerBroken, tower.Definition.Id, Witness.Direct));
         game.Expeditions.Leave(scout);
         string[] names = ["marble_tower", "marble_cannon"];

@@ -117,7 +117,7 @@ public class MoraleTests
         var (game, party) = TwoFighters();
         double attack = party[1].Stats.Attack;
         party[1].Facing = Facing.West;
-        game.Fighting.HurtBy(party[0], 1e9);
+        game.Wounds.HurtBy(party[0], 1e9);
         Assert.True(party[1].Has(StatusKind.Shock));
         Assert.Equal(attack * 0.8, party[1].Stats.Attack, 6);
         Assert.Null(party[1].Mind!.Party.Leader);

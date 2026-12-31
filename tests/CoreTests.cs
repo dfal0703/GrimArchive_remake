@@ -114,12 +114,12 @@ public class CoreTests
         var game = Stage.Empty();
         var unit = game.Put("tumbler", 12, 43);
         // 아직 만들 자원이 있으면 끝나지 않는다.
-        game.Fighting.HurtBy(unit, 1e9);
+        game.Wounds.HurtBy(unit, 1e9);
         game.Run(0.1);
         Assert.Null(game.Defeat);
 
         game.Treasury.Hold(game.Treasury.Available);
-        game.Fighting.HurtBy(game.Put("tumbler", 12, 44), 1e9);
+        game.Wounds.HurtBy(game.Put("tumbler", 12, 44), 1e9);
         game.Run(0.1);
         Assert.Equal(Outcome.Annihilated, game.Defeat);
     }

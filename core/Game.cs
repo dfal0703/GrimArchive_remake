@@ -54,6 +54,8 @@ public sealed class Game
         Movement = new Movement(this);
         Senses = new Senses(this);
         Fighting = new Fighting(this);
+        Wounds = new Wounds(this);
+        Footwork = new Footwork(this);
         Tactics = new Tactics(this);
         Treasury = new Treasury(new Cost(data.Tuning.Economy.Energy, data.Tuning.Economy.Shards));
         Industry = new Industry(this);
@@ -119,6 +121,8 @@ public sealed class Game
     public Expeditions Expeditions { get; }
     public Invasions Invasions { get; }
     public DebugTools Debug { get; }
+    internal Wounds Wounds { get; }
+    internal Footwork Footwork { get; }
     internal Nerve Nerve { get; }
     internal Scouting Scouting { get; }
     internal Errands Errands { get; }

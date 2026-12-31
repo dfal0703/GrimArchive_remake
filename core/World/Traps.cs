@@ -107,7 +107,7 @@ public sealed class Traps
     }
 
     /// <summary>정신이 맑을수록 잘 알아챈다.</summary>
-    private static double Attention(Unit unit) => !unit.IsHuman ? 0.0 : Morale.StageOf(unit.Morale) switch
+    private static double Attention(Unit unit) => !unit.IsHuman ? 0.0 : unit.Mood switch
     {
         MoraleStage.Thrilled => 10.0,
         MoraleStage.Calm => 5.0,
@@ -188,10 +188,10 @@ public sealed class Traps
         {
             case TrapKind.Bind:
                 foreach (var unit in EnemiesOn(trap, trap.Area.Cells()))
-                    Hit(trap, unit, () => _game.Fighting.Afflict(unit, new StatusEffect(StatusKind.Caught, work.Seconds), unit));
+                    Hit(trap, unit, () => _game.Wounds.Afflict(unit, new StatusEffect(StatusKind.Caught, work.Seconds), unit));
                 break;
             case TrapKind.Punch:
-                Hit(trap, victim, () => _game.Fighting.Shove(victim, trap.Facing, work.Push));
+                Hit(trap, victim, () => _game.Footwork.Shove(victim, trap.Facing, work.Push));
                 break;
             case TrapKind.Blast:
                 Explode(trap, []);
@@ -207,7 +207,7 @@ public sealed class Traps
         var work = trap.Definition.Trap!;
         if (unit.IsHuman)
             _game.Scouting.Record(ExperienceKind.TrapHit, trap.Definition.Id, unit, unit.At);
-        if (work.Damage > 0.0 && _game.Fighting.HurtBy(unit, work.Damage))
+        if (work.Damage > 0.0 && _game.Wounds.HurtBy(unit, work.Damage))
             return;
         then?.Invoke();
     }
