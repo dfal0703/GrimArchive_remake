@@ -19,11 +19,12 @@ public sealed class SoundBank : IDisposable
         _ready = Raylib.IsAudioDeviceReady();
     }
 
-    public void Add(string name, byte[] wav)
+    /// <summary>음들을 섞어 소리를 만들어 둔다. 이미 있는 이름이면 다시 만들지 않는다.</summary>
+    public void Add(string name, params Tone[] tones)
     {
         if (!_ready || _sounds.ContainsKey(name))
             return;
-        var wave = Raylib.LoadWaveFromMemory(".wav", wav);
+        var wave = Raylib.LoadWaveFromMemory(".wav", Synth.Render(tones));
         _sounds[name] = (Raylib.LoadSoundFromWave(wave), 0.0);
         Raylib.UnloadWave(wave);
     }
