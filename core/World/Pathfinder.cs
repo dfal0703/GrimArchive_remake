@@ -8,20 +8,39 @@ public interface IPathRules
 
     /// <summary>모서리를 비스듬히 스칠 수 없는 칸인지.</summary>
     bool IsSolid(Cell cell);
+
+    /// <summary>길을 마치고 서 있어도 되는 자리인지.</summary>
+    bool CanStop(CellRect body);
+}
+
+/// <summary>두 자리 사이가 얼마나 트여 있어야 하는지.</summary>
+public enum Opening
+{
+    /// <summary>막혀 있어도 된다</summary>
+    Any,
+
+    /// <summary>서로 보여야 한다</summary>
+    Sight,
+
+    /// <summary>서로 보이고, 모서리끼리 비스듬히가 아니라 한 면이 마주 보아야 한다</summary>
+    Face,
+
+    /// <summary>곧게 쏜 것이 벽에 걸리지 않고 닿아야 한다</summary>
+    Shot,
 }
 
 /// <summary>어디까지 가면 되는지.</summary>
 /// <param name="Target">향하는 칸들</param>
 /// <param name="Near">이만큼보다 가까우면 안 된다</param>
 /// <param name="Far">이만큼 안에 들면 된다</param>
-/// <param name="NeedsSight">대상과의 사이가 트여 있어야 하는지</param>
-public readonly record struct PathGoal(CellRect Target, int Near, int Far, bool NeedsSight)
+/// <param name="Opening">대상과의 사이가 얼마나 트여 있어야 하는지</param>
+public readonly record struct PathGoal(CellRect Target, int Near, int Far, Opening Opening)
 {
     /// <summary>몸의 왼쪽 위가 정확히 그 칸에 온다.</summary>
-    public static PathGoal Exactly(Cell cell) => new(new CellRect(cell.X, cell.Y, 1, 1), 0, 0, false);
+    public static PathGoal Exactly(Cell cell) => new(new CellRect(cell.X, cell.Y, 1, 1), 0, 0, Opening.Any);
 
     /// <summary>대상에 닿을 만큼 다가간다.</summary>
-    public static PathGoal Within(CellRect target, int range) => new(target, 1, range, true);
+    public static PathGoal Within(CellRect target, int range, Opening opening = Opening.Sight) => new(target, 1, range, opening);
 
     public bool IsExact => Far == 0;
 }
@@ -66,7 +85,8 @@ public sealed class Pathfinder(Dungeon dungeon)
                 continue;
             _closed[current] = true;
             var cell = dungeon.CellAt(current);
-            if (end.IsReached(new CellRect(cell, body.Size)))
+            var here = new CellRect(cell, body.Size);
+            if (end.IsReached(here) && (end.IsExact || rules.CanStop(here)))
                 return Trace(current, start);
 
             for (var side = Facing.North; side <= Facing.NorthWest; side++)
@@ -180,6 +200,9 @@ public sealed class Pathfinder(Dungeon dungeon)
     /// <summary>찾는 일이 끝나는 자리.</summary>
     private interface IPathEnd
     {
+        /// <summary>꼭 그 칸이어야 하는지.</summary>
+        bool IsExact { get; }
+
         bool IsReached(CellRect body);
 
         /// <summary>거기까지 적어도 더 걸어야 하는 거리(칸). 실제보다 크면 안 된다.</summary>
@@ -188,12 +211,14 @@ public sealed class Pathfinder(Dungeon dungeon)
 
     private readonly struct Destination(Dungeon dungeon, PathGoal goal) : IPathEnd
     {
+        public bool IsExact => goal.IsExact;
+
         public bool IsReached(CellRect body)
         {
             if (goal.IsExact)
                 return body.Corner == goal.Target.Corner;
             int gap = body.GapTo(goal.Target);
-            return gap >= goal.Near && gap <= goal.Far && (!goal.NeedsSight || dungeon.HasSight(body, goal.Target));
+            return gap >= goal.Near && gap <= goal.Far && dungeon.IsOpen(body, goal.Target, goal.Opening);
         }
 
         public double Remaining(CellRect body)
@@ -207,6 +232,8 @@ public sealed class Pathfinder(Dungeon dungeon)
 
     private readonly struct Anywhere(Func<CellRect, bool> fits) : IPathEnd
     {
+        public bool IsExact => false;
+
         public bool IsReached(CellRect body) => fits(body);
 
         public double Remaining(CellRect body) => 0.0;

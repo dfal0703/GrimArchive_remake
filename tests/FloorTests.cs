@@ -150,6 +150,9 @@ public class FloorTests
         Assert.Null(mine.Order);
         Assert.Null(mine.Target);
         Assert.Equal(game.Room("start"), mine.Room);
+        // 다른 층으로 간 적은 서로 잊는다.
+        Assert.False(mine.Awareness.Enemies.ContainsKey(human));
+        Assert.False(human.Awareness.Enemies.ContainsKey(mine));
     }
 
     [Fact]
@@ -166,8 +169,8 @@ public class FloorTests
         game.Movement.Shift(human, new Cell(9, 43), 0.01);
         double health = human.Health;
         Assert.True(game.Movement.Climb(human, game.Dungeon.Entrance));
-        Assert.Empty(game.Fighting.Projectiles);
         human.Freeze();
+        Assert.True(game.RunUntil(() => game.Fighting.Projectiles.Count == 0, 1.0));
         game.Run(3.0);
         Assert.True(human.Health >= health);
     }

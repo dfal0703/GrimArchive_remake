@@ -51,6 +51,38 @@ public class NoiseTests
     }
 
     [Fact]
+    public void 한쪽을_바라보는_동안에는_더_급한_소리에만_고개를_돌린다()
+    {
+        var game = Stage.Empty();
+        var unit = game.Put("tumbler", 12, 42, facing: Facing.South);
+        game.Run(0.3);
+        game.Senses.Noise(new Cell(12, 40), NoiseKind.Blow, null);
+        game.Run(0.5);
+        Assert.Equal(Facing.North, unit.Facing);
+        game.Senses.Noise(new Cell(14, 42), NoiseKind.Blow, null);
+        game.Run(0.5);
+        Assert.Equal(Facing.North, unit.Facing);
+        game.Senses.Noise(new Cell(10, 42), NoiseKind.Death, null);
+        game.Run(0.5);
+        Assert.Equal(Facing.West, unit.Facing);
+    }
+
+    [Fact]
+    public void 방_밖에서_쏘는_적을_피해_숨은_동안에는_소리가_나도_나가지_않는다()
+    {
+        var game = Stage.Empty();
+        for (int y = 40; y <= 44; y++)
+            game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(11, y), Facing.South, game.Room("start"), Side.Dungeon);
+        var unit = game.Put("tumbler", 10, 40, facing: Facing.South);
+        unit.LastAttacker = game.Put("nutcracker", 12, 36, Side.Wild).Freeze();
+        unit.LastHurt = game.Time;
+        unit.Alert = 10.0;
+        game.Senses.Noise(new Cell(13, 40), NoiseKind.Cry, null);
+        game.Run(1.5);
+        Assert.Equal((new Cell(10, 40), Facing.East), (unit.At, unit.Facing));
+    }
+
+    [Fact]
     public void 침입자는_소리에_하던_조사를_멈추고_한_사람만_말한다()
     {
         var game = Stage.Empty();

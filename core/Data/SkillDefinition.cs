@@ -235,4 +235,8 @@ public sealed record SkillDefinition(
     SkillCondition? When = null)
 {
     public DamageEffect? Damage { get; } = Effects.OfType<DamageEffect>().FirstOrDefault();
+
+    /// <summary>떨어진 상대에게 곧게 뻗어 닿는 기술인지. 눈에 보여도 그 사이를 곧게 이은 길이 벽에 걸리면 쓰지 못한다.</summary>
+    public bool IsStraight { get; } = Projectile
+        || (Range > 1 && Area == SkillArea.Target && Motion == SkillMotion.None && Effects.Any(e => e is DamageEffect));
 }

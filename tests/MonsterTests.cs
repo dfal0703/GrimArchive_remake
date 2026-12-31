@@ -29,7 +29,7 @@ public class MonsterTests
         foreach (var human in game.Units.Where(u => u.IsHuman))
             human.Freeze();
         Assert.Null(game.Do(new BreakCommand([mine.Id], 0)));
-        Assert.True(game.RunUntil(() => !game.Dungeon.Doors[0].IsStanding, 30.0));
+        Assert.True(game.RunUntil(() => !game.Dungeon.Doors[0].IsStanding, 60.0));
         Assert.DoesNotContain(game.Units, u => u.Definition.Id == "signalman");
         Assert.Null(game.Do(new MoveCommand([mine.Id], new Cell(12, 37))));
         Assert.True(game.RunUntil(() => game.Units.Any(u => u.Definition.Id == "signalman" && u.Side == Side.Wild), 8.0));

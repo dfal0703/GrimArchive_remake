@@ -79,7 +79,8 @@ public sealed class AutoPilot
         AssignGuards();
         var raiders = Raiders().ToList();
         double quiet = _game.Invasions.IsUnderWay ? 0.0 : _game.Invasions.Countdown;
-        if (raiders.Count > 0 || quiet < ShortQuiet)
+        // 이미 쳐들어간 싸움에서는 지키는 무리를 빼 오지 않는다. 남은 무리까지 잃는다.
+        if ((raiders.Count > 0 || quiet < ShortQuiet) && _target is not { IsCleared: false })
             _guardsMarch = false;
         else if (quiet > LongQuiet)
             _guardsMarch = true;
@@ -134,10 +135,25 @@ public sealed class AutoPilot
 
     private static Room Heading(Unit unit) => (unit.Order as MoveOrder)?.Room ?? unit.Room;
 
-    /// <summary>그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 치고, 불려 나온 부하는 보스의 몫에 이미 들어 있다.</summary>
-    private double Strength(Room room) => _game.Units
-        .Where(u => u is { Side: Side.Wild, Summoner: null } && u.Room == room && _game.Territory.CanSee(u))
-        .Sum(u => Power(u) * (u.Definition.Boss ? BossScale : u.Definition.Structure ? 0.6 : 1.0));
+    /// <summary>
+    /// 그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 친다. 보스는 앞으로 불러낼 부하까지 쳐서 보되, 이미 나와 있는 부하가 더 세면 보이는 대로 친다.
+    /// </summary>
+    private double Strength(Room room)
+    {
+        double plain = 0.0, boss = 0.0, called = 0.0;
+        foreach (var unit in _game.Units)
+        {
+            if (unit.Side != Side.Wild || unit.Room != room || !_game.Territory.CanSee(unit))
+                continue;
+            if (unit.Summoner is not null)
+                called += Power(unit);
+            else if (unit.Definition.Boss)
+                boss += Power(unit);
+            else
+                plain += Power(unit) * (unit.Definition.Structure ? 0.6 : 1.0);
+        }
+        return plain + Math.Max(boss * BossScale, boss + called);
+    }
 
     private static Cell Middle(Room room) => new(room.Area.X + room.Area.Width / 2, room.Area.Y + room.Area.Height / 2);
 

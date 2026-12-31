@@ -12,6 +12,9 @@ namespace Grim.Adapter.View;
 /// <summary>던전 안의 모든 것을 앞뒤 순서에 맞춰 그리고, 일어난 일에 연출과 소리를 붙인다.</summary>
 internal sealed class StageView : IDisposable
 {
+    /// <summary>날아가는 것이 바닥에서 떠 있는 높이(칸).</summary>
+    private static readonly Vector2 ShotHeight = new(0f, 0.42f);
+
     private readonly Game _game;
     private readonly CameraRig _rig;
     private readonly SpriteBank _sprites;
@@ -123,6 +126,12 @@ internal sealed class StageView : IDisposable
                 break;
             case Struck struck:
                 OnStruck(struck);
+                break;
+            case ShotSpent { Shot: var shot } when _game.Territory.IsLit(shot.Cast.Caster.Room) || _game.Territory.IsLit(shot.Target.Room):
+                var end = shot.Position - ShotHeight;
+                _effects.Spark(end, -shot.Direction, SkillLook.Of(shot.Skill).Color, 0.3f);
+                _effects.Dust(end, 3);
+                Hear(GameSounds.Chop, shot.Position, 0.3f);
                 break;
             case Harmed harmed when Sees(harmed.Target) is { } hurt:
                 hurt.Flinch(null);
@@ -687,7 +696,7 @@ internal sealed class StageView : IDisposable
     {
         foreach (var projectile in _game.Fighting.Projectiles)
         {
-            var at = projectile.Position - new Vector2(0f, 0.42f);
+            var at = projectile.Position - ShotHeight;
             float degrees = MathF.Atan2(projectile.Direction.Y, projectile.Direction.X) * 180f / MathF.PI;
             var look = SkillLook.Of(projectile.Skill);
             var tail = projectile.Direction * 0.7f;
@@ -736,7 +745,7 @@ internal sealed class StageView : IDisposable
         foreach (var projectile in _game.Fighting.Projectiles)
         {
             if (SkillLook.Of(projectile.Skill) is { Missile: Missile.Light or Missile.Marble } look)
-                _light.Map.Bloom(projectile.Position - new Vector2(0f, 0.42f), 0.6f, look.Color.WithAlpha(0.6f));
+                _light.Map.Bloom(projectile.Position - ShotHeight, 0.6f, look.Color.WithAlpha(0.6f));
         }
     }
 

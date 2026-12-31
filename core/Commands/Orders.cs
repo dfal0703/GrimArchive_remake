@@ -144,9 +144,9 @@ internal sealed class Orders(Game game)
         var units = Hands(command.Units);
         if (units.Count == 0 || game.FindUnit(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
             return Refusal.NotAvailable;
-        var able = units.Where(u => CanApproach(u, target.Body, Combat.Tactics.PreferredRange(u), Way)).ToList();
+        var able = units.Where(u => CanGo(u, Combat.Tactics.StanceAgainst(u, target.Body), Way)).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanApproach(u, target.Body, 1, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
+            return units.Any(u => CanGo(u, PathGoal.Within(target.Body, 1), WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
         foreach (var unit in able)
         {
             Give(unit, new AttackOrder(target));
@@ -155,8 +155,7 @@ internal sealed class Orders(Game game)
         return null;
     }
 
-    private bool CanApproach(Unit unit, CellRect target, int range, Movement.Rules rules) =>
-        game.Dungeon.Reaches(unit.Body, target, range) || game.Movement.Plan(unit, PathGoal.Within(target, range), rules) is not null;
+    private bool CanGo(Unit unit, PathGoal goal, Movement.Rules rules) => game.Movement.Plan(unit, goal, rules) is not null;
 
     private Refusal? Stop(StopCommand command)
     {
@@ -191,9 +190,10 @@ internal sealed class Orders(Game game)
     /// <summary>그곳까지 갈 수 있는 유닛을 가까운 쪽부터 보낸다. 아무도 갈 수 없으면 그 까닭을 돌려준다.</summary>
     private Refusal? Send(IReadOnlyList<Unit> units, CellRect area, int most, Func<Order> order)
     {
-        var able = units.Where(u => CanApproach(u, area, 1, Way)).OrderBy(u => u.Body.GapTo(area)).ThenBy(u => u.Id).Take(most).ToList();
+        var beside = PathGoal.Within(area, 1);
+        var able = units.Where(u => CanGo(u, beside, Way)).OrderBy(u => u.Body.GapTo(area)).ThenBy(u => u.Id).Take(most).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanApproach(u, area, 1, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
+            return units.Any(u => CanGo(u, beside, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
         foreach (var unit in able)
             Give(unit, order());
         return null;
@@ -210,7 +210,7 @@ internal sealed class Orders(Game game)
             if (busy > 0)
                 return null;
             units = [.. Resting().OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
-                .ThenBy(u => u.Body.GapTo(site.Area)).ThenBy(u => u.Id).Where(u => CanApproach(u, site.Area, 1, default)).Take(1)];
+                .ThenBy(u => u.Body.GapTo(site.Area)).ThenBy(u => u.Id).Where(u => CanGo(u, PathGoal.Within(site.Area, 1), default)).Take(1)];
         }
         return units.Count == 0 ? Refusal.NoWorker : Send(units, site.Area, MostHands - busy, () => new BuildOrder(site));
     }

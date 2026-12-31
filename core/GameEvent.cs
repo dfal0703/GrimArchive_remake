@@ -24,6 +24,9 @@ public sealed record CastStarted(Cast Cast) : GameEvent;
 /// <summary>기술의 효과가 한 번 나갔다.</summary>
 public sealed record CastReleased(Cast Cast, int Strike) : GameEvent;
 
+/// <summary>쏜 것이 아무도 맞히지 못하고 사라졌다. 벽에 맞았거나, 노리던 상대가 먼저 쓰러졌다.</summary>
+public sealed record ShotSpent(Projectile Shot) : GameEvent;
+
 /// <param name="Damage">실제로 준 피해. 피했으면 0이다</param>
 /// <param name="Ambush">알아차리지 못해 막을 틈이 없었는지</param>
 public sealed record Struck(

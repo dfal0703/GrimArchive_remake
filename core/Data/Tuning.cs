@@ -24,9 +24,10 @@ public sealed record Tuning(
     /// <param name="RecoverySeconds">기술을 마치고 몸을 추스르는 시간(초)</param>
     /// <param name="DefenseTrigger">알아차린 공격에 방어를 시도할 확률(0~1)</param>
     /// <param name="HumanSwitchScale">인류가 상대를 바꾸려면 새 상대의 점수가 이 배는 되어야 한다</param>
+    /// <param name="ShooterBerth">쏘는 유닛이 상대를 치러 갈 때 그 밖의 근접 적과 두는 거리(칸)</param>
     /// <param name="CalmAfter">이만큼 때리거나 맞지 않으면 한 싸움이 끝난 것으로 친다(초)</param>
     public sealed record CombatTuning(
-        double ProjectileSpeed, double RecoverySeconds, double DefenseTrigger, double HumanSwitchScale, double CalmAfter);
+        double ProjectileSpeed, double RecoverySeconds, double DefenseTrigger, double HumanSwitchScale, double ShooterBerth, double CalmAfter);
 
     /// <param name="MemorySeconds">놓친 적의 마지막 자리를 기억하는 시간(초)</param>
     /// <param name="NoiseSeconds">들은 소리를 확인하러 갈 수 있는 시간(초)</param>

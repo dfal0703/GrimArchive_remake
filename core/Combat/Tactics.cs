@@ -21,11 +21,20 @@ public sealed class Tactics
         { 0.90, 1.00, 1.20, 1.15, 1.30 },
     };
 
-    /// <summary>아군에게 막혀 이만큼 서 있었으면 다른 길을 뚫는다(초).</summary>
+    /// <summary>아군에게 막혀 이만큼 서 있었으면 다른 적을 찾거나 다른 길을 뚫는다(초).</summary>
     private const double StuckSeconds = 1.0;
 
+    /// <summary>방 밖의 적을 쏘려고 비켜서는 거리(칸).</summary>
+    private const int SidestepRange = 3;
+
+    /// <summary>길이 막혀 포기한 상대를 이만큼은 다시 노리지 않는다(초). 두 상대 사이를 오가지 않게 한다.</summary>
+    private const double GiveUpSeconds = 3.0;
+
+    /// <summary>상대를 고르며 길을 따져 보는 적의 수.</summary>
+    private const int MostTries = 4;
+
     private readonly Game _game;
-    private readonly List<(Unit Enemy, double Score)> _candidates = [];
+    private readonly List<Candidate> _candidates = [];
 
     internal Tactics(Game game) => _game = game;
 
@@ -79,90 +88,163 @@ public sealed class Tactics
 
     // 누구를 노릴까
 
+    /// <summary>노릴 만한 적.</summary>
+    /// <param name="Body">그 적이 있는 것으로 아는 자리</param>
+    /// <param name="Rank">이쪽을 공격하는 적이 2, 그 밖에 어디 있는지 아는 적이 1, 놓친 적이 0이다. 높은 쪽이 언제나 먼저다</param>
+    /// <param name="Score">급이 같은 적끼리 견주는 점수</param>
+    private readonly record struct Candidate(Unit Enemy, CellRect Body, int Rank, double Score);
+
     private Unit? ChooseTarget(Unit unit, Room? within, Func<Unit, bool>? only = null)
     {
         _candidates.Clear();
+        Candidate? current = null;
         foreach (var (enemy, sighting) in unit.Awareness.Enemies)
         {
-            if (!enemy.IsTargetable || !IsEngageable(unit, enemy, sighting, within) || only?.Invoke(enemy) == false)
+            bool isTracked = _game.Senses.IsTracked(sighting);
+            var body = isTracked ? enemy.Body : new CellRect(sighting.Cell, enemy.Definition.Size);
+            if (!enemy.IsTargetable || !IsEngageable(unit, enemy, body, isTracked, within) || only?.Invoke(enemy) == false)
                 continue;
-            _candidates.Add((enemy, Score(unit, enemy)));
+            var candidate = new Candidate(enemy, body, !isTracked ? 0 : IsAttacking(enemy, unit.Side) ? 2 : 1, Score(unit, enemy));
+            _candidates.Add(candidate);
+            if (enemy == unit.Target)
+                current = candidate;
         }
         if (_candidates.Count == 0)
             return null;
+        if (current is not null && unit.Definition.Structure)
+            return current.Value.Enemy;
 
-        var current = _candidates.FirstOrDefault(c => c.Enemy == unit.Target);
-        if (current.Enemy is not null && unit.Definition.Structure)
+        // 급과 점수가 같으면 먼저 닿을 수 있는 쪽을 친다.
+        _candidates.Sort((a, b) =>
+        {
+            int order = b.Rank.CompareTo(a.Rank);
+            if (order == 0)
+                order = b.Score.CompareTo(a.Score);
+            if (order == 0)
+                order = a.Body.GapTo(unit.Body).CompareTo(b.Body.GapTo(unit.Body));
+            return order != 0 ? order : a.Enemy.Id.CompareTo(b.Enemy.Id);
+        });
+        return current is { } now ? NextTarget(unit, now, within) : FirstTarget(unit, within);
+    }
+
+    /// <summary>싸움을 시작할 상대. 앞선 몇만 길을 따져 보고, 모두 막혀 있으면 가장 앞선 적이다.</summary>
+    private Unit FirstTarget(Unit unit, Room? within)
+    {
+        for (int i = 0; i < Math.Min(MostTries, _candidates.Count); i++)
+        {
+            if (CanApproach(unit, _candidates[i], within))
+                return _candidates[i].Enemy;
+        }
+        return _candidates[0].Enemy;
+    }
+
+    /// <summary>
+    /// 지금 상대를 두고 다른 적으로 바꿀지. 고른 상대는 한 번은 치고 나서 바꾼다. 치지는 않고 두 적 사이를 오가지 않게 한다.
+    /// </summary>
+    private Unit NextTarget(Unit unit, Candidate current, Room? within)
+    {
+        bool isAtHand = CanHit(unit, current);
+        if (isAtHand && !unit.HasStruck)
             return current.Enemy;
 
-        // 점수가 같으면 먼저 닿을 수 있는 쪽을 친다.
-        _candidates.Sort((a, b) => a.Score != b.Score
-            ? b.Score.CompareTo(a.Score)
-            : a.Enemy.Body.GapTo(unit.Body) != b.Enemy.Body.GapTo(unit.Body)
-                ? a.Enemy.Body.GapTo(unit.Body).CompareTo(b.Enemy.Body.GapTo(unit.Body))
-                : a.Enemy.Id.CompareTo(b.Enemy.Id));
-
-        double margin = unit.IsHuman ? _game.Tuning.Combat.HumanSwitchScale : 1.0;
+        // 싸우던 상대를 떠나 옮겨 갈 수 있는 거리(전투 목표 문서). 공격을 할 때까지는 그 사이에 걸은 칸도 함께 센다.
+        double farthest = unit.Definition.Role == UnitRole.MeleeFighter ? 6.0 : 4.0;
+        if (unit.SwitchedAt is { } switchedAt)
+            farthest -= unit.Walk.Steps - switchedAt;
         // 길이 끊기거나 아군이 메워 지금 상대에게 갈 수 없으면, 점수가 낮아도 칠 수 있는 적으로 바꾼다.
-        bool isHeld = current.Enemy is { } now && !CanHit(unit, now)
-            && (unit.Walk.Blocked > _game.Tuning.Movement.DetourAfter || !CanApproach(unit, now, within));
+        bool isCutOff = !isAtHand && (unit.Walk.Blocked > StuckSeconds || !CanApproach(unit, current, within));
+        // 지금 상대에게 가려면 멀리 돌아야 하는데 닿아 있는 적이 있으면 그쪽부터 친다.
+        bool isFar = !isAtHand && !isCutOff && unit.Walk.Path.Count > farthest;
         int tries = 0;
-        foreach (var (enemy, score) in _candidates)
+        foreach (var candidate in _candidates)
         {
-            if (enemy == current.Enemy)
+            if (candidate.Enemy == current.Enemy)
             {
-                if (!isHeld)
-                    return enemy;
+                if (!isCutOff && !isFar)
+                    return current.Enemy;
                 continue;
             }
-            if (current.Enemy is not null && !isHeld && score <= current.Score * margin)
-                continue;
-            if (current.Enemy is null ? CanApproach(unit, enemy, within) : CanSwitch(unit, enemy, within))
-                return enemy;
-            if (++tries >= 4)
-                break;
+            bool isBetter = candidate.Rank > current.Rank || (candidate.Rank == current.Rank && IsWorthSwitching(unit, candidate.Score, current.Score));
+            if (CanHit(unit, candidate))
+            {
+                if (!isBetter && !isCutOff && !(isFar && candidate.Rank == current.Rank))
+                    continue;
+            }
+            else
+            {
+                if (isCutOff ? IsGivenUp(unit, candidate.Enemy) : !isBetter || !(unit.HasStruck || candidate.Rank > current.Rank))
+                    continue;
+                if (++tries > MostTries)
+                    break;
+                var rules = new Movement.Rules(within, AvoidUnits: true, Quarry: candidate.Enemy);
+                if (_game.Movement.Plan(unit, StanceAgainst(unit, candidate.Body), rules, isCutOff ? double.MaxValue : farthest) is null)
+                    continue;
+            }
+
+            if (isCutOff)
+                unit.OutOfReach[current.Enemy] = _game.Time + GiveUpSeconds;
+            else
+                unit.SwitchedAt ??= unit.Walk.Steps;
+            return candidate.Enemy;
         }
-        return current.Enemy ?? _candidates[0].Enemy;
+        return current.Enemy;
     }
 
-    /// <summary>지금 상대를 두고 바꿀 만한 적인지. 선 자리에서 칠 수 있거나, 비어 있는 길로 조금만 가면 칠 수 있어야 한다.</summary>
-    private bool CanSwitch(Unit unit, Unit enemy, Room? within)
-    {
-        double farthest = unit.Definition.Role == UnitRole.MeleeFighter ? 6.0 : 4.0;
-        return CanHit(unit, enemy)
-            || _game.Movement.Plan(unit, PathGoal.Within(enemy.Body, PreferredRange(unit)), new Movement.Rules(within, AvoidUnits: true), farthest) is not null;
-    }
+    /// <summary>점수만 보고 바꿀 만큼 나은지. 인류는 눈에 띄게 나아야 바꾼다.</summary>
+    private bool IsWorthSwitching(Unit unit, double score, double current) =>
+        score > current && (!unit.IsHuman || score >= current * _game.Tuning.Combat.HumanSwitchScale);
+
+    private bool IsGivenUp(Unit unit, Unit enemy) => unit.OutOfReach.TryGetValue(enemy, out double until) && _game.Time < until;
 
     /// <summary>선 자리에서 칠 수 있는 적인지.</summary>
-    private bool CanHit(Unit unit, Unit enemy) =>
-        _game.Dungeon.Reaches(unit.Body, enemy.Body, PreferredRange(unit)) && (unit.Awareness.Sees(enemy) || unit.Body.GapTo(enemy.Body) <= 1);
+    private bool CanHit(Unit unit, Candidate enemy) =>
+        CanHitFrom(unit, unit.Body, enemy.Body) && (unit.Awareness.Sees(enemy.Enemy) || unit.Body.GapTo(enemy.Body) <= 1);
 
-    /// <summary>공격하고 있는 적은 그렇지 않은 적보다 언제나 먼저다. 그 안에서는 역할과 종류로 견준다.</summary>
-    private double Score(Unit unit, Unit enemy)
+    /// <summary>그 자리에 서면 평소 싸우는 거리에서 칠 수 있는지.</summary>
+    internal bool CanHitFrom(Unit unit, CellRect body, CellRect enemy)
+    {
+        var stance = StanceAgainst(unit, enemy);
+        return _game.Dungeon.Reaches(body, enemy, stance.Far, stance.Opening);
+    }
+
+    /// <summary>
+    /// 그 적과 싸우려고 서는 자리. 떨어져 싸우는 유닛은 쏜 것이 벽에 걸리지 않는 곳에, 앞면으로 휩쓰는 유닛은 그 적을 앞면에 두는 곳에 선다.
+    /// </summary>
+    public static PathGoal StanceAgainst(Unit unit, CellRect enemy)
+    {
+        int range = PreferredRange(unit);
+        var opening = range > 1 ? Opening.Shot : unit.Definition.Basic.Area == SkillArea.FrontRow ? Opening.Face : Opening.Sight;
+        return PathGoal.Within(enemy, range, opening);
+    }
+
+    /// <summary>맡은 역할이 그 적을 노리는 정도. 인류는 그 종이 얼마나 위험한지도 따진다.</summary>
+    private static double Score(Unit unit, Unit enemy)
     {
         double score = RoleInterest[(int)unit.Definition.Role, (int)enemy.Definition.Role]
             * (enemy.Definition.Boss ? 1.5 : enemy.Definition.Structure ? 1.15 : 1.0);
-        if (unit.IsHuman)
-            score *= unit.Mind!.Briefing.DangerOf(enemy.Definition) / 40.0;
-        return score + (IsAttacking(enemy, unit.Side) ? 1000.0 : 0.0);
+        return unit.IsHuman ? score * unit.Mind!.Briefing.DangerOf(enemy.Definition) : score;
     }
 
     private bool IsAttacking(Unit enemy, Side side) =>
         enemy.Target is { IsAlive: true } prey && prey.Side == side && _game.Time - enemy.LastFought < 3.0;
 
-    private bool IsEngageable(Unit unit, Unit enemy, Sighting sighting, Room? within)
+    /// <param name="body">그 적이 있는 것으로 아는 자리</param>
+    /// <param name="isTracked">그 자리가 확실한지</param>
+    private bool IsEngageable(Unit unit, Unit enemy, CellRect body, bool isTracked, Room? within)
     {
         // 플레이어의 몬스터는 방어 건물을 스스로 노리지 않는다. 우클릭으로 명령해야 한다.
         if (enemy.Definition.Structure && unit.Side == Side.Dungeon)
             return false;
-        if (within is null)
+        if (within is null || body.Overlaps(within.Area))
             return true;
-        var body = sighting.InSight ? enemy.Body : new CellRect(sighting.Cell, enemy.Definition.Size);
-        if (body.Overlaps(within.Area))
-            return true;
-        return sighting.InSight && (body.GapTo(within.Area) <= 1
-            ? CanStandBeside(within, body)
-            : PreferredRange(unit) > 1 && _game.Dungeon.Reaches(unit.Body, body, PreferredRange(unit)));
+        if (!isTracked)
+            return false;
+        // 방 밖의 적은, 떨어져 싸우는 유닛이 선 자리에서나 두어 걸음 비켜서서 쏠 수 있을 때만 상대한다.
+        return PreferredRange(unit) > 1
+            ? CanHitFrom(unit, unit.Body, body)
+                || (body.GapTo(unit.Body) <= PreferredRange(unit) + SidestepRange
+                    && _game.Movement.Plan(unit, StanceAgainst(unit, body), new Movement.Rules(within, AvoidUnits: true, Quarry: enemy), SidestepRange) is not null)
+            : body.GapTo(within.Area) <= 1 && CanStandBeside(within, body);
     }
 
     /// <summary>문턱에 선 적을 방 안에서 칠 수 있는 칸이 있는지.</summary>
@@ -177,20 +259,15 @@ public sealed class Tactics
         return false;
     }
 
-    private bool CanApproach(Unit unit, Unit enemy, Room? within)
-    {
-        int range = PreferredRange(unit);
-        return _game.Dungeon.Reaches(unit.Body, enemy.Body, range)
-            || _game.Movement.CanReach(unit, PathGoal.Within(enemy.Body, range), new Movement.Rules(within));
-    }
+    private bool CanApproach(Unit unit, Candidate enemy, Room? within) => CanHitFrom(unit, unit.Body, enemy.Body)
+        || _game.Movement.CanReach(unit, StanceAgainst(unit, enemy.Body), new Movement.Rules(within, Quarry: enemy.Enemy));
 
     // 어떤 기술로 칠까
 
     private void Engage(Unit unit, Unit target, Room? within, bool forced)
     {
-        var known = unit.Awareness;
-        bool visible = known.Sees(target) || forced || unit.Body.GapTo(target.Body) <= 1;
-        if (!visible)
+        bool isTracked = unit.Awareness.Enemies.TryGetValue(target, out var sighting) && _game.Senses.IsTracked(sighting);
+        if (!isTracked && !forced && unit.Body.GapTo(target.Body) > 1)
         {
             Seek(unit, target, within);
             return;
@@ -204,37 +281,53 @@ public sealed class Tactics
             return;
         }
 
-        int range = PreferredRange(unit);
-        if (_game.Dungeon.Reaches(unit.Body, target.Body, range) && !unit.Walk.IsStepping)
+        // 걸음을 떼는 중이면 디딜 자리로 따진다. 닿는 자리에 디디면 거기서 멈춘다.
+        if (CanHitFrom(unit, unit.Walk.IsStepping ? new CellRect(unit.Walk.Next, unit.Definition.Size) : unit.Body, target.Body))
         {
-            unit.Intent = new Intent(IntentKind.Fight, target);
-            if (range > 1 && KeepDistance(unit, target, within, range))
+            if (PreferredRange(unit) > 1 && KeepDistance(unit, target, within))
                 return;
+            unit.Intent = new Intent(IntentKind.Fight, target);
             _game.Movement.Stop(unit);
-            unit.Facing = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
+            if (!unit.Walk.IsStepping)
+                unit.Facing = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
             return;
         }
 
         unit.Intent = new Intent(IntentKind.Chase, target, target.At);
-        if (unit.Mind is { } mind && ClearWay(unit, mind, target))
+        var goal = StanceAgainst(unit, target.Body);
+        var rules = new Movement.Rules(within, Quarry: forced ? null : target);
+        // 다른 적들이 길을 메우고 있으면 그 앞까지라도 간다.
+        if (!_game.Movement.CanReach(unit, goal, rules))
+            rules = rules with { PastEnemies = true };
+        if (ClearWay(unit, target, goal, rules))
             return;
         double haste = unit.Definition.Trait(TraitKind.LightStep) is { } step && !HasEnemyBeside(unit) ? 1.0 + step.Value : 1.0;
-        var goal = PathGoal.Within(target.Body, range);
-        var rules = new Movement.Rules(within);
-        // 다른 적들이 길을 메우고 있으면 그 앞까지라도 간다.
-        _game.Movement.Go(unit, goal, _game.Movement.CanReach(unit, goal, rules) ? rules : rules with { PastEnemies = true }, haste);
+        _game.Movement.Go(unit, goal, rules, haste);
     }
 
     /// <summary>
-    /// 인류는 아군에게 막혀 싸우러 가지 못하고 있으면, 옆을 막은 시체나 벽을 부수어 새 길을 낸다. 누구의 지시도 기다리지 않는다.
+    /// 싸우러 갈 길이 없으면 옆을 막은 시체나 벽을 부수어 새 길을 낸다. 인류는 아군에게 막혀 못 가고 있을 때도 그런다. 누구의 지시도 기다리지 않는다.
+    /// 플레이어의 유닛은 그러지 않는다. 시체는 거두어 쓸 자원이고 벽은 제 것이다.
     /// </summary>
-    private bool ClearWay(Unit unit, HumanMind mind, Unit target)
+    private bool ClearWay(Unit unit, Unit target, PathGoal goal, Movement.Rules rules)
     {
-        if (mind.Obstacle is { } old && (unit.Walk.IsStepping || !IsBreakable(old) || !IsBeside(unit, old)))
-            mind.Obstacle = null;
-        if (mind.Obstacle is null && unit.Walk.Blocked > StuckSeconds)
-            mind.Obstacle = FindObstacle(unit, target);
-        if (mind.Obstacle is not { } cell)
+        if (unit.Side == Side.Dungeon)
+            return false;
+        if (unit.Obstacle is { } old && (unit.Walk.IsStepping || !_game.Demolition.CanClear(unit, old) || !IsBeside(unit, old)))
+            unit.Obstacle = null;
+        if (unit.Obstacle is null && !_game.Movement.CanReach(unit, goal, rules))
+        {
+            if (FindBreach(unit, goal, rules) is not { } breach)
+                return false;
+            if (unit.Walk.IsStepping || breach.Stand != unit.At)
+                return _game.Movement.Go(unit, PathGoal.Exactly(breach.Stand), rules);
+            unit.Obstacle = breach.Obstacle;
+        }
+        else if (unit.Obstacle is null && unit.IsHuman && unit.Walk.Blocked > StuckSeconds)
+        {
+            unit.Obstacle = FindObstacle(unit, target);
+        }
+        if (unit.Obstacle is not { } cell)
             return false;
         _game.Movement.Stop(unit);
         unit.Intent = new Intent(IntentKind.Demolish, target, cell);
@@ -247,8 +340,23 @@ public sealed class Tactics
 
     private static bool IsBeside(Unit unit, Cell cell) => unit.Body.GapTo(new CellRect(cell.X, cell.Y, 1, 1)) <= 1;
 
-    private bool IsBreakable(Cell cell) => _game.Dungeon.ItemAt(cell) is { Kind: ItemKind.Corpse }
-        || _game.Dungeon.StructureAt(cell) is { Definition.Kind: StructureKind.Wall };
+    /// <summary>막은 것을 치우면 열릴 길에서 가장 먼저 걸리는 칸과, 그것을 치우려고 설 자리.</summary>
+    private (Cell Stand, Cell Obstacle)? FindBreach(Unit unit, PathGoal goal, Movement.Rules rules)
+    {
+        if (_game.Movement.Plan(unit, goal, rules with { Breaching = true }) is not { } way)
+            return null;
+        var stand = unit.Walk.IsStepping ? unit.Walk.Next : unit.At;
+        foreach (var next in way)
+        {
+            foreach (var cell in new CellRect(next, unit.Definition.Size).Cells())
+            {
+                if (_game.Demolition.CanClear(unit, cell))
+                    return (stand, cell);
+            }
+            stand = next;
+        }
+        return null;
+    }
 
     /// <summary>맞닿은 칸 가운데, 상대에게 더 가까우면서 부술 수 있는 것이 막은 칸.</summary>
     private Cell? FindObstacle(Unit unit, Unit target)
@@ -258,7 +366,7 @@ public sealed class Tactics
         foreach (var cell in unit.Body.Grow(1).Cells())
         {
             float distance = Vector2.DistanceSquared(cell.Center, target.Body.Center);
-            if (distance < nearest && IsBreakable(cell))
+            if (distance < nearest && _game.Demolition.CanClear(unit, cell))
                 (best, nearest) = (cell, distance);
         }
         return best;
@@ -271,7 +379,7 @@ public sealed class Tactics
         if (!unit.Awareness.Enemies.TryGetValue(target, out var sighting))
             return;
         unit.Intent = new Intent(IntentKind.Search, target, sighting.Cell);
-        var goal = new PathGoal(new CellRect(sighting.Cell, target.Definition.Size), 0, PreferredRange(unit), true);
+        var goal = new PathGoal(new CellRect(sighting.Cell, target.Definition.Size), 0, PreferredRange(unit), Opening.Sight);
         unit.Facing = unit.Walk.IsMoving ? unit.Facing : Facings.Of(sighting.Cell.Center - unit.Position) ?? unit.Facing;
         if (_game.Movement.IsAt(unit, goal) && _game.Time - sighting.Time > 1.0)
             unit.Awareness.Forget(target);
@@ -348,7 +456,7 @@ public sealed class Tactics
         if (skill.Motion == SkillMotion.Behind && _game.Fighting.CellBehind(unit, target) is null)
             return false;
         return skill.Area == SkillArea.Target
-            ? _game.Dungeon.Reaches(unit.Body, target.Body, skill.Range)
+            ? _game.Dungeon.Reaches(unit.Body, target.Body, skill.Range, skill.IsStraight ? Opening.Shot : Opening.Sight)
             : _game.Fighting.CellsOf(unit, skill, target).Any(target.Body.Contains) && _game.Dungeon.HasSight(unit.Body, target.Body);
     }
 
@@ -359,7 +467,7 @@ public sealed class Tactics
         return (skill.When?.Use ?? SkillUse.Always) switch
         {
             SkillUse.Always => true,
-            SkillUse.Crowd => EnemiesBeside(unit) >= value,
+            SkillUse.Crowd => EnemiesBeside(unit, unit.Body) >= value,
             SkillUse.FarTarget => unit.Body.GapTo(target.Body) > value,
             SkillUse.CloseTarget => unit.Body.GapTo(target.Body) <= 1,
             SkillUse.SelfHurt => unit.HealthRatio <= value && HasEnemyBeside(unit),
@@ -473,13 +581,15 @@ public sealed class Tactics
     }
 
     /// <summary>
-    /// 쏘는 유닛은 다음에 쏠 때까지 틈이 있으면, 붙은 적에게서 한 걸음 물러난다. 상대를 놓치는 자리로는 가지 않는다.
-    /// 보스는 제자리를 지킨다. 쫓아다니느라 싸움이 늘어지지 않게 한다.
+    /// 쏘는 유닛은 다음에 쏠 때까지 틈이 있으면, 붙은 적에게서 한 걸음 물러난다. 상대를 놓치는 자리나 다른 적의 곁으로는 가지 않는다.
+    /// 구석에 몰려 떼어 낼 자리가 없으면 선 자리에서 싸우고, 보스는 제자리를 지킨다. 쫓아다니느라 싸움이 늘어지지 않게 한다.
     /// </summary>
-    private bool KeepDistance(Unit unit, Unit target, Room? within, int range)
+    private bool KeepDistance(Unit unit, Unit target, Room? within)
     {
-        if (!unit.CanMove || unit.Definition.Boss || unit.Cooldowns[0] < 0.5 || !HasEnemyBeside(unit))
-            return unit.Walk.IsMoving;
+        if (unit.Intent.Kind == IntentKind.KeepDistance && unit.Walk.IsMoving)
+            return true;
+        if (!unit.CanMove || unit.Walk.IsStepping || unit.Definition.Boss || unit.HasBackedOff || unit.Cooldowns[0] < 0.5 || !HasEnemyBeside(unit))
+            return false;
         var room = within ?? _game.Dungeon.RoomAt(unit.At);
         Cell? best = null;
         double bestScore = Threat(unit, unit.Body);
@@ -487,7 +597,7 @@ public sealed class Tactics
         {
             var body = new CellRect(unit.At + side.Step(), unit.Definition.Size);
             if (!_game.Dungeon.IsFree(body, unit) || _game.Dungeon.RoomAt(body.Corner) != room || _game.Traps.IsKnownAt(unit, body)
-                || !_game.Dungeon.Reaches(body, target.Body, range))
+                || !CanHitFrom(unit, body, target.Body) || EnemiesBeside(unit, body) > 0)
                 continue;
             double score = Threat(unit, body);
             if (score < bestScore - 0.3)
@@ -496,7 +606,7 @@ public sealed class Tactics
         if (best is not { } cell)
             return false;
         unit.Intent = new Intent(IntentKind.KeepDistance, target, cell);
-        return _game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(room));
+        return unit.HasBackedOff = _game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(room));
     }
 
     /// <summary>그 자리가 근접 적에게 얼마나 가까운지.</summary>
@@ -513,14 +623,15 @@ public sealed class Tactics
         return threat;
     }
 
-    public bool HasEnemyBeside(Unit unit) => EnemiesBeside(unit) > 0;
+    public bool HasEnemyBeside(Unit unit) => EnemiesBeside(unit, unit.Body) > 0;
 
-    private int EnemiesBeside(Unit unit)
+    /// <summary>그 자리에 서면 곁에 있을, 아는 적의 수.</summary>
+    private int EnemiesBeside(Unit unit, CellRect body)
     {
         int count = 0;
         foreach (var enemy in unit.Awareness.Enemies.Keys)
         {
-            if (enemy.IsTargetable && enemy.Body.GapTo(unit.Body) <= 1 && _game.Dungeon.HasSight(unit.Body, enemy.Body))
+            if (enemy.IsTargetable && enemy.Body.GapTo(body) <= 1 && _game.Dungeon.HasSight(body, enemy.Body))
                 count++;
         }
         return count;
