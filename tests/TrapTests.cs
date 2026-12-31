@@ -102,7 +102,7 @@ public class TrapTests
     private static void Set(Game game, string trap, int x, int y, Facing facing = Facing.South)
     {
         var definition = game.Data.Structure(trap);
-        var structure = game.CreateStructure(
+        var structure = game.Facilities.Create(
             definition, Core.Economy.Construction.AreaOf(definition, new Cell(x, y), facing), facing, game.Dungeon.RoomAt(new Cell(x, y))!, Side.Dungeon);
         Assert.True(structure.IsBuilt);
     }

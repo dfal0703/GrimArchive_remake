@@ -124,7 +124,7 @@ public sealed class Senses
             if (other.IsTargetable && CanSee(unit, other))
             {
                 if (known.Note(other, other.At, _game.Time, inSight: true))
-                    _game.OnSpotted(unit, other);
+                    Spot(unit, other);
             }
             else if (known.Enemies.TryGetValue(other, out var sighting))
             {
@@ -137,6 +137,26 @@ public sealed class Senses
         }
         if (known.Heard is { } heard && _game.Time - heard.Time > _game.Tuning.Sight.NoiseSeconds)
             known.Heard = null;
+    }
+
+    /// <summary>적을 처음 알아보았다. 바로 다시 생각하고, 인류는 가까운 동료에게 알린다.</summary>
+    private void Spot(Unit unit, Unit enemy)
+    {
+        unit.Think = 0.0;
+        if (unit.Mind is { } mind)
+            _game.Scouting.OnSpotted(unit, mind, enemy);
+    }
+
+    /// <summary>적에게 맞았다. 어디서 왔는지는 안다. 보이지 않는 곳이면 마지막으로 본 자리로만 기억한다.</summary>
+    internal void FeelBlow(Unit target, Unit? attacker)
+    {
+        if (attacker is null || !attacker.IsAlive || !attacker.IsEnemyOf(target))
+            return;
+        bool seen = CanSee(target, attacker);
+        if (target.Awareness.Note(attacker, attacker.At, _game.Time, seen))
+            Spot(target, attacker);
+        if (!seen && target is { Cast: null, Target: null } && !target.Walk.IsMoving)
+            target.Face(attacker.Position);
     }
 
     /// <summary>어디 있는지 아는 적인지. 보고 있거나 방금까지 보던 적이다.</summary>

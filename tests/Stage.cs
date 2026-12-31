@@ -20,7 +20,7 @@ internal static class Stage
         var plan = Data.Invasions with { FirstDelay = interval, Interval = interval, Longest = longest };
         var game = new Game(Data with { Invasions = plan }, seed);
         foreach (var unit in game.Units.Where(u => !u.Definition.Structure).ToList())
-            game.Vanish(unit);
+            game.Units.Vanish(unit);
         foreach (var structure in game.Dungeon.Structures)
             structure.Line?.Clear();
         foreach (var door in game.Dungeon.Doors)
@@ -48,7 +48,7 @@ internal static class Stage
     /// <summary>던전이나 야생의 유닛을 그 칸에 세운다.</summary>
     public static Unit Put(this Game game, string unit, int x, int y, Side side = Side.Dungeon, Facing facing = Facing.South)
     {
-        var put = game.Spawn(game.Data.Unit(unit), side, new Cell(x, y), facing);
+        var put = game.Units.Spawn(game.Data.Unit(unit), side, new Cell(x, y), facing);
         put.Home = new Post(put.At, facing);
         return put;
     }

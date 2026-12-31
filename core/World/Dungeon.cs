@@ -199,6 +199,11 @@ public sealed class Dungeon
         return true;
     }
 
+    /// <summary>방 안에서 그 칸에 가장 가까운, 몸이 들어갈 빈자리.</summary>
+    /// <param name="avoid">비워 두어야 하는 자리</param>
+    internal Cell? NearestFree(Cell near, CellSize size, Room room, CellRect? avoid = null) =>
+        room.Nearest(near, size, body => avoid?.Overlaps(body) != true && IsFree(body));
+
     /// <summary>두 칸 사이가 트였는지. 어느 쪽에서 보아도 같은 답이 나온다.</summary>
     public bool HasSight(Cell a, Cell b)
     {
@@ -341,6 +346,8 @@ public sealed class Dungeon
         }
     }
 
+    internal Structure? FindStructure(int id) => _structures.Find(s => s.Id == id);
+
     internal void Add(Structure structure)
     {
         _structures.Add(structure);
@@ -352,6 +359,7 @@ public sealed class Dungeon
     internal void Remove(Structure structure)
     {
         _structures.Remove(structure);
+        structure.IsGone = true;
         foreach (var cell in structure.Area.Cells())
             _structure[Index(cell)] = null;
         Version++;

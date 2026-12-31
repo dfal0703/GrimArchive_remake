@@ -104,7 +104,7 @@ public class DebugTests
     {
         var game = Stage.Empty().Rich();
         Do(game, DebugAction.ActivateCore);
-        var studio = game.CreateStructure(game.Data.Structure("popup_studio"), Stage.At(18, 11, 2, 2), Facing.South, game.Room("palace"), Side.Dungeon);
+        var studio = game.Facilities.Create(game.Data.Structure("popup_studio"), Stage.At(18, 11, 2, 2), Facing.South, game.Room("palace"), Side.Dungeon);
         double before = game.Treasury.Available.Energy;
         Assert.Null(game.Do(new ResearchCommand(studio.Id, "fieldbook")));
         Assert.Null(Do(game, DebugAction.RevealHumans));

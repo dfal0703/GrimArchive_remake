@@ -244,7 +244,7 @@ public class ConstructionTests
         var foe = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 13, 43))[0];
         Assert.True(game.RunUntil(() => unit.Target == foe, 5.0));
         Assert.True(door.IsShut);
-        game.Vanish(foe);
+        game.Units.Vanish(foe);
         Assert.True(game.RunUntil(() => !door.IsStanding, 40.0));
     }
 

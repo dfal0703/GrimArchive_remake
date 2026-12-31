@@ -144,7 +144,7 @@ public sealed class Fighting
                 return;
         }
         if (unit.RemoveExpired() > 0)
-            _game.Refresh(unit);
+            _game.Units.Refresh(unit);
     }
 
     private static void StepRecovery(Unit unit, double dt)
@@ -283,7 +283,7 @@ public sealed class Fighting
                     Afflict(unit, status, unit);
                     break;
                 case SummonEffect summon:
-                    _game.Summon(unit, summon);
+                    _game.Units.Summon(unit, summon);
                     break;
                 case CommandEffect when cast.Target is { } prey:
                     foreach (var doll in _game.Units.Where(u => IsDollOf(u, unit)))
@@ -358,7 +358,7 @@ public sealed class Fighting
                     Push(unit, target, push, result == StrikeResult.Guarded);
                     break;
                 case MoraleEffect morale when target.IsHuman:
-                    _game.ShakeMorale(target, -morale.Change);
+                    _game.Nerve.Shake(target, -morale.Change);
                     break;
             }
         }
@@ -404,7 +404,7 @@ public sealed class Fighting
         {
             _game.Senses.Noise(target.Eye, NoiseKind.Blow, target);
             if (attacker.IsHuman)
-                _game.Witness(ExperienceKind.MonsterHit, target.Definition.Id, attacker, target.At);
+                _game.Scouting.Record(ExperienceKind.MonsterHit, target.Definition.Id, attacker, target.At);
             Hurt(target, dealt, attacker, critical);
         }
         return result;
@@ -579,11 +579,11 @@ public sealed class Fighting
 
         target.Health = Math.Max(0.0, target.Health - damage);
         if (target.IsHuman)
-            _game.OnHumanHurt(target, damage, critical, attacker);
+            _game.Nerve.OnHurt(target, damage, critical, attacker);
         if (target.Health <= 0.0)
-            _game.Die(target, attacker);
+            _game.Units.Die(target, attacker);
         else
-            _game.OnHurt(target, attacker);
+            _game.Senses.FeelBlow(target, attacker);
     }
 
     /// <summary>때린 사람이 없는 피해를 준다. 죽었으면 참이다.</summary>
@@ -631,10 +631,10 @@ public sealed class Fighting
             : effect.Seconds;
         target.Apply(new Status(effect.Status, seconds, effect.Value, source));
         if (target.IsHuman && target.IsEnemyOf(source))
-            _game.Witness(ExperienceKind.Afflicted, source.Definition.Id, target, target.At);
+            _game.Scouting.Record(ExperienceKind.Afflicted, source.Definition.Id, target, target.At);
         if (effect.Status is StatusKind.Stun or StatusKind.Caught or StatusKind.Lock)
             Cancel(target);
-        _game.Refresh(target);
+        _game.Units.Refresh(target);
         _game.Emit(new StatusApplied(target, effect.Status));
     }
 

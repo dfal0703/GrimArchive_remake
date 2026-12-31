@@ -104,7 +104,7 @@ public sealed class Demolition
                 if (structure.Definition.Kind == StructureKind.Core)
                     _game.Core.Break();
                 else
-                    _game.Collapse(structure);
+                    _game.Facilities.Collapse(structure);
                 break;
         }
     }

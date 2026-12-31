@@ -48,7 +48,7 @@ public class SalvageTests
         game.Dungeon.Take(dropped);
         game.Barricade((place.X, place.Y));
         var worker = game.Put("tumbler", 35, 26);
-        game.ReturnRelic(dropped, worker);
+        game.Goods.ReturnRelic(dropped, worker);
         Assert.Null(Relic(game));
         Assert.True(place.ToRect().GapTo(dropped.At!.Value) <= 2);
     }
@@ -82,7 +82,7 @@ public class SalvageTests
     {
         var game = Stage.Empty();
         foreach (var guard in game.Dungeon.Structures.Where(s => s.Room == game.Room("treasure") && s.Definition.Kind != StructureKind.Relic).ToList())
-            game.Dismantle(guard);
+            game.Facilities.Dismantle(guard);
         return game;
     }
 

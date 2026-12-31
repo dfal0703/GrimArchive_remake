@@ -202,7 +202,7 @@ public sealed class Movement
         var start = unit.Position;
         Leave(unit);
         Place(unit, cell, start, seconds);
-        _game.OnArrived(unit);
+        Arrive(unit);
     }
 
     /// <summary>
@@ -216,9 +216,9 @@ public sealed class Movement
         Leave(other);
         Place(one, otherAt, oneStart, seconds);
         Place(other, oneAt, otherStart, seconds);
-        _game.OnArrived(one);
+        Arrive(one);
         if (other.IsAlive)
-            _game.OnArrived(other);
+            Arrive(other);
     }
 
     /// <summary>
@@ -242,7 +242,7 @@ public sealed class Movement
         _game.Fighting.LoseAim(unit);
         _game.Senses.LoseTrack(unit);
         _game.Emit(new Climbed(unit));
-        _game.OnArrived(unit);
+        Arrive(unit);
         return true;
     }
 
@@ -253,6 +253,18 @@ public sealed class Movement
         .OrderBy(b => _game.Traps.IsKnownAt(unit, b)).ThenBy(b => Vector2.DistanceSquared(b.Center, end.Area.Center))
         .Select(b => (Cell?)b.Corner)
         .FirstOrDefault();
+
+    /// <summary>한 걸음을 마쳤거나, 밀리거나 뛰어 새 칸에 섰다.</summary>
+    private void Arrive(Unit unit)
+    {
+        _game.Senses.Noise(unit.Eye, NoiseKind.Step, unit);
+        if (_game.Dungeon.RoomAt(unit.At) is { } room && room != unit.Room)
+        {
+            unit.Room = room;
+            _game.Territory.OnEntered(unit, room);
+        }
+        _game.Traps.OnStep(unit);
+    }
 
     private void Place(Unit unit, Cell cell, Vector2 start, double seconds)
     {
@@ -329,7 +341,7 @@ public sealed class Movement
         _game.Dungeon.Release(new CellRect(walk.From!.Value, unit.Definition.Size), unit, unit.Body);
         walk.From = null;
         walk.Progress = 0.0;
-        _game.OnArrived(unit);
+        Arrive(unit);
         return dt - left;
     }
 
@@ -394,7 +406,7 @@ public sealed class Movement
                 Reroute(unit);
             return;
         }
-        if (_game.IsIdle(other))
+        if (other.IsIdle)
         {
             if (Yield(other, unit))
                 other.AsideUntil = _game.Time + 1.5;

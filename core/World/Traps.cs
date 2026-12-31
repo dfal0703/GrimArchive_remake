@@ -206,7 +206,7 @@ public sealed class Traps
     {
         var work = trap.Definition.Trap!;
         if (unit.IsHuman)
-            _game.Witness(ExperienceKind.TrapHit, trap.Definition.Id, unit, unit.At);
+            _game.Scouting.Record(ExperienceKind.TrapHit, trap.Definition.Id, unit, unit.At);
         if (work.Damage > 0.0 && _game.Fighting.HurtBy(unit, work.Damage))
             return;
         then?.Invoke();
@@ -226,7 +226,7 @@ public sealed class Traps
                 _fuses.Add(new Fuse(other, _game.Time + FuseSeconds, caught));
         }
         var struck = EnemiesOn(trap, cells).Where(caught.Add).ToList();
-        _game.Forget(trap);
+        _game.Facilities.Spend(trap);
         foreach (var unit in struck)
         {
             Reveal(trap, unit);

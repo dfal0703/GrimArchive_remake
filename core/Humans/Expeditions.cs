@@ -74,7 +74,7 @@ public sealed class Expeditions
     {
         unit.HealthScale = party.HealthScale;
         unit.Morale = party.StartMorale;
-        _game.Refresh(unit);
+        _game.Units.Refresh(unit);
         unit.Health = unit.Base.MaxHealth;
     }
 
@@ -118,10 +118,10 @@ public sealed class Expeditions
         {
             var place = places[party.Members.Count];
             var start = party.Plan.SkipsHall ? new Cell(stairs.X - 1, place.Y) : place - march;
-            if (_game.NearestFree(start, kind.Size, hall) is not { } cell)
+            if (_game.Dungeon.NearestFree(start, kind.Size, hall) is not { } cell)
                 return;
             party.Coming.Dequeue();
-            var unit = _game.Spawn(kind, Side.Human, cell, Facing.East);
+            var unit = _game.Units.Spawn(kind, Side.Human, cell, Facing.East);
             unit.Mind = new HumanMind(_game.Dungeon, party, party.Briefing) { Slot = party.Plan.SkipsHall ? null : place };
             Ready(unit, party);
             bool isFirst = party.Members.Count == 0;
@@ -197,7 +197,7 @@ public sealed class Expeditions
             party.HasReported = true;
             Reward(party);
         }
-        _game.Vanish(unit);
+        _game.Units.Vanish(unit);
     }
 
     private void BringOut(Party party, Item item)
@@ -250,7 +250,7 @@ public sealed class Expeditions
         if (victim.Definition.Structure)
             return;
         var party = killer.Mind!.Party;
-        _game.Witness(ExperienceKind.MonsterKilled, victim.Definition.Id, killer, victim.At);
+        _game.Scouting.Record(ExperienceKind.MonsterKilled, victim.Definition.Id, killer, victim.At);
         foreach (var human in Humans())
         {
             if (human == killer || CanSeeAt(human, victim))
@@ -272,7 +272,7 @@ public sealed class Expeditions
         var party = unit.Mind!.Party;
         bool wasLeader = party.Leader == unit;
         if (killer is { IsHuman: false })
-            _game.Witness(ExperienceKind.HumanKilled, killer.Definition.Id, null, unit.At);
+            _game.Scouting.Record(ExperienceKind.HumanKilled, killer.Definition.Id, null, unit.At);
 
         var mates = party.Present.Where(m => m != unit).ToList();
         var witnesses = mates.Where(m => CanSeeAt(m, unit)).ToList();
@@ -438,7 +438,7 @@ public sealed class Expeditions
                 OpenWay(squad);
                 break;
             case SquadStage.Gather:
-                if (squad.Members.All(m => IsInPlace(m) && !_game.People.HasDropped(m)) || squad.Elapsed >= squad.Patience)
+                if (squad.Members.All(m => IsInPlace(m) && !_game.Errands.HasDropped(m)) || squad.Elapsed >= squad.Patience)
                     AfterGathering(squad);
                 break;
             case SquadStage.Rest:
@@ -522,10 +522,10 @@ public sealed class Expeditions
     {
         var room = squad.Room;
         bool isBusy = squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore
-            || (m.Room == room && _game.People.HasLoot(m)));
+            || (m.Room == room && _game.Errands.HasLoot(m)));
         if (isBusy || HasCoreWork(squad))
             return false;
-        bool isSeen = room.Area.Cells().All(c => HumanBrain.IsSeen(squad, _game.Dungeon.Index(c)) || squad.Scout.Mind!.GivenUp.Contains(c));
+        bool isSeen = room.Area.Cells().All(c => squad.HasSeen(_game.Dungeon.Index(c)) || squad.Scout.Mind!.GivenUp.Contains(c));
         return squad.Party.Mission switch
         {
             MissionKind.Salvage => !squad.Members.Any(m => m.Mind!.Chore is BreakChore) && (isSeen || ChooseWay(squad) is not null),
@@ -665,7 +665,7 @@ public sealed class Expeditions
         if (mission is MissionKind.Explore or MissionKind.Hide)
         {
             // 지도에 다 그려진 방도 탐색하러 왔으면 한 번은 들러 본다. 못 본 칸이 있는 방이 언제나 먼저다.
-            return room.Area.Cells().Count(c => !HumanBrain.IsSeen(squad, _game.Dungeon.Index(c))) * UnseenInterest
+            return room.Area.Cells().Count(c => !squad.HasSeen(_game.Dungeon.Index(c))) * UnseenInterest
                 + (mission == MissionKind.Explore ? KnownInterest : 0.0);
         }
         double danger = mind.MonstersIn(room).Sum(mind.Briefing.DangerOf);
@@ -721,7 +721,7 @@ public sealed class Expeditions
         var center = door.Area.Center;
         var cells = squad.Room.Area.Cells()
             .Where(c => !clear.Contains(c) && !_game.Dungeon.IsBlocked(c) && _game.Dungeon.StructureAt(c) is null
-                && HumanBrain.IsSeen(squad, _game.Dungeon.Index(c)))
+                && squad.HasSeen(_game.Dungeon.Index(c)))
             .OrderBy(c => Vector2.DistanceSquared(c.Center, center)).ThenBy(c => c.Y).ThenBy(c => c.X)
             .ToList();
         foreach (var member in squad.Members.OrderBy(OrderOf).ThenBy(m => m.Id))

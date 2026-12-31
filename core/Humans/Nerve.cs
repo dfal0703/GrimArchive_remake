@@ -53,7 +53,7 @@ internal sealed class Nerve(Game game)
         double loss = CombatMath.MoraleDamage(damage, unit.Base.MaxHealth, critical, mind.LowestHealth, unit.HealthRatio);
         mind.LowestHealth = Math.Min(mind.LowestHealth, unit.HealthRatio);
         if (attacker is not null && damage >= unit.Base.MaxHealth * HeavyHit)
-            game.Witness(ExperienceKind.HeavyHit, attacker.Definition.Id, unit, unit.At);
+            game.Scouting.Record(ExperienceKind.HeavyHit, attacker.Definition.Id, unit, unit.At);
         if (unit.IsAlive)
             Shake(unit, loss);
     }
@@ -86,7 +86,7 @@ internal sealed class Nerve(Game game)
         unit.Morale = Math.Clamp(morale, -100.0, 100.0);
         if (Morale.StageOf(unit.Morale) != stage)
         {
-            game.Refresh(unit);
+            game.Units.Refresh(unit);
             if (Morale.StageOf(unit.Morale) == MoraleStage.Panic && stage != MoraleStage.Panic)
                 game.Say(unit, SpeechTopic.Panicked);
         }
@@ -118,7 +118,7 @@ internal sealed class Nerve(Game game)
         mind.IsFleeing = true;
         mind.Chore = null;
         game.Fighting.Cancel(unit);
-        game.PutDownLoad(unit);
+        game.Goods.PutDownLoad(unit);
         game.Say(unit, SpeechTopic.Fled);
         game.Expeditions.OnFled(unit);
     }
@@ -143,7 +143,7 @@ internal sealed class Nerve(Game game)
         if (wasLeader && !fled)
         {
             unit.Apply(new Status(StatusKind.Shock, ShockSeconds, ShockRatio, null));
-            game.Refresh(unit);
+            game.Units.Refresh(unit);
             game.Emit(new StatusApplied(unit, StatusKind.Shock));
         }
         Shake(unit, loss);

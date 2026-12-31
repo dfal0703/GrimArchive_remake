@@ -100,7 +100,7 @@ public sealed class Territory
             structure.Owner = Side.Dungeon;
             structure.Line?.Clear();
             if (structure.Turret is { } turret)
-                _game.TakeOver(turret);
+                _game.Units.TakeOver(turret);
         }
         var floor = _game.Dungeon.Definition;
         foreach (var placement in floor.Structures)

@@ -125,7 +125,7 @@ public sealed class Laboratory
                 if (unit.Side != Side.Dungeon)
                     continue;
                 double before = unit.Base.MaxHealth;
-                _game.Refresh(unit);
+                _game.Units.Refresh(unit);
                 // 최대 체력이 오르면 지금 체력도 같은 만큼 오른다.
                 if (unit.IsAlive)
                     unit.Health += Math.Max(0.0, unit.Base.MaxHealth - before);

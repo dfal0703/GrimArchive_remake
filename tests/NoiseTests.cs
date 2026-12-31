@@ -28,7 +28,7 @@ public class NoiseTests
     {
         var game = Stage.Empty();
         for (int y = 40; y <= 44; y++)
-            game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(11, y), Facing.South, game.Room("start"), Side.Dungeon);
+            game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(11, y), Facing.South, game.Room("start"), Side.Dungeon);
         var unit = game.Put("tumbler", 10, 40, facing: Facing.South);
         var source = new Cell(13, 40);
         game.Senses.Noise(source, NoiseKind.Cry, null);
@@ -72,7 +72,7 @@ public class NoiseTests
     {
         var game = Stage.Empty();
         for (int y = 40; y <= 44; y++)
-            game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(11, y), Facing.South, game.Room("start"), Side.Dungeon);
+            game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(11, y), Facing.South, game.Room("start"), Side.Dungeon);
         var unit = game.Put("tumbler", 10, 40, facing: Facing.South);
         unit.LastAttacker = game.Put("nutcracker", 12, 36, Side.Wild).Freeze();
         unit.LastHurt = game.Time;

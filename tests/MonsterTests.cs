@@ -58,7 +58,7 @@ public class MonsterTests
         var outside = game.Send(MissionKind.Explore, ("escort", 12, 42))[0].Freeze();
         var inside = game.Put("signalman", 13, 37, Side.Wild).Freeze();
         game.Fighting.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
-        game.Vanish(inside);
+        game.Units.Vanish(inside);
         bool hid = game.RunUntil(() => mine.Intent == Intent.TakeCover, 2.0);
         Assert.Contains(outside, mine.Awareness.Enemies.Keys);
         Assert.Equal(isHurtFromOutside, hid);
@@ -160,7 +160,7 @@ public class MonsterTests
         var game = Stage.Empty();
         var worker = game.Put("tumbler", 18, 36);
         var corpse = new Item(game.NextId(), ItemKind.Corpse, 3.0) { Of = game.Data.Unit("escort"), Side = Side.Human };
-        game.Drop(corpse, new Cell(24, 36), game.Room("mending"));
+        game.Goods.Drop(corpse, new Cell(24, 36), game.Room("mending"));
         game.Do(new CollectCommand([worker.Id], corpse.Id));
         Assert.True(game.RunUntil(() => worker.Load.Count == 1, 20.0));
         var intruder = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 21, 34))[0].Freeze();

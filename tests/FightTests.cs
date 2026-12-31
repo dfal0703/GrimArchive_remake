@@ -150,7 +150,7 @@ public class FightTests
         var unit = game.Put("tumbler", 11, 42, facing: Facing.East);
         Assert.True(game.RunUntil(() => unit.Cast is not null, 5.0));
         int slot = unit.Cast!.Slot;
-        game.Vanish(enemy);
+        game.Units.Vanish(enemy);
         var events = game.Run(2.0);
         Assert.DoesNotContain(events, e => e is CastReleased released && released.Cast.Caster == unit);
         Assert.Equal((null, 0.0), (unit.Cast, unit.Cooldowns[slot]));
@@ -239,7 +239,7 @@ public class FightTests
             foreach (var enemy in party)
                 unit.Awareness.Note(enemy, enemy.At, game.Time, inSight: true);
             var way = game.Movement.Plan(unit, Tactics.StanceAgainst(unit, prey.Body), new Movement.Rules(Quarry: prey));
-            game.Vanish(unit);
+            game.Units.Vanish(unit);
             return way!;
         }
 
@@ -274,6 +274,6 @@ public class FightTests
     private static void Wall(Game game, params (int X, int Y)[] cells)
     {
         foreach (var (x, y) in cells)
-            game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Dungeon.RoomAt(new Cell(x, y))!, Side.Dungeon);
+            game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Dungeon.RoomAt(new Cell(x, y))!, Side.Dungeon);
     }
 }

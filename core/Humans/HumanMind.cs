@@ -110,6 +110,9 @@ public sealed class HumanMind
     /// <summary>나간 뒤에는 파티와 함께 움직이지 않는다.</summary>
     public bool IsAlone => IsFleeing || IsWithdrawing;
 
+    /// <summary>싸우지 않고 걸을 때의 배율. 지도에 적힌 길이라 빨라진다.</summary>
+    internal double WalkHaste => 1.0 + Briefing.Perks.Haste;
+
     /// <summary>던전 밖으로 나가는 길인지.</summary>
     internal bool IsHomebound => IsAlone || Squad.Stage is SquadStage.Leave or SquadStage.Withdraw;
 

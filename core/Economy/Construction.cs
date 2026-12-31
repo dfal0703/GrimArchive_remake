@@ -56,7 +56,7 @@ public sealed class Construction
     internal Structure Plan(StructureDefinition definition, Cell at, Facing facing)
     {
         var area = AreaOf(definition, at, facing);
-        var structure = _game.CreateStructure(definition, area, facing, _game.Dungeon.RoomAt(at)!, Side.Dungeon);
+        var structure = _game.Facilities.Create(definition, area, facing, _game.Dungeon.RoomAt(at)!, Side.Dungeon);
         structure.IsBuilt = false;
         structure.Health = 0.0;
         var cost = new Cost(definition.Cost);
@@ -169,7 +169,7 @@ public sealed class Construction
         if (job is { Kind: JobKind.Restore, Started: true })
             _game.Core.AbandonRestore();
         if (site is Structure { IsBuilt: false } structure)
-            _game.RemoveStructure(structure);
+            _game.Dungeon.Remove(structure);
         ReleaseCrew(site);
         _game.Dungeon.NoteChange();
         return null;
@@ -245,7 +245,8 @@ public sealed class Construction
             case JobKind.Build:
                 structure.IsBuilt = true;
                 structure.Health = structure.MaxHealth;
-                _game.OnBuilt(structure);
+                _game.Facilities.RaiseTurret(structure);
+                _game.Emit(new StructureBuilt(structure));
                 break;
             case JobKind.Repair:
                 structure.Health = structure.MaxHealth;
@@ -255,7 +256,7 @@ public sealed class Construction
                 double ratio = structure.Health / structure.MaxHealth;
                 structure.IsUpgraded = true;
                 if (structure.Turret is { } body)
-                    _game.Refresh(body);
+                    _game.Units.Refresh(body);
                 else
                     structure.MaxHealth *= Tuning.UpgradeHealth;
                 structure.Health = structure.MaxHealth * ratio;
@@ -266,7 +267,7 @@ public sealed class Construction
                 break;
             case JobKind.Dismantle:
                 _game.Treasury.Refund(new Cost(Math.Floor(structure.Definition.Cost * Tuning.DismantleRefund)));
-                _game.Dismantle(structure);
+                _game.Facilities.Dismantle(structure);
                 break;
         }
     }
@@ -279,7 +280,7 @@ public sealed class Construction
         {
             clear = false;
             if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null
-                || _game.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
+                || _game.Dungeon.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
                 continue;
             _game.Movement.Go(unit, PathGoal.Exactly(aside));
             // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.

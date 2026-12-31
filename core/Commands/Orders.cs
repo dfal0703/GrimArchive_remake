@@ -29,14 +29,14 @@ internal sealed class Orders(Game game)
         JobCommand job => StartJob(job),
         CancelJobCommand cancel => Site(cancel.Site) is { } site ? game.Construction.Cancel(site) : Refusal.NotAvailable,
         QueueUnitCommand queue => Queue(queue),
-        DequeueUnitCommand dequeue => game.FindStructure(dequeue.Structure) is { } structure
+        DequeueUnitCommand dequeue => game.Dungeon.FindStructure(dequeue.Structure) is { } structure
             ? game.Industry.Dequeue(structure, dequeue.Index)
             : Refusal.NotAvailable,
         SetPostCommand post => SetPost(post),
         ClearPostCommand clear => ClearPost(clear),
         ApplyPostsCommand apply => ApplyPosts(apply),
         ActivateCoreCommand => game.Core.Activate(),
-        ResearchCommand research => game.FindStructure(research.Structure) is { } structure
+        ResearchCommand research => game.Dungeon.FindStructure(research.Structure) is { } structure
             && game.Data.Research.TryGetValue(research.Research, out var definition)
             ? game.Laboratory.Enqueue(structure, definition)
             : Refusal.NotAvailable,
@@ -50,9 +50,9 @@ internal sealed class Orders(Game game)
     };
 
     /// <summary>명령을 따를 수 있는 던전의 유닛들.</summary>
-    private List<Unit> Hands(IReadOnlyList<int> ids) => [.. ids.Distinct().Select(game.FindUnit).OfType<Unit>().Where(u => u.IsCommandable)];
+    private List<Unit> Hands(IReadOnlyList<int> ids) => [.. ids.Distinct().Select(game.Units.Find).OfType<Unit>().Where(u => u.IsCommandable)];
 
-    private IWorkSite? Site(SiteId id) => id.IsDoor ? game.Dungeon.Doors.ElementAtOrDefault(id.Id) : game.FindStructure(id.Id);
+    private IWorkSite? Site(SiteId id) => id.IsDoor ? game.Dungeon.Doors.ElementAtOrDefault(id.Id) : game.Dungeon.FindStructure(id.Id);
 
     // 움직임
 
@@ -130,9 +130,9 @@ internal sealed class Orders(Game game)
     private void Give(Unit unit, Order? order)
     {
         if (order is not WorkOrder { Structure: var place } || place != unit.Inside)
-            game.ComeOut(unit);
+            game.Facilities.Leave(unit);
         if (order is not CollectOrder && unit.Load.Count > 0)
-            game.PutDownLoad(unit);
+            game.Goods.PutDownLoad(unit);
         unit.Order = order;
         unit.Home = null;
         unit.Effort = 0.0;
@@ -149,7 +149,7 @@ internal sealed class Orders(Game game)
     private Refusal? Attack(AttackCommand command)
     {
         var units = Hands(command.Units);
-        if (units.Count == 0 || game.FindUnit(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
+        if (units.Count == 0 || game.Units.Find(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
             return Refusal.NotAvailable;
         var able = units.Where(u => CanGo(u, Combat.Tactics.StanceAgainst(u, target.Body), Way)).ToList();
         if (able.Count == 0)
@@ -177,7 +177,7 @@ internal sealed class Orders(Game game)
 
     private Refusal? Work(WorkCommand command)
     {
-        if (game.FindStructure(command.Structure) is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true } structure)
+        if (game.Dungeon.FindStructure(command.Structure) is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true } structure)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
@@ -250,7 +250,7 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         if (first.Kind == ItemKind.Corpse && !game.Dungeon.Structures.Any(s => s is { Refinery: not null, Owner: Side.Dungeon, IsBuilt: true }))
             return Refusal.NoRefinery;
-        if (!game.CanCollect(first))
+        if (!game.Goods.CanCollect(first))
             return first.Kind == ItemKind.Corpse ? Refusal.FacilityFull : Refusal.NotAvailable;
 
         var items = game.Dungeon.Items
@@ -295,7 +295,7 @@ internal sealed class Orders(Game game)
     }
 
     private Refusal? Queue(QueueUnitCommand command) =>
-        game.FindStructure(command.Structure) is { } structure && game.Data.Units.TryGetValue(command.Unit, out var unit)
+        game.Dungeon.FindStructure(command.Structure) is { } structure && game.Data.Units.TryGetValue(command.Unit, out var unit)
             ? game.Industry.Enqueue(structure, unit, command.Count)
             : Refusal.NotAvailable;
 
@@ -303,7 +303,7 @@ internal sealed class Orders(Game game)
 
     private Refusal? SetPost(SetPostCommand command)
     {
-        if (game.FindUnit(command.Unit) is not { IsCommandable: true } unit)
+        if (game.Units.Find(command.Unit) is not { IsCommandable: true } unit)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
@@ -319,7 +319,7 @@ internal sealed class Orders(Game game)
 
     private Refusal? ClearPost(ClearPostCommand command)
     {
-        if (game.FindUnit(command.Unit) is not { Post: not null } unit)
+        if (game.Units.Find(command.Unit) is not { Post: not null } unit)
             return Refusal.NotAvailable;
         unit.Post = null;
         return null;

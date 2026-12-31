@@ -52,6 +52,9 @@ public sealed class Structure : IWorkSite
     /// <summary>다 지어졌는지. 아니면 계획만 세웠거나 짓는 중이다.</summary>
     public bool IsBuilt { get; internal set; }
 
+    /// <summary>허물리거나 부서져 던전에서 사라졌는지.</summary>
+    public bool IsGone { get; internal set; }
+
     public bool IsUpgraded { get; internal set; }
     public Job? Job { get; set; }
 

@@ -69,7 +69,7 @@ internal sealed class MonsterBrain(Game game)
     private bool Fight(Unit unit)
     {
         if (unit.Load.Count > 0 && unit.Awareness.HasEnemy(unit.Room))
-            game.PutDownLoad(unit);
+            game.Goods.PutDownLoad(unit);
         return game.Tactics.FightOrWatch(unit, unit.Room, game.Tuning.Monsters.AlertSeconds);
     }
 
@@ -261,7 +261,7 @@ internal sealed class MonsterBrain(Game game)
     private bool GoInside(Unit unit, WorkOrder work)
     {
         var structure = work.Structure;
-        if (structure is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true } || game.FindStructure(structure.Id) is null
+        if (structure is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true, IsGone: false }
             || (structure.Definition.Kind == StructureKind.Research && structure.Queue.Count == 0))
         {
             FinishWork(unit);
@@ -280,11 +280,7 @@ internal sealed class MonsterBrain(Game game)
             game.Movement.GoBeside(unit, structure.Area);
             return true;
         }
-        game.Movement.Stop(unit);
-        game.Movement.Leave(unit);
-        unit.Inside = structure;
-        unit.Target = null;
-        workplace.Crew.Add(unit);
+        game.Facilities.Enter(unit, structure);
         return true;
     }
 
@@ -295,29 +291,13 @@ internal sealed class MonsterBrain(Game game)
             || (place.Definition.Kind == StructureKind.Research && place.Queue.Count == 0);
         if (!isOver && !IsSuspended(unit, place))
             return;
-        if (ComeOut(unit) && isOver && unit.Order is WorkOrder)
+        if (game.Facilities.Leave(unit) && isOver && unit.Order is WorkOrder)
             FinishWork(unit);
     }
 
     /// <summary>그 시설의 일을 잠시 미루어야 하는지. 멈춰 두었거나, 코어가 부서졌거나, 방에 적이 들어와 있다.</summary>
     private bool IsSuspended(Unit unit, Structure place) => place.IsHalted || !game.Core.LetsFacilitiesRun
         || game.Units.Any(u => u.IsEnemyOf(unit) && u.IsTargetable && u.Room == place.Room && !u.Definition.Structure);
-
-    /// <summary>시설에서 나온다. 나올 자리가 없으면 안에서 기다린다.</summary>
-    internal bool ComeOut(Unit unit)
-    {
-        if (unit.Inside is not { } place)
-            return true;
-        if (game.NearestFree(unit.At, unit.Definition.Size, place.Room) is not { } cell)
-            return false;
-        place.Workplace?.Crew.Remove(unit);
-        unit.Inside = null;
-        unit.At = cell;
-        unit.Room = place.Room;
-        unit.Turn(cell.Center - place.Area.Center);
-        game.Dungeon.Occupy(unit.Body, unit);
-        return true;
-    }
 
     // 물건 거두기
 
@@ -327,7 +307,7 @@ internal sealed class MonsterBrain(Game game)
             return Deliver(unit, collect);
 
         var item = collect.Item;
-        if (item.At is not { } at || (item.ClaimedBy is { } other && other != unit) || !CanCollect(item))
+        if (item.At is not { } at || (item.ClaimedBy is { } other && other != unit) || !game.Goods.CanCollect(item))
         {
             // 먼저 거둬 갔으면 같은 방에 남은 다른 시체를 찾는다.
             if (NextItem(unit, collect.Room) is not { } next)
@@ -365,31 +345,15 @@ internal sealed class MonsterBrain(Game game)
             game.Emit(new ResourceGained(at.Center, value));
             return true;
         }
-        game.PickUp(unit, item);
+        game.Goods.PickUp(unit, item);
         return true;
     }
 
-    /// <summary>던전이 거둘 수 있는 물건인지. 시체는 넣을 정제 시설이 있어야 한다.</summary>
-    internal bool CanCollect(Item item) => item.Kind switch
-    {
-        ItemKind.Corpse => FreeRefinery(item) is not null,
-        ItemKind.Salvage or ItemKind.Relic => true,
-        _ => false,
-    };
-
     /// <summary>그 방에서 이어서 거둘, 닿을 수 있는 가장 가까운 시체나 조각.</summary>
     private Item? NextItem(Unit unit, Room room) => game.Dungeon.Items
-        .Where(i => i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && CanCollect(i))
+        .Where(i => i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && game.Goods.CanCollect(i))
         .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id).Take(NearbyItems)
         .FirstOrDefault(i => game.Movement.CanReach(unit, PathGoal.Within(i.At!.Value.ToRect(), 1), default));
-
-    /// <summary>그 시체를 받아 줄 정제 시설. 이미 오고 있는 시체의 자리는 비워 둔다.</summary>
-    private Structure? FreeRefinery(Item corpse)
-    {
-        double coming = game.Units.Where(u => u.Order is CollectOrder).SelectMany(u => u.Load).Where(i => i != corpse).Sum(i => i.Share);
-        return game.Dungeon.Structures.FirstOrDefault(s => s is { Refinery: { } refinery, Owner: Side.Dungeon, IsBuilt: true }
-            && refinery.Used + coming + corpse.Share <= refinery.Capacity + 1e-6);
-    }
 
     private bool Deliver(Unit unit, CollectOrder collect)
     {
@@ -398,10 +362,9 @@ internal sealed class MonsterBrain(Game game)
         Structure? refinery = null;
         if (item.Kind == ItemKind.Relic)
         {
-            var placement = game.Data.Floor.Structures.First(s => game.Data.Structure(s.Structure).Kind == StructureKind.Relic);
-            area = placement.At.ToRect();
+            area = game.Goods.RelicPlace.At.ToRect();
         }
-        else if (FreeRefinery(item) is { } found)
+        else if (game.Industry.FreeRefinery(item) is { } found)
         {
             refinery = found;
             area = found.Area;
@@ -409,7 +372,7 @@ internal sealed class MonsterBrain(Game game)
         else
         {
             // 넣을 곳이 없어졌다. 그 자리에 내려놓고 일을 마친다.
-            game.PutDownLoad(unit);
+            game.Goods.PutDownLoad(unit);
             FinishWork(unit);
             return false;
         }
@@ -421,13 +384,13 @@ internal sealed class MonsterBrain(Game game)
         }
         game.Movement.Stop(unit);
         unit.Load.RemoveAt(0);
-        game.Refresh(unit);
+        game.Units.Refresh(unit);
         if (refinery is not null)
         {
             refinery.Refinery!.Bodies.Add(item);
             return true;
         }
-        game.ReturnRelic(item, unit);
+        game.Goods.ReturnRelic(item, unit);
         unit.Order = collect with { Item = item };
         return true;
     }

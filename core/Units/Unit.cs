@@ -217,6 +217,10 @@ public sealed class Unit
     /// <summary>맡은 일도 싸우는 상대도 없어, 불러서 일을 맡길 수 있는지.</summary>
     public bool IsSpare => this is { IsCommandable: true, Order: null, Target: null, Inside: null };
 
+    /// <summary>할 일 없이 서 있어 길을 비켜 줄 수 있는지.</summary>
+    internal bool IsIdle => this is { Target: null, Cast: null, Walk.IsMoving: false }
+        && Intent is Intent.Idle or Intent.Guard or Intent.Alert or Intent.Listen or Intent.Rest or Intent.Rally;
+
     /// <summary>지금 하는 일.</summary>
     public Intent Intent { get; internal set; }
 

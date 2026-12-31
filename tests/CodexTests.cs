@@ -203,10 +203,10 @@ public class CodexTests
         var site = game.Dungeon.StructureAt(new Cell(11, 41))!;
         Assert.True(game.RunUntil(() => site.IsBuilt, 60.0));
         foreach (var unit in game.Units.Where(u => !u.Definition.Structure).ToList())
-            game.Vanish(unit);
+            game.Units.Vanish(unit);
         Visit();
         Assert.Contains(KeyValuePair.Create(site.Area.Corner, "carousel"), game.Archive.Buildings);
-        game.Dismantle(site);
+        game.Facilities.Dismantle(site);
         Visit();
         Assert.DoesNotContain(game.Archive.Buildings, b => b.Key == site.Area.Corner);
 
@@ -234,7 +234,7 @@ public class CodexTests
     {
         var game = Stage.Empty();
         var (ours, squire) = Face(game);
-        var toy = game.Spawn(game.Data.Unit("tumbler"), Side.Dungeon, new Cell(12, 44), Facing.South, summoner: ours).Freeze();
+        var toy = game.Units.Spawn(game.Data.Unit("tumbler"), Side.Dungeon, new Cell(12, 44), Facing.South, summoner: ours).Freeze();
         var tower = game.Dungeon.Structures.First(s => s.Turret is not null).Turret!;
         var chronicle = new Chronicle();
         chronicle.Observe(
