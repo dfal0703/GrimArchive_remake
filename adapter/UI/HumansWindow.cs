@@ -175,16 +175,15 @@ internal sealed class Fieldbook(Desk desk, Ui ui)
         const float Head = 36f;
         var list = new Rectangle(area.X, area.Y, 330f, area.Height);
         ui.Frame(Slice.Inset, list);
-        var rows = list.Inset(8f);
-        float content = groups.Sum(g => Head + g.Entries.Count * Row);
-        float y = ui.BeginScroll(rows, _list, content);
+        var rows = ui.BeginScroll(list.Inset(8f), _list, groups.Sum(g => Head + g.Entries.Count * Row));
+        float y = rows.Y;
         foreach (var (name, entries) in groups)
         {
             ui.Label(new Rectangle(rows.X + 8f, y, rows.Width, Head), name, 21f, Palette.BronzeLight, bold: true);
             y += Head;
             foreach (string subject in entries)
             {
-                var row = new Rectangle(rows.X, y, rows.Width - (content > rows.Height ? 14f : 0f), Row - 6f);
+                var row = rows with { Y = y, Height = Row - 6f };
                 y += Row;
                 if (ui.Row(row, selected: subject == _chosen))
                 {
@@ -234,7 +233,7 @@ internal sealed class Fieldbook(Desk desk, Ui ui)
             Canvas.Line(new Vector2(body.X, body.Y - 12f), new Vector2(body.X + body.Width, body.Y - 12f), 1.5f, faint.WithAlpha(0.6f));
         var pages = Texts[subject].Pages.Take(Archive.PagesOf(subject)).ToList();
         float content = pages.Sum(p => Canvas.Wrap(p, 24f, body.Width - 60f).Count * 30f + 26f);
-        float y = ui.BeginScroll(body, _body, content);
+        float y = ui.BeginScroll(body, _body, content).Y;
         foreach (string page in pages)
         {
             if (ui.IsDrawing)

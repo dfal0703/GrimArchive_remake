@@ -101,7 +101,7 @@ public sealed class PlayScene : Scene
         _placement = new PlacementTool(_desk);
         _marks = new Marks(_desk, _ui.Theme);
         _herald = new Herald(_desk);
-        _hud = new Hud(_desk, _ui, _placement);
+        _hud = new Hud(_desk, _ui, _build, _placement);
         // 처음 여는 판에서만 조작을 알려 준다.
         if (!_isResumed && _pilot is null)
             _lesson = new Lesson(_desk, _ui);
@@ -116,7 +116,7 @@ public sealed class PlayScene : Scene
         _layers =
         [
             RoomLabels, () => _lesson?.Run(), _hud.Resources, _hud.Raid, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
-            () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, Menu,
+            () => _hud.Menu(research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, Menu,
         ];
         Save();
     }
@@ -208,12 +208,12 @@ public sealed class PlayScene : Scene
         for (int speed = 1; speed <= 3; speed++)
         {
             if (input.Pressed(KeyboardKey.One + speed - 1))
-                _hud.SetPace(speed);
+                _desk.Run(speed);
         }
         if (input.Pressed(KeyboardKey.Q))
-            _hud.TogglePlacement();
+            _placement.Toggle();
         if (input.Pressed(KeyboardKey.E))
-            _hud.ToggleBuild(_build);
+            _build.Toggle();
         if (input.Pressed(KeyboardKey.T))
             _desk.Show(WindowKind.Research);
         if (input.Pressed(KeyboardKey.G))

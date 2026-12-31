@@ -20,8 +20,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
 
     public void Run()
     {
-        ui.Panel("minimap", Area);
-        ui.Frame(Slice.Panel, Area);
+        ui.Panel("minimap", Area, Slice.Panel);
         var (origin, scale) = Fit();
         // 누르거나 끌면 그 자리로 화면이 옮겨 간다. 부대는 움직이지 않는다.
         if (ui.Dragging("minimap", Area.Inset(8f)))

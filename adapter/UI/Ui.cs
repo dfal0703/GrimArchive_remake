@@ -65,6 +65,13 @@ internal sealed class Ui(GameHost host)
             _owner = name;
     }
 
+    /// <summary>틀까지 갖춘 패널.</summary>
+    public void Panel(string name, Rectangle area, Slice frame)
+    {
+        Panel(name, area);
+        Frame(frame, area);
+    }
+
     /// <summary>화면 전체를 덮어 아래 층을 막는다.</summary>
     public void Cover(string name, float darkness = 0.55f)
     {
@@ -225,9 +232,9 @@ internal sealed class Ui(GameHost host)
 
     // 목록
 
-    /// <summary>길어서 넘치는 내용을 휠로 내려 본다. EndScroll로 닫는다. 내용을 그리기 시작할 세로 자리를 돌려준다.</summary>
+    /// <summary>길어서 넘치는 내용을 휠로 내려 본다. EndScroll로 닫는다. 내용이 놓일 네모를 돌려준다.</summary>
     /// <param name="content">내용 전체의 높이</param>
-    public float BeginScroll(Rectangle area, Scroll scroll, float content)
+    public Rectangle BeginScroll(Rectangle area, Scroll scroll, float content)
     {
         float hidden = Math.Max(0f, content - area.Height);
         if (!IsDrawing && IsOver(area))
@@ -245,7 +252,8 @@ internal sealed class Ui(GameHost host)
             Canvas.BeginClip(area);
         }
         _clip = area;
-        return area.Y - scroll.Offset;
+        // 넘치면 손잡이가 놓일 만큼 좁아진다.
+        return new Rectangle(area.X, area.Y - scroll.Offset, area.Width - (hidden > 0f ? 14f : 0f), content);
     }
 
     public void EndScroll()

@@ -10,7 +10,7 @@ using Raylib_cs;
 namespace Grim.Adapter.UI;
 
 /// <summary>늘 떠 있는 것들. 자원, 침공 게이지, 층 단추, 배속, 알림, 아래쪽 메뉴.</summary>
-internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
+internal sealed class Hud(Desk desk, Ui ui, BuildTool build, PlacementTool placement)
 {
     /// <summary>화면 가장자리에서 띄우는 거리.</summary>
     public const float Margin = 16f;
@@ -43,8 +43,7 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
     public void Resources()
     {
         var area = new Rectangle(Margin, Margin, 372f, 58f);
-        ui.Panel("resources", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("resources", area, Slice.Panel);
         var treasury = Game.Treasury;
         Amount(new Rectangle(area.X + 12f, area.Y, 196f, area.Height), Icons.Energy, "생명 에너지", _shownEnergy, treasury.Stock.Energy, treasury.Held.Energy, Palette.Energy,
             "시설을 짓고 고치고 유닛을 만드는 데 씁니다.");
@@ -186,8 +185,7 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         var floors = Game.Dungeon.Floors;
         float tall = floors.Count * (Height + Gap) - Gap + 16f;
         var area = new Rectangle(Margin, (Canvas.Height - tall) / 2f, Width + 16f, tall);
-        ui.Panel("floors", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("floors", area, Slice.Panel);
         for (int i = 0; i < floors.Count; i++)
         {
             var button = new Rectangle(area.X + 8f, area.Y + 8f + i * (Height + Gap), Width, Height);
@@ -203,8 +201,7 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
     {
         const float Button = 54f;
         var area = new Rectangle(Canvas.Width - Margin - Button * 5f - 32f, Margin, Button * 5f + 32f, 58f);
-        ui.Panel("pace", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("pace", area, Slice.Panel);
         float x = area.X + 8f;
         for (int speed = 0; speed <= 3; speed++)
         {
@@ -214,7 +211,12 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
             string name = speed == 0 ? "일시정지" : $"{speed}배속";
             string key = speed == 0 ? "Space" : $"{speed}";
             if (ui.Press(button, active: isOn, note: () => new Note(name).Add(key, Palette.Dim)))
-                SetPace(speed);
+            {
+                if (speed == 0)
+                    desk.SetPaused(!desk.IsPaused);
+                else
+                    desk.Run(speed);
+            }
             if (ui.IsDrawing)
                 Icons.Pace(button.Center, speed == 0 ? 13f : 10f, speed, Ui.InkOf(true, isOn));
         }
@@ -223,18 +225,6 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         if (ui.IsDrawing)
             Icons.Gear(menu.Center, 13f, Palette.Text);
         return clicked;
-    }
-
-    /// <param name="speed">0이면 멈추거나 다시 흐르게 한다</param>
-    public void SetPace(int speed)
-    {
-        if (speed == 0)
-        {
-            desk.SetPaused(!desk.IsPaused);
-            return;
-        }
-        desk.Speed = speed;
-        desk.SetPaused(false);
     }
 
     // 알림
@@ -266,37 +256,20 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
 
     // 메뉴
 
-    public void TogglePlacement()
-    {
-        if (desk.Tool == ToolKind.Placement)
-            placement.Leave();
-        else if (!Game.Core.LetsFacilitiesRun)
-            desk.Complain("코어 수복 후 배치 가능");
-        else
-            placement.Enter();
-    }
-
-    public void ToggleBuild(BuildTool build)
-    {
-        build.Choose(null);
-        desk.Take(desk.Tool == ToolKind.Build ? ToolKind.Hand : ToolKind.Build);
-    }
-
     /// <param name="hasNewResearch">새로 드러난 연구가 있는지. 점으로 알린다</param>
     /// <param name="hasNewPages">도감에 새로 열린 글이 있는지</param>
-    public void Menu(BuildTool build, bool hasNewResearch, bool hasNewPages)
+    public void Menu(bool hasNewResearch, bool hasNewPages)
     {
         const float Width = 156f;
         const int Count = 7;
         var area = new Rectangle((Canvas.Width - (Width + 6f) * Count - 18f) / 2f, MenuTop - 8f, (Width + 6f) * Count + 18f, 70f);
-        ui.Panel("menu", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("menu", area, Slice.Panel);
         float x = area.X + 12f;
 
         if (Item("방어 배치", desk.Tool == ToolKind.Placement, "Q", "유닛마다 지킬 자리를 정합니다. 들어가면 시간이 멈춥니다."))
-            TogglePlacement();
+            placement.Toggle();
         if (Item("건설", desk.Tool == ToolKind.Build, "E", "확보한 방에 시설과 함정을 짓습니다."))
-            ToggleBuild(build);
+            build.Toggle();
         if (Item("연구", desk.Window == WindowKind.Research, "T", "팝업 설계실에서 연구합니다.", hasNewResearch))
             desk.Show(WindowKind.Research);
         if (Item("도감", desk.Window == WindowKind.Codex, "G", "직접 확인한 인류의 기록입니다.", hasNewPages))

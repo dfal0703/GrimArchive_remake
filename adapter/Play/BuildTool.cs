@@ -14,6 +14,12 @@ internal sealed class BuildTool(Desk desk)
     /// <summary>지으려고 고른 것. 아직 고르지 않았으면 null이다.</summary>
     public StructureDefinition? Choice { get; private set; }
 
+    public void Toggle()
+    {
+        Choose(null);
+        desk.Take(desk.Tool == ToolKind.Build ? ToolKind.Hand : ToolKind.Build);
+    }
+
     public void Choose(StructureDefinition? definition)
     {
         Choice = Choice == definition ? null : definition;

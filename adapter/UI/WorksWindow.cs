@@ -31,7 +31,7 @@ internal sealed class WorksWindow(Desk desk, Ui ui)
             return;
         }
         const float Row = 82f;
-        float y = ui.BeginScroll(inner, _scroll, sites.Count * Row);
+        float y = ui.BeginScroll(inner, _scroll, sites.Count * Row).Y;
         foreach (var site in sites)
         {
             One(site, new Rectangle(inner.X, y, inner.Width - 14f, Row - 8f));

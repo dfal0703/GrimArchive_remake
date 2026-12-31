@@ -229,17 +229,6 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         ui.Label(new Rectangle(x, area.Y + 72f, 160f, 30f), $"작업자 {workplace.Workers.Count}/{workplace.Capacity}", 20f, Palette.Dim);
         if (ui.Button(new Rectangle(area.X + area.Width - 190f, area.Y + 70f, 176f, 34f), "작업자 보내기", research is not null && coming < workplace.Capacity, size: 20f,
             note: () => new Note("작업자 보내기").Add("쉬고 있는 가장 가까운 유닛이 들어갑니다.")))
-            SendWorker(studio);
-    }
-
-    private void SendWorker(Structure studio)
-    {
-        var hand = Game.Units
-            .Where(u => u.IsSpare)
-            .MinBy(u => Vector2.Distance(u.Position, studio.Area.Center));
-        if (hand is null)
-            desk.Complain(Words.Of(Refusal.NoWorker));
-        else
-            desk.Do(new WorkCommand([hand.Id], studio.Id));
+            desk.SendNearest(studio.Area.Center, units => new WorkCommand(units, studio.Id));
     }
 }

@@ -20,10 +20,27 @@ internal sealed class PlacementTool(Desk desk)
     public IReadOnlyList<Unit> Hand => _hand;
 
     /// <summary>놓을 때 바라보게 할 쪽.</summary>
-    public Facing Facing { get; private set; } = Facing.South;
+    private Facing Facing { get; set; } = Facing.South;
 
     public bool ShowsSight { get; set; }
     public bool ShowsReach { get; set; }
+
+    /// <summary>코어가 부서져 있어 자리를 정할 수 없으면 까닭을 알린다.</summary>
+    public bool IsRefused()
+    {
+        if (desk.Game.Core.LetsFacilitiesRun)
+            return false;
+        desk.Complain("코어 수복 후 배치 가능");
+        return true;
+    }
+
+    public void Toggle()
+    {
+        if (desk.Tool == ToolKind.Placement)
+            Leave();
+        else if (!IsRefused())
+            Enter();
+    }
 
     /// <summary>방어 위치를 정하는 동안에는 시간을 멈춘다. 나가도 멈춘 채로 둔다.</summary>
     public void Enter()
@@ -106,7 +123,7 @@ internal sealed class PlacementTool(Desk desk)
         if (map.Box is { } area && input.Left.Released)
         {
             // 끌기 시작한 자리에서 가까운 유닛부터 차례를 준다.
-            var inside = desk.Game.Units.Where(u => u.IsCommandable && u.IsPresent && Raylib.CheckCollisionPointRec(u.Position, area)).ToList();
+            var inside = desk.CommandableIn(area).ToList();
             if (inside.Count > 0)
             {
                 _hand.Clear();
@@ -217,8 +234,7 @@ internal sealed class PlacementTool(Desk desk)
             var box = new Rectangle(MathF.Round(at.X - 118f), MathF.Round(at.Y - 74f), 236f, 72f);
             if (box.Y > Canvas.Height - 300f || box.Y + box.Height < 90f || box.X > Canvas.Width - 330f || box.X + box.Width < 0f)
                 continue;
-            ui.Panel($"room{room.Index}", box);
-            ui.Frame(Slice.Tooltip, box);
+            ui.Panel($"room{room.Index}", box, Slice.Tooltip);
             var (inside, coming) = desk.Game.Population.Of(room);
             int posted = Posted(room).Count();
             ui.Hint(box, () => new Note(room.Name).Add($"방 내부 {inside} · 이동 중 {coming}"));
