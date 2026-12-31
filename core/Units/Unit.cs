@@ -1,0 +1,236 @@
+using System.Numerics;
+using Grim.Core.Combat;
+using Grim.Core.Humans;
+using Grim.Core.World;
+
+namespace Grim.Core.Units;
+
+/// <summary>던전 안을 돌아다니는 몸 하나.</summary>
+public sealed class Unit
+{
+    private readonly List<Status> _statuses = [];
+
+    internal Unit(int id, UnitDefinition definition, Side side, Cell at, Facing facing, Room room)
+    {
+        Id = id;
+        Definition = definition;
+        Side = side;
+        At = at;
+        Facing = facing;
+        Room = room;
+        Base = UnitStats.Of(definition.Stats);
+        Stats = Base;
+        Health = Base.MaxHealth;
+        Mana = Base.MaxMana;
+        Cooldowns = new double[definition.Skills.Count];
+        Shells = (int)(definition.Trait(TraitKind.NestedShells)?.Value ?? 1.0);
+    }
+
+    public int Id { get; }
+    public UnitDefinition Definition { get; }
+    public string Name => Definition.Name;
+    public Side Side { get; internal set; }
+
+    // 자리
+
+    /// <summary>몸의 왼쪽 위 칸.</summary>
+    public Cell At { get; internal set; }
+
+    public CellRect Body => new(At, Definition.Size);
+
+    /// <summary>둘러보는 눈이 있는 칸.</summary>
+    public Cell Eye => new(At.X + Definition.Size.Width / 2, At.Y + Definition.Size.Height / 2);
+
+    public Facing Facing { get; internal set; }
+    public Walk Walk { get; } = new();
+
+    /// <summary>있는 방. 문턱을 지나는 동안에는 방금 나온 방이다.</summary>
+    public Room Room { get; internal set; }
+
+    /// <summary>시설 안에 들어가 일하고 있으면 그 시설. 모습이 보이지 않고 맞지도 않는다.</summary>
+    public Structure? Inside { get; internal set; }
+
+    /// <summary>걸음을 부드럽게 이은 몸 한가운데의 자리(칸).</summary>
+    public Vector2 Position
+    {
+        get
+        {
+            var here = Body.Center;
+            if (Walk.Slide is { } start)
+                return Vector2.Lerp(start, here, (float)Math.Clamp(Walk.SlideElapsed / Walk.SlideSeconds, 0.0, 1.0));
+            if (Walk.From is not { } from)
+                return here;
+            var behind = new CellRect(from, Definition.Size).Center;
+            var ahead = new CellRect(Walk.Next, Definition.Size).Center;
+            return Vector2.Lerp(behind, ahead, (float)Walk.Progress);
+        }
+    }
+
+    // 몸 상태
+
+    /// <summary>연구와 성장까지 더한 능력치. 잠깐 걸리는 상태는 들어 있지 않다.</summary>
+    public UnitStats Base { get; internal set; }
+
+    /// <summary>걸린 상태까지 모두 적용한 지금의 능력치.</summary>
+    public UnitStats Stats { get; internal set; }
+
+    public double Health { get; internal set; }
+    public double HealthRatio => Health / Base.MaxHealth;
+    public double Mana { get; internal set; }
+
+    /// <summary>남은 보호막.</summary>
+    public double Shield { get; internal set; }
+
+    public double ShieldSeconds { get; internal set; }
+
+    /// <summary>남은 겹. 겹이 하나면 보통 몸이다.</summary>
+    public int Shells { get; internal set; }
+
+    public bool IsAlive => Health > 0.0 && !IsGone;
+    public IReadOnlyList<Status> Statuses => _statuses;
+
+    /// <summary>언제까지만 있는 소환수면 남은 시간(초). 아니면 null이다.</summary>
+    public double? Lifetime { get; internal set; }
+
+    /// <summary>불러낸 유닛. 이 유닛이 죽으면 함께 사라진다.</summary>
+    public Unit? Summoner { get; internal init; }
+
+    /// <summary>방어 건물의 몸이면 그 건물.</summary>
+    public Structure? Tower { get; internal init; }
+
+    // 싸움
+
+    /// <summary>기술마다 남은 쿨타임(초).</summary>
+    public double[] Cooldowns { get; }
+
+    /// <summary>지금 쓰고 있는 기술.</summary>
+    public Cast? Cast { get; internal set; }
+
+    /// <summary>기술을 마치고 몸을 추스르는 시간(초).</summary>
+    public double Recovery { get; internal set; }
+
+    /// <summary>싸우고 있는 상대.</summary>
+    public Unit? Target { get; internal set; }
+
+    /// <summary>싸움이 끝나고 둘러보며 경계하는 남은 시간(초).</summary>
+    public double Alert { get; internal set; }
+
+    /// <summary>마지막으로 때리거나 맞은 때.</summary>
+    public double LastFought { get; internal set; } = double.NegativeInfinity;
+
+    /// <summary>마지막으로 치료받은 때.</summary>
+    public double LastHealed { get; internal set; } = double.NegativeInfinity;
+
+    /// <summary>한자리에서 이어 쏜 횟수.</summary>
+    internal int SteadyShots { get; set; }
+
+    internal Cell SteadyAt { get; set; }
+
+    /// <summary>싸움마다 한 번만 쓰는 기술 가운데 이미 쓴 것.</summary>
+    internal HashSet<string> Spent { get; } = [];
+
+    internal bool HasPlayedDead { get; set; }
+
+    /// <summary>알고 있는 적들.</summary>
+    public Awareness Awareness { get; } = new();
+
+    // 던전의 몬스터
+
+    /// <summary>플레이어가 내린 명령.</summary>
+    public Order? Order { get; internal set; }
+
+    /// <summary>배치모드에서 정한 지킬 자리. 일을 마치면 이리로 돌아온다.</summary>
+    public Post? Post { get; internal set; }
+
+    /// <summary>지금 머물기로 한 자리. 싸우러 나섰다가 싸움이 끝나면 돌아온다.</summary>
+    public Post? Home { get; internal set; }
+
+    /// <summary>아군에게 길을 비켜 준 때부터 제자리로 돌아가지 않고 기다리는 때까지.</summary>
+    internal double AsideUntil { get; set; }
+
+    /// <summary>던전을 떠났거나 소환이 끝나 사라졌는지.</summary>
+    public bool IsGone { get; internal set; }
+
+    /// <summary>연구한 방해로 약해진 채 온 침입자의 최대 체력 배율.</summary>
+    internal double HealthScale { get; set; } = 1.0;
+
+    /// <summary>들고 있는 물건.</summary>
+    public List<Item> Load { get; } = [];
+
+    // 인류
+
+    /// <summary>정신력(−100~+100). 인류에게만 있다.</summary>
+    public double Morale { get; internal set; }
+
+    /// <summary>인류로서의 기억과 파티. 몬스터에게는 없다.</summary>
+    public HumanMind? Mind { get; internal set; }
+
+    public bool IsHuman => Side == Side.Human;
+
+    /// <summary>지금 무엇을 왜 하는지. 화면 표시와 확인에 쓴다.</summary>
+    public Intent Intent { get; internal set; } = Intent.Idle;
+
+    /// <summary>다음에 생각할 때까지 남은 시간(초).</summary>
+    internal double Think { get; set; }
+
+    /// <summary>다음에 둘러볼 때까지 남은 시간(초).</summary>
+    internal double Look { get; set; }
+
+    /// <summary>문이나 시설을 두드릴 때 다음에 내려칠 때까지 쌓인 시간(초).</summary>
+    internal double Swing { get; set; }
+
+    /// <summary>하던 일에 들인 시간(초). 물건을 집을 때 쓴다.</summary>
+    internal double Effort { get; set; }
+
+    /// <summary>한가할 때 다음에 두리번거리거나 서성일 때.</summary>
+    internal double NextStroll { get; set; }
+
+    public Status? Status(StatusKind kind)
+    {
+        foreach (var status in _statuses)
+        {
+            if (status.Kind == kind)
+                return status;
+        }
+        return null;
+    }
+
+    public bool Has(StatusKind kind) => Status(kind) is not null;
+
+    public bool IsEnemyOf(Unit other) => Side != other.Side;
+
+    /// <summary>맞을 수 있는 몸이 던전에 나와 있는지.</summary>
+    public bool IsPresent => IsAlive && Inside is null;
+
+    /// <summary>적이 노릴 수 있는지. 죽은 척하면 아무도 노리지 않는다.</summary>
+    public bool IsTargetable => IsPresent && !Has(StatusKind.PlayDead);
+
+    /// <summary>경직이나 기절처럼 아무것도 할 수 없는 상태인지.</summary>
+    public bool IsHelpless => Has(StatusKind.Stagger) || Has(StatusKind.Stun) || Has(StatusKind.PlayDead);
+
+    public bool CanMove => !IsHelpless && Cast is null && Recovery <= 0.0 && Inside is null
+        && !Has(StatusKind.Root) && !Has(StatusKind.Lock) && Stats.MoveSpeed > 0.0;
+
+    public bool CanAct => !IsHelpless && Cast is null && Recovery <= 0.0 && Inside is null && !Has(StatusKind.Lock);
+
+    internal void Apply(Status status)
+    {
+        if (Status(status.Kind) is { } current)
+        {
+            current.Remaining = Math.Max(current.Remaining, status.Remaining);
+            current.Duration = current.Remaining;
+            current.Value = status.Value;
+            current.Source = status.Source;
+            return;
+        }
+        _statuses.Add(status);
+    }
+
+    internal void Clear(StatusKind kind) => _statuses.RemoveAll(s => s.Kind == kind);
+
+    internal void ClearStatuses() => _statuses.Clear();
+
+    internal int RemoveExpired() => _statuses.RemoveAll(s => s.Remaining <= 0.0);
+
+    public override string ToString() => $"{Name}#{Id}";
+}

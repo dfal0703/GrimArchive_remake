@@ -1,0 +1,308 @@
+using Grim.Core.Units;
+
+namespace Grim.Core.World;
+
+/// <summary>한 층의 칸마다 무엇이 있는지. 무엇이 길과 시야를 막는지도 여기서 정한다.</summary>
+public sealed class Dungeon
+{
+    private readonly bool[] _rock;
+    private readonly Room?[] _room;
+    private readonly Door?[] _door;
+    private readonly Structure?[] _structure;
+    private readonly Item?[] _item;
+    private readonly Unit?[] _unit;
+    private readonly List<Room> _rooms = [];
+    private readonly List<Door> _doors = [];
+    private readonly List<Structure> _structures = [];
+    private readonly List<Item> _items = [];
+    private readonly Queue<Cell> _open = new();
+    private readonly HashSet<Cell> _reached = [];
+
+    public Dungeon(FloorDefinition definition, double doorHealth)
+    {
+        Definition = definition;
+        int cells = definition.Width * definition.Height;
+        _rock = new bool[cells];
+        _room = new Room?[cells];
+        _door = new Door?[cells];
+        _structure = new Structure?[cells];
+        _item = new Item?[cells];
+        _unit = new Unit?[cells];
+        Array.Fill(_rock, true);
+
+        Hall = new Room(0, new RoomDefinition("hall", "던전 입구", definition.Hall, int.MaxValue), isHall: true);
+        _rooms.Add(Hall);
+        foreach (var room in definition.Rooms)
+            _rooms.Add(new Room(_rooms.Count, room));
+        foreach (var room in _rooms)
+        {
+            foreach (var cell in room.Area.Cells())
+            {
+                _rock[Index(cell)] = false;
+                _room[Index(cell)] = room;
+            }
+        }
+
+        AddDoor(definition.Entrance, doorHealth, isPassage: true);
+        foreach (var door in definition.Doors)
+            AddDoor(door, doorHealth, isPassage: false);
+    }
+
+    public FloorDefinition Definition { get; }
+    public int Width => Definition.Width;
+    public int Height => Definition.Height;
+
+    /// <summary>인류가 드나드는 바깥 통로.</summary>
+    public Room Hall { get; }
+
+    public IReadOnlyList<Room> Rooms => _rooms;
+    public IReadOnlyList<Door> Doors => _doors;
+    public IReadOnlyList<Structure> Structures => _structures;
+
+    /// <summary>바닥에 놓인 물건.</summary>
+    public IReadOnlyList<Item> Items => _items;
+
+    /// <summary>벽이나 문이나 시설이 바뀔 때마다 커진다. 길을 다시 찾을 때를 알려 준다.</summary>
+    public int Version { get; private set; }
+
+    public Room Room(string id) => _rooms.First(r => r.Definition.Id == id);
+
+    public int Index(Cell cell) => cell.Y * Width + cell.X;
+
+    public Cell CellAt(int index) => new(index % Width, index / Width);
+
+    public bool Contains(Cell cell) => (uint)cell.X < (uint)Width && (uint)cell.Y < (uint)Height;
+
+    /// <summary>파낸 적 없는 바위인지. 문이 선 자리는 바위가 아니다.</summary>
+    public bool IsRock(Cell cell) => !Contains(cell) || _rock[Index(cell)];
+
+    /// <summary>그 칸이 속한 방. 문이 선 칸은 어느 방에도 들지 않는다.</summary>
+    public Room? RoomAt(Cell cell) => Contains(cell) ? _room[Index(cell)] : null;
+
+    public Door? DoorAt(Cell cell) => Contains(cell) ? _door[Index(cell)] : null;
+
+    public Structure? StructureAt(Cell cell) => Contains(cell) ? _structure[Index(cell)] : null;
+
+    public Item? ItemAt(Cell cell) => Contains(cell) ? _item[Index(cell)] : null;
+
+    public Unit? UnitAt(Cell cell) => Contains(cell) ? _unit[Index(cell)] : null;
+
+    /// <summary>시야와 날아가는 것과 소리를 막는 칸인지.</summary>
+    public bool BlocksSight(Cell cell)
+    {
+        if (IsRock(cell))
+            return true;
+        int index = Index(cell);
+        return _door[index] is { IsShut: true } || _structure[index] is { IsSolid: true, Definition.BlocksSight: true };
+    }
+
+    /// <summary>유닛과 상관없이 지나갈 수 없는 칸인지. 바위, 닫힌 문, 시설, 바닥의 물건이다.</summary>
+    public bool IsBlocked(Cell cell)
+    {
+        if (IsRock(cell))
+            return true;
+        int index = Index(cell);
+        return _door[index] is { IsShut: true }
+            || _structure[index] is { IsSolid: true, Definition.IsWalkable: false }
+            || _item[index] is not null;
+    }
+
+    public bool IsBlocked(CellRect body)
+    {
+        for (int y = body.Y; y < body.Bottom; y++)
+        {
+            for (int x = body.X; x < body.Right; x++)
+            {
+                if (IsBlocked(new Cell(x, y)))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>그 자리에 설 수 있는지. 자기 몸은 막는 것으로 치지 않는다.</summary>
+    public bool IsFree(CellRect body, Unit? self = null)
+    {
+        if (IsBlocked(body))
+            return false;
+        for (int y = body.Y; y < body.Bottom; y++)
+        {
+            for (int x = body.X; x < body.Right; x++)
+            {
+                if (UnitAt(new Cell(x, y)) is { } unit && unit != self)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>두 칸 사이가 트였는지. 어느 쪽에서 보아도 같은 답이 나온다.</summary>
+    public bool HasSight(Cell a, Cell b)
+    {
+        if (a.Y > b.Y || (a.Y == b.Y && a.X > b.X))
+            (a, b) = (b, a);
+        int dx = b.X - a.X;
+        int dy = b.Y - a.Y;
+        int steps = Math.Max(Math.Abs(dx), dy);
+        var previous = a;
+        for (int i = 1; i <= steps; i++)
+        {
+            var next = new Cell(a.X + RoundedShare(dx, i, steps), a.Y + RoundedShare(dy, i, steps));
+            if (i < steps && BlocksSight(next))
+                return false;
+            // 벽 두 개가 모서리로 맞닿은 틈으로는 볼 수 없다.
+            if (next.X != previous.X && next.Y != previous.Y
+                && BlocksSight(new Cell(next.X, previous.Y)) && BlocksSight(new Cell(previous.X, next.Y)))
+                return false;
+            previous = next;
+        }
+        return true;
+    }
+
+    /// <summary>두 몸의 어느 한 칸끼리라도 트였는지.</summary>
+    public bool HasSight(CellRect a, CellRect b)
+    {
+        for (int ay = a.Y; ay < a.Bottom; ay++)
+        {
+            for (int ax = a.X; ax < a.Right; ax++)
+            {
+                for (int by = b.Y; by < b.Bottom; by++)
+                {
+                    for (int bx = b.X; bx < b.Right; bx++)
+                    {
+                        if (HasSight(new Cell(ax, ay), new Cell(bx, by)))
+                            return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>몸이 그만큼 떨어진 상대를 칠 수 있는지. 벽 너머는 맞닿아도 닿지 않는다.</summary>
+    public bool Reaches(CellRect from, CellRect to, int range) => from.GapTo(to) <= range && HasSight(from, to);
+
+    /// <summary>
+    /// 방 안의 그 칸들을 막아도 문에서 문으로 다닐 수 있고 시설마다 다가설 수 있는지.
+    /// 시설을 지을 때와 시체를 놓을 때 확인해, 아무도 지나지 못하는 방이 생기지 않게 한다.
+    /// </summary>
+    /// <param name="needsAccess">막는 그 자리에도 다가설 수 있어야 하는지</param>
+    public bool KeepsWay(Room room, CellRect blocked, bool needsAccess = false)
+    {
+        bool IsOpen(Cell cell) =>
+            room.Area.Contains(cell) && !blocked.Contains(cell)
+            && _structure[Index(cell)] is not { Definition.IsWalkable: false } && _item[Index(cell)] is null;
+
+        _reached.Clear();
+        _open.Clear();
+        var gates = room.Doors.Select(d => d.Threshold(1).Cells().Where(room.Area.Contains).ToList()).ToList();
+        if (gates.Count == 0)
+            return true;
+        if (gates.Any(gate => !gate.Any(IsOpen)))
+            return false;
+        var start = gates[0].First(IsOpen);
+        _open.Enqueue(start);
+        _reached.Add(start);
+        while (_open.TryDequeue(out var cell))
+        {
+            for (var side = Facing.North; side <= Facing.NorthWest; side += 2)
+            {
+                var next = cell + side.Step();
+                if (IsOpen(next) && _reached.Add(next))
+                    _open.Enqueue(next);
+            }
+        }
+        bool IsReachable(CellRect area) => area.Grow(1).Cells().Any(_reached.Contains);
+        return gates.All(gate => gate.Any(_reached.Contains))
+            && (!needsAccess || IsReachable(blocked))
+            && _structures.All(s => s.Room != room || s.Definition.IsWalkable || s.Definition.Kind == StructureKind.Wall || IsReachable(s.Area));
+    }
+
+    internal void Add(Structure structure)
+    {
+        _structures.Add(structure);
+        foreach (var cell in structure.Area.Cells())
+            _structure[Index(cell)] = structure;
+        Version++;
+    }
+
+    internal void Remove(Structure structure)
+    {
+        _structures.Remove(structure);
+        foreach (var cell in structure.Area.Cells())
+            _structure[Index(cell)] = null;
+        Version++;
+    }
+
+    internal void Put(Item item, Cell cell)
+    {
+        item.At = cell;
+        item.ClaimedBy = null;
+        _items.Add(item);
+        _item[Index(cell)] = item;
+        Version++;
+    }
+
+    internal void Take(Item item)
+    {
+        if (item.At is not { } cell)
+            return;
+        item.At = null;
+        _items.Remove(item);
+        _item[Index(cell)] = null;
+        Version++;
+    }
+
+    internal void Occupy(CellRect body, Unit unit)
+    {
+        foreach (var cell in body.Cells())
+            _unit[Index(cell)] = unit;
+    }
+
+    /// <summary>몸이 차지하던 칸을 비운다. 남겨 둘 칸은 그대로 둔다.</summary>
+    internal void Release(CellRect body, Unit unit, CellRect? keep = null)
+    {
+        foreach (var cell in body.Cells())
+        {
+            if (keep?.Contains(cell) != true && _unit[Index(cell)] == unit)
+                _unit[Index(cell)] = null;
+        }
+    }
+
+    /// <summary>문을 여닫거나 부수거나 세운 뒤에 부른다.</summary>
+    internal void NoteChange() => Version++;
+
+    /// <summary>문의 양쪽 벽을 파내 문을 넓힌다.</summary>
+    internal void Widen(Door door, CellRect area, double healthScale)
+    {
+        door.Widen(area, healthScale);
+        foreach (var cell in area.Cells())
+        {
+            _rock[Index(cell)] = false;
+            _door[Index(cell)] = door;
+        }
+        Version++;
+    }
+
+    private void AddDoor(DoorDefinition definition, double health, bool isPassage)
+    {
+        var a = _rooms.First(r => r.Definition.Id == definition.From);
+        var b = _rooms.First(r => r.Definition.Id == definition.To);
+        var door = new Door(_doors.Count, definition.Area, a, b, health, isPassage);
+        _doors.Add(door);
+        a.Add(door);
+        b.Add(door);
+        foreach (var cell in definition.Area.Cells())
+        {
+            _rock[Index(cell)] = false;
+            _door[Index(cell)] = door;
+        }
+    }
+
+    private static int RoundedShare(int length, int i, int steps)
+    {
+        int twice = 2 * length * i + steps;
+        int divisor = 2 * steps;
+        return twice >= 0 ? twice / divisor : -((-twice + divisor - 1) / divisor);
+    }
+}

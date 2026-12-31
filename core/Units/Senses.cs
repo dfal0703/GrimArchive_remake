@@ -1,0 +1,198 @@
+using Grim.Core.World;
+
+namespace Grim.Core.Units;
+
+/// <summary>들리는 소리의 종류.</summary>
+public enum NoiseKind
+{
+    /// <summary>죽으며 내는 소리</summary>
+    Death,
+
+    /// <summary>크게 다쳐 지르는 비명</summary>
+    Cry,
+
+    /// <summary>때리는 소리가 난 곳</summary>
+    Blow,
+
+    /// <summary>함정이 움직인 소리</summary>
+    Trap,
+
+    /// <summary>공격하는 소리</summary>
+    Attack,
+
+    /// <summary>발소리</summary>
+    Step,
+}
+
+/// <summary>
+/// 유닛이 보고 듣는 일. 거리와 각도는 기획 문서 '시야·인지범위 연산공식'과 '전파·소리 연산공식'을 따른다.
+/// </summary>
+public sealed class Senses
+{
+    private readonly Game _game;
+    private readonly int[] _distance;
+    private readonly int[] _stamp;
+    private readonly Queue<Cell> _open = new();
+    private int _flood;
+
+    internal Senses(Game game)
+    {
+        _game = game;
+        int cells = game.Dungeon.Width * game.Dungeon.Height;
+        _distance = new int[cells];
+        _stamp = new int[cells];
+    }
+
+    /// <summary>보이는 거리(칸).</summary>
+    public static double SightRange(double sense) => 6.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);
+
+    /// <summary>무엇인지 알아볼 수 있는 거리(칸).</summary>
+    public static double RecognitionRange(double sense) => 4.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);
+
+    /// <summary>말이 전해지는 거리(칸).</summary>
+    public static double TalkRange(double leadership) => Math.Min(7.0, 3.0 + Math.Floor(leadership / 25.0));
+
+    /// <summary>눈에 들어오는 부채꼴의 절반 각도.</summary>
+    private const float HalfView = MathF.PI / 3f;
+
+    private static int Range(NoiseKind kind) => kind switch
+    {
+        NoiseKind.Death => 7,
+        NoiseKind.Cry => 6,
+        NoiseKind.Blow or NoiseKind.Trap => 5,
+        NoiseKind.Attack => 3,
+        _ => 2,
+    };
+
+    private static int Rank(NoiseKind kind) => kind switch
+    {
+        NoiseKind.Death or NoiseKind.Cry => 1,
+        NoiseKind.Blow => 2,
+        NoiseKind.Trap => 3,
+        NoiseKind.Attack => 4,
+        _ => 5,
+    };
+
+    /// <summary>발소리는 어느 쪽인지만 알려 준다.</summary>
+    public const int FootstepRank = 5;
+
+    /// <summary>지금 그 유닛이 보이는지. 거리와 각도 안이고 사이가 트여 있어야 한다.</summary>
+    public bool CanSee(Unit viewer, Unit target)
+    {
+        if (!viewer.IsPresent || !target.IsPresent || viewer.IsHelpless)
+            return false;
+        double range = SightRange(viewer.Stats.Sense);
+        if (viewer.Body.GapTo(target.Body) > range)
+            return false;
+        for (int y = target.Body.Y; y < target.Body.Bottom; y++)
+        {
+            for (int x = target.Body.X; x < target.Body.Right; x++)
+            {
+                if (CanSee(viewer, new Cell(x, y), range))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>그 칸이 보이는지.</summary>
+    public bool CanSee(Unit viewer, Cell cell, double range)
+    {
+        var to = cell.Center - viewer.Eye.Center;
+        float distance = to.Length();
+        if (distance > range)
+            return false;
+        // 방어 건물은 사방을 본다. 몸이 맞닿은 칸은 각도를 따질 것이 없다.
+        if (distance > 0.5f && !viewer.Definition.Structure
+            && Facings.AngleBetween(MathF.Atan2(to.Y, to.X), viewer.Facing.Angle()) > HalfView)
+            return false;
+        return _game.Dungeon.HasSight(viewer.Eye, cell);
+    }
+
+    /// <summary>적들을 둘러보고 아는 것을 새로 고친다.</summary>
+    internal void Look(Unit unit)
+    {
+        var known = unit.Awareness;
+        foreach (var other in _game.Units)
+        {
+            if (!other.IsEnemyOf(unit))
+                continue;
+            if (other.IsTargetable && CanSee(unit, other))
+            {
+                if (known.Note(other, other.At, _game.Time, inSight: true))
+                    _game.OnSpotted(unit, other);
+            }
+            else if (known.Enemies.TryGetValue(other, out var sighting))
+            {
+                sighting.InSight = false;
+                if (!other.IsPresent || _game.Time - sighting.Time > _game.Tuning.Sight.MemorySeconds)
+                    known.Forget(other);
+            }
+        }
+        if (known.Heard is { } heard && _game.Time - heard.Time > _game.Tuning.Sight.NoiseSeconds)
+            known.Heard = null;
+    }
+
+    /// <summary>소리를 낸다. 벽과 닫힌 문을 돌아 닿는 곳까지 들린다.</summary>
+    /// <param name="source">소리의 주인. 아군이 낸 발소리는 신경 쓰지 않는다</param>
+    internal void Noise(Cell at, NoiseKind kind, Unit? source)
+    {
+        int farthest = Range(kind) + 4 + _game.Tuning.Sight.MonsterHearing;
+        Flood(at, farthest);
+        foreach (var unit in _game.Units)
+        {
+            if (unit == source || !unit.IsPresent || (kind == NoiseKind.Step && source?.IsEnemyOf(unit) != true))
+                continue;
+            int index = _game.Dungeon.Index(unit.Eye);
+            if (_stamp[index] != _flood)
+                continue;
+            int range = Range(kind) + (int)(Math.Min(100.0, unit.Stats.Sense) / 25.0)
+                + (unit.IsHuman ? 0 : _game.Tuning.Sight.MonsterHearing);
+            if (_distance[index] > range)
+                continue;
+            int rank = Rank(kind);
+            if (unit.Awareness.Heard is { } heard && heard.Rank < rank && _game.Time - heard.Time <= _game.Tuning.Sight.NoiseSeconds)
+                continue;
+            unit.Awareness.Heard = new HeardNoise(at, _game.Time, rank);
+        }
+    }
+
+    /// <summary>말이 닿는 곳에 있는지. 열린 문을 지나는 길이 거리 안이면 된다.</summary>
+    internal bool CanTell(Unit speaker, Unit listener)
+    {
+        double range = TalkRange(speaker.Stats.Leadership);
+        if (speaker.Body.GapTo(listener.Body) > range)
+            return false;
+        if (_game.Dungeon.HasSight(speaker.Eye, listener.Eye))
+            return true;
+        Flood(speaker.Eye, (int)range);
+        return _stamp[_game.Dungeon.Index(listener.Eye)] == _flood;
+    }
+
+    private void Flood(Cell start, int range)
+    {
+        _flood++;
+        _open.Clear();
+        Reach(start, 0);
+        while (_open.TryDequeue(out var cell))
+        {
+            int next = _distance[_game.Dungeon.Index(cell)] + 1;
+            if (next > range)
+                continue;
+            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            {
+                var beside = cell + side.Step();
+                if (_game.Dungeon.Contains(beside) && _stamp[_game.Dungeon.Index(beside)] != _flood && !_game.Dungeon.BlocksSight(beside))
+                    Reach(beside, next);
+            }
+        }
+    }
+
+    private void Reach(Cell cell, int distance)
+    {
+        int index = _game.Dungeon.Index(cell);
+        _stamp[index] = _flood;
+        _distance[index] = distance;
+        _open.Enqueue(cell);
+    }
+}

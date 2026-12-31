@@ -1,0 +1,67 @@
+using System.Numerics;
+
+namespace Grim.Core.Geometry;
+
+/// <summary>타일 한 칸의 자리. y는 아래로 갈수록 커진다.</summary>
+public readonly record struct Cell(int X, int Y)
+{
+    public Vector2 Center => new(X + 0.5f, Y + 0.5f);
+
+    public Vector2 ToVector() => new(X, Y);
+
+    public static Cell operator +(Cell a, Cell b) => new(a.X + b.X, a.Y + b.Y);
+    public static Cell operator -(Cell a, Cell b) => new(a.X - b.X, a.Y - b.Y);
+    public static Cell operator *(Cell a, int times) => new(a.X * times, a.Y * times);
+}
+
+/// <summary>몸이나 시설이 차지하는 칸 수.</summary>
+public readonly record struct CellSize(int Width, int Height)
+{
+    public int Area => Width * Height;
+
+    /// <summary>90도 돌린 크기.</summary>
+    public CellSize Turned => new(Height, Width);
+}
+
+/// <summary>칸으로 된 네모. 오른쪽과 아래의 끝은 네모에 들지 않는다.</summary>
+public readonly record struct CellRect(int X, int Y, int Width, int Height)
+{
+    public CellRect(Cell corner, CellSize size) : this(corner.X, corner.Y, size.Width, size.Height)
+    {
+    }
+
+    public int Right => X + Width;
+    public int Bottom => Y + Height;
+    public Cell Corner => new(X, Y);
+    public CellSize Size => new(Width, Height);
+    public Vector2 Center => new(X + Width / 2f, Y + Height / 2f);
+
+    public bool Contains(Cell cell) => cell.X >= X && cell.X < Right && cell.Y >= Y && cell.Y < Bottom;
+
+    public bool Contains(CellRect other) =>
+        other.X >= X && other.Right <= Right && other.Y >= Y && other.Bottom <= Bottom;
+
+    public bool Overlaps(CellRect other) =>
+        other.X < Right && other.Right > X && other.Y < Bottom && other.Bottom > Y;
+
+    public CellRect Grow(int cells) => new(X - cells, Y - cells, Width + cells * 2, Height + cells * 2);
+
+    /// <summary>대각선도 한 칸으로 센 거리. 겹치면 0, 맞닿으면 1이다.</summary>
+    public int GapTo(CellRect other)
+    {
+        int dx = Math.Max(0, Math.Max(other.X - Right + 1, X - other.Right + 1));
+        int dy = Math.Max(0, Math.Max(other.Y - Bottom + 1, Y - other.Bottom + 1));
+        return Math.Max(dx, dy);
+    }
+
+    public int GapTo(Cell cell) => GapTo(new CellRect(cell.X, cell.Y, 1, 1));
+
+    public IEnumerable<Cell> Cells()
+    {
+        for (int y = Y; y < Bottom; y++)
+        {
+            for (int x = X; x < Right; x++)
+                yield return new Cell(x, y);
+        }
+    }
+}
