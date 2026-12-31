@@ -91,13 +91,10 @@ public sealed class Senses
         double range = SightOf(viewer);
         if (viewer.Body.GapTo(target.Body) > range)
             return false;
-        for (int y = target.Body.Y; y < target.Body.Bottom; y++)
+        foreach (var cell in target.Body.Cells())
         {
-            for (int x = target.Body.X; x < target.Body.Right; x++)
-            {
-                if (CanSee(viewer, new Cell(x, y), range))
-                    return true;
-            }
+            if (CanSee(viewer, cell, range))
+                return true;
         }
         return false;
     }
@@ -192,7 +189,7 @@ public sealed class Senses
         // 발소리는 어느 쪽인지만 알려 준다.
         if (!stays && heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
         {
-            var goal = new PathGoal(new CellRect(heard.Cell, new CellSize(1, 1)), 0, (int)RecognitionRange(unit.Stats.Sense), Opening.Sight);
+            var goal = new PathGoal(heard.Cell.ToRect(), 0, (int)RecognitionRange(unit.Stats.Sense), Opening.Sight);
             if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new Movement.Rules(unit.Room)))
                 return true;
         }

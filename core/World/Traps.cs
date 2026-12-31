@@ -69,13 +69,10 @@ public sealed class Traps
     /// <summary>그 자리에 알고 피할 함정이 있는지. 함정은 주인의 적에게만 움직인다.</summary>
     public bool IsKnownAt(Unit unit, CellRect body)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (_game.Dungeon.StructureAt(new Cell(x, y)) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && Knows(unit, trap))
-                    return true;
-            }
+            if (_game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && Knows(unit, trap))
+                return true;
         }
         return false;
     }

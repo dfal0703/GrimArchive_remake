@@ -253,7 +253,7 @@ public sealed class Tactics
         foreach (var cell in body.Grow(1).Cells())
         {
             if (room.Area.Contains(cell) && !_game.Dungeon.IsBlocked(cell)
-                && _game.Dungeon.HasSight(new CellRect(cell.X, cell.Y, 1, 1), body))
+                && _game.Dungeon.HasSight(cell.ToRect(), body))
                 return true;
         }
         return false;
@@ -338,7 +338,7 @@ public sealed class Tactics
         return true;
     }
 
-    private static bool IsBeside(Unit unit, Cell cell) => unit.Body.GapTo(new CellRect(cell.X, cell.Y, 1, 1)) <= 1;
+    private static bool IsBeside(Unit unit, Cell cell) => unit.Body.GapTo(cell) <= 1;
 
     /// <summary>막은 것을 치우면 열릴 길에서 가장 먼저 걸리는 칸과, 그것을 치우려고 설 자리.</summary>
     private (Cell Stand, Cell Obstacle)? FindBreach(Unit unit, PathGoal goal, Movement.Rules rules)

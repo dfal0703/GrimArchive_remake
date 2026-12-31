@@ -779,7 +779,7 @@ public sealed class Expeditions
         var line = squad.Members.Where(m => m.Room == squad.Room).OrderBy(OrderOf).ThenByDescending(m => m.HealthRatio).ThenBy(m => m.Id).ToList();
         var cells = gate.Thicken(3).Cells()
             .Where(c => room.Area.Contains(c) && !_game.Dungeon.IsBlocked(c) && _game.Dungeon.StructureAt(c) is null)
-            .OrderByDescending(c => new CellRect(c.X, c.Y, 1, 1).GapTo(gate))
+            .OrderByDescending(gate.GapTo)
             .ThenBy(c => Vector2.DistanceSquared(c.Center, gate.Center)).ThenBy(c => c.Y).ThenBy(c => c.X)
             .ToList();
         for (int i = 0; i < line.Count; i++)

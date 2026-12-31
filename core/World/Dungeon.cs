@@ -149,13 +149,10 @@ public sealed class Dungeon
 
     public bool IsSolid(CellRect body)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (IsSolid(new Cell(x, y)))
-                    return true;
-            }
+            if (IsSolid(cell))
+                return true;
         }
         return false;
     }
@@ -181,13 +178,10 @@ public sealed class Dungeon
 
     public bool IsBlocked(CellRect body)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (IsBlocked(new Cell(x, y)))
-                    return true;
-            }
+            if (IsBlocked(cell))
+                return true;
         }
         return false;
     }
@@ -197,13 +191,10 @@ public sealed class Dungeon
     {
         if (IsBlocked(body))
             return false;
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (UnitAt(new Cell(x, y)) is { } unit && unit != self)
-                    return false;
-            }
+            if (UnitAt(cell) is { } unit && unit != self)
+                return false;
         }
         return true;
     }
@@ -234,18 +225,12 @@ public sealed class Dungeon
     /// <summary>두 몸의 어느 한 칸끼리라도 트였는지.</summary>
     public bool HasSight(CellRect a, CellRect b)
     {
-        for (int ay = a.Y; ay < a.Bottom; ay++)
+        foreach (var here in a.Cells())
         {
-            for (int ax = a.X; ax < a.Right; ax++)
+            foreach (var there in b.Cells())
             {
-                for (int by = b.Y; by < b.Bottom; by++)
-                {
-                    for (int bx = b.X; bx < b.Right; bx++)
-                    {
-                        if (HasSight(new Cell(ax, ay), new Cell(bx, by)))
-                            return true;
-                    }
-                }
+                if (HasSight(here, there))
+                    return true;
             }
         }
         return false;
@@ -283,15 +268,12 @@ public sealed class Dungeon
             return body.Center;
         Vector2? best = null;
         float nearest = float.MaxValue;
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                var center = new Cell(x, y).Center;
-                float distance = Vector2.DistanceSquared(from, center);
-                if (distance < nearest && HasShot(from, center))
-                    (best, nearest) = (center, distance);
-            }
+            var center = cell.Center;
+            float distance = Vector2.DistanceSquared(from, center);
+            if (distance < nearest && HasShot(from, center))
+                (best, nearest) = (center, distance);
         }
         return best;
     }

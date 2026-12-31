@@ -174,7 +174,7 @@ public class MovementTests
     public void 꽉_찬_방에서_비켜_달라고_해도_게임이_멈추지_않는다()
     {
         var game = Stage.Empty();
-        foreach (var cell in game.Room("start").Area.Cells().Where(c => game.Dungeon.IsFree(new CellRect(c, new CellSize(1, 1)))).ToList())
+        foreach (var cell in game.Room("start").Area.Cells().Where(c => game.Dungeon.IsFree(c.ToRect())).ToList())
             game.Put("tumbler", cell.X, cell.Y);
         // 어디에도 빈칸이 없으니 모두 거절한다. 거절한 유닛에게 되묻기를 되풀이하면 이 1초가 끝나지 않는다.
         var units = game.Units.Where(u => u.Room == game.Room("start")).ToList();

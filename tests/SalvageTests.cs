@@ -50,7 +50,7 @@ public class SalvageTests
         var worker = game.Put("tumbler", 35, 26);
         game.ReturnRelic(dropped, worker);
         Assert.Null(Relic(game));
-        Assert.True(Stage.At(place.X, place.Y).GapTo(dropped.At!.Value) <= 2);
+        Assert.True(place.ToRect().GapTo(dropped.At!.Value) <= 2);
     }
 
     [Fact]

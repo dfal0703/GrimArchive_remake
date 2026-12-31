@@ -87,7 +87,7 @@ internal sealed class Orders(Game game)
     private Cell Beyond(Door door, Cell pressed, Unit from)
     {
         var room = from.Room == door.A || (from.Room != door.B && from.Body.GapTo(door.A.Area) < from.Body.GapTo(door.B.Area)) ? door.B : door.A;
-        return door.Threshold(1).Cells().Where(c => game.Dungeon.RoomAt(c) == room).MinBy(c => new CellRect(c.X, c.Y, 1, 1).GapTo(pressed));
+        return door.Threshold(1).Cells().Where(c => game.Dungeon.RoomAt(c) == room).MinBy(c => pressed.ToRect().GapTo(c));
     }
 
     private (Cell Cell, Refusal? Refusal) FindPlace(Unit unit, Cell near, Room room, List<Unit> group, List<CellRect> taken)
@@ -255,7 +255,7 @@ internal sealed class Orders(Game game)
 
         var items = game.Dungeon.Items
             .Where(i => i == first || (i.At is { } cell && game.Dungeon.RoomAt(cell) == room && i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.ClaimedBy is null))
-            .OrderBy(i => i == first ? -1 : new CellRect(at.X, at.Y, 1, 1).GapTo(i.At!.Value)).ThenBy(i => i.Id)
+            .OrderBy(i => i == first ? -1 : at.ToRect().GapTo(i.At!.Value)).ThenBy(i => i.Id)
             .ToList();
         Refusal? last = null;
         int sent = 0;
@@ -263,8 +263,7 @@ internal sealed class Orders(Game game)
         {
             if (sent >= items.Count)
                 break;
-            var cell = items[sent].At!.Value;
-            last = Send([unit], new CellRect(cell.X, cell.Y, 1, 1), 1, () => new CollectOrder(items[sent], room));
+            last = Send([unit], items[sent].At!.Value.ToRect(), 1, () => new CollectOrder(items[sent], room));
             if (last is null)
                 sent++;
         }

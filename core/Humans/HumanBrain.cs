@@ -322,7 +322,7 @@ internal sealed class HumanBrain(Game game)
             return false;
         unit.Intent = Intent.Explore;
         int range = (int)Senses.SightOf(unit) - 1;
-        var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, Opening.Sight);
+        var goal = new PathGoal(look.From.ToRect(), 0, range, Opening.Sight);
         if (!game.Movement.IsAt(unit, goal))
         {
             if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), WalkHaste(mind)))
@@ -383,7 +383,7 @@ internal sealed class HumanBrain(Game game)
             return false;
         }
         unit.Intent = Intent.Collect;
-        if (Reach(unit, mind, new CellRect(at.X, at.Y, 1, 1), item) is not { } arrived)
+        if (Reach(unit, mind, at.ToRect(), item) is not { } arrived)
         {
             mind.Chore = null;
             return false;
@@ -543,7 +543,7 @@ internal sealed class HumanBrain(Game game)
             double score = System.Numerics.Vector2.Distance(cell.Center, unit.Position);
             foreach (var mate in squad.Members)
             {
-                if (mate != unit && mate.Mind!.Chore is LookChore look && new CellRect(look.From.X, look.From.Y, 1, 1).GapTo(cell) <= 3)
+                if (mate != unit && mate.Mind!.Chore is LookChore look && look.From.ToRect().GapTo(cell) <= 3)
                     score += 6.0;
             }
             if (score < bestScore)
@@ -616,26 +616,20 @@ internal sealed class HumanBrain(Game game)
     {
         double range = Senses.SightOf(unit);
         double recognition = Senses.RecognitionRange(unit.Stats.Sense);
-        int reach = (int)range;
-        var eye = unit.Eye;
-        for (int y = eye.Y - reach; y <= eye.Y + reach; y++)
+        foreach (var cell in unit.Eye.ToRect().Grow((int)range).Cells())
         {
-            for (int x = eye.X - reach; x <= eye.X + reach; x++)
-            {
-                var cell = new Cell(x, y);
-                if (game.Dungeon.IsRock(cell) || !game.Senses.CanSee(unit, cell, range))
-                    continue;
-                See(mind, cell);
-                if (game.Dungeon.ItemAt(cell) is not null)
-                    mind.Items.UnionWith(game.Dungeon.ItemsAt(cell));
-                if (game.Dungeon.StructureAt(cell) is { IsSolid: true, Definition.IsTrap: false } structure && mind.Structures.Add(structure))
-                    OnFound(unit, mind, structure);
-                if (mind.KnowsTrapAt(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }
-                    && game.Senses.CanSee(unit, cell, recognition))
-                    mind.NoteTrap(cell, null, game.Time);
-                if (mind.KnowsBuildingAt(cell) && game.Dungeon.StructureAt(cell)?.Area.Corner != cell)
-                    mind.NoteBuilding(cell, null, game.Time);
-            }
+            if (game.Dungeon.IsRock(cell) || !game.Senses.CanSee(unit, cell, range))
+                continue;
+            See(mind, cell);
+            if (game.Dungeon.ItemAt(cell) is not null)
+                mind.Items.UnionWith(game.Dungeon.ItemsAt(cell));
+            if (game.Dungeon.StructureAt(cell) is { IsSolid: true, Definition.IsTrap: false } structure && mind.Structures.Add(structure))
+                OnFound(unit, mind, structure);
+            if (mind.KnowsTrapAt(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }
+                && game.Senses.CanSee(unit, cell, recognition))
+                mind.NoteTrap(cell, null, game.Time);
+            if (mind.KnowsBuildingAt(cell) && game.Dungeon.StructureAt(cell)?.Area.Corner != cell)
+                mind.NoteBuilding(cell, null, game.Time);
         }
     }
 

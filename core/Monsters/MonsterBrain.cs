@@ -346,7 +346,7 @@ internal sealed class MonsterBrain(Game game)
         }
         item.ClaimedBy = unit;
         unit.Intent = Intent.Collect;
-        var area = new CellRect(at.X, at.Y, 1, 1);
+        var area = at.ToRect();
         if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
         {
             unit.Effort = 0.0;
@@ -386,7 +386,7 @@ internal sealed class MonsterBrain(Game game)
     private Item? NextItem(Unit unit, Room room) => game.Dungeon.Items
         .Where(i => i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && CanCollect(i))
         .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id).Take(NearbyItems)
-        .FirstOrDefault(i => game.Movement.CanReach(unit, PathGoal.Within(new CellRect(i.At!.Value.X, i.At.Value.Y, 1, 1), 1), default));
+        .FirstOrDefault(i => game.Movement.CanReach(unit, PathGoal.Within(i.At!.Value.ToRect(), 1), default));
 
     /// <summary>그 시체를 받아 줄 정제 시설. 이미 오고 있는 시체의 자리는 비워 둔다.</summary>
     private Structure? FreeRefinery(Item corpse)
@@ -410,7 +410,7 @@ internal sealed class MonsterBrain(Game game)
         if (item.Kind == ItemKind.Relic)
         {
             var placement = game.Data.Floor.Structures.First(s => game.Data.Structure(s.Structure).Kind == StructureKind.Relic);
-            area = new CellRect(placement.At.X, placement.At.Y, 1, 1);
+            area = placement.At.ToRect();
         }
         else if (FreeRefinery(item) is { } found)
         {

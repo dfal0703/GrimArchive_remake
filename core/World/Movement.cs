@@ -612,13 +612,10 @@ public sealed class Movement
 
     private Unit? Occupant(CellRect body, Unit self)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (_game.Dungeon.UnitAt(new Cell(x, y)) is { } unit && unit != self)
-                    return unit;
-            }
+            if (_game.Dungeon.UnitAt(cell) is { } unit && unit != self)
+                return unit;
         }
         return null;
     }
@@ -641,7 +638,7 @@ public sealed class Movement
     {
         public double Enter(Cell cell) =>
             (room is null || room.Area.Contains(cell)) && !game.Dungeon.IsBlocked(cell) && (game.Dungeon.UnitAt(cell) ?? unit) == unit
-            && !game.Traps.IsKnownAt(unit, new CellRect(cell, new CellSize(1, 1))) ? 0.0 : -1.0;
+            && !game.Traps.IsKnownAt(unit, cell.ToRect()) ? 0.0 : -1.0;
 
         public bool IsSolid(Cell cell) => game.Dungeon.IsSolid(cell);
 
@@ -653,13 +650,10 @@ public sealed class Movement
     {
         if (unit.Side != Side.Dungeon)
             return true;
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (dungeon.StructureAt(new Cell(x, y)) is { IsPlan: true, Definition.IsWalkable: false })
-                    return false;
-            }
+            if (dungeon.StructureAt(cell) is { IsPlan: true, Definition.IsWalkable: false })
+                return false;
         }
         return true;
     }

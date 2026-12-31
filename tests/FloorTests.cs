@@ -239,7 +239,7 @@ public class FloorTests
         game.Fighting.HurtBy(human, 1e9);
         var corpse = Assert.Single(game.Dungeon.Items);
         Assert.Equal(game.Room("start"), game.Dungeon.RoomAt(corpse.At!.Value));
-        Assert.Equal(2, new CellRect(corpse.At.Value, new CellSize(1, 1)).GapTo(game.Dungeon.Entrance.Lower.Area));
+        Assert.Equal(2, corpse.At.Value.ToRect().GapTo(game.Dungeon.Entrance.Lower.Area));
     }
 
     [Fact]

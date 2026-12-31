@@ -521,7 +521,7 @@ public sealed class Game
     /// <summary>물건은 한 칸을 막으므로, 문이나 계단 앞이 아니고 방 안의 길이 끊기지 않는 칸에만 놓는다.</summary>
     private bool CanPutItem(Cell cell, Room room) =>
         !Dungeon.IsBlocked(cell) && Dungeon.StructureAt(cell) is null && (Dungeon.UnitAt(cell) is null)
-        && !room.Gates.Any(g => g.Contains(cell)) && Dungeon.KeepsWay(room, new CellRect(cell.X, cell.Y, 1, 1));
+        && !room.Gates.Any(g => g.Contains(cell)) && Dungeon.KeepsWay(room, cell.ToRect());
 
     /// <summary>
     /// 그 유닛이 떨어뜨린 것이 놓일 곳. 몬스터는 던전 입구에 갈 수 없으므로, 거기서 떨어뜨린 것은 계단 아래에 놓아 거둘 수 있게 한다.

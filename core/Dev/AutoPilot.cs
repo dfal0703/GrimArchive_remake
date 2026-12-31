@@ -344,7 +344,7 @@ public sealed class AutoPilot
         {
             if (item.ClaimedBy is not null || item.At is not { } at || _game.Dungeon.RoomAt(at) is not { IsCleared: true } room
                 || !_game.Territory.IsEmptyOfEnemies(room)
-                || item.Kind is ItemKind.CoreShard or ItemKind.Device || Spare(new CellRect(at.X, at.Y, 1, 1)) is not { } hand)
+                || item.Kind is ItemKind.CoreShard or ItemKind.Device || Spare(at.ToRect()) is not { } hand)
                 continue;
             if (_give(new CollectCommand([hand.Id], item.Id)) is null)
                 return;

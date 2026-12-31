@@ -62,7 +62,7 @@ internal sealed class Marks(Desk desk, Theme theme)
         if (desk.Selection.Door is { } door)
             Canvas.Frame(Grown(door.Area, 0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
         if (desk.Selection.Item?.At is { } place)
-            Canvas.Frame(Grown(new CellRect(place.X, place.Y, 1, 1), 0f), 0.06f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(Grown(place.ToRect(), 0f), 0.06f, Canvas.Rgb(0xfff0b0));
     }
 
     /// <summary>마우스가 가리키는 칸이나 시설의 테두리.</summary>
@@ -73,7 +73,7 @@ internal sealed class Marks(Desk desk, Theme theme)
             Structure structure => structure.Area,
             Door door => door.Area,
             Unit => (CellRect?)null,
-            _ => isWalkable ? new CellRect(cell.X, cell.Y, 1, 1) : null,
+            _ => isWalkable ? cell.ToRect() : null,
         };
         if (area is { } box)
             Canvas.Frame(Grown(box, 0f), 0.04f, Color.White.WithAlpha(pointed is Structure or Door ? 0.55f : 0.22f));
