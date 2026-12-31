@@ -43,6 +43,15 @@ public readonly record struct PathGoal(CellRect Target, int Near, int Far, Openi
     public static PathGoal Within(CellRect target, int range, Opening opening = Opening.Sight) => new(target, 1, range, opening);
 
     public bool IsExact => Far == 0;
+
+    /// <summary>몸이 거기 있으면 다 온 것인지.</summary>
+    internal bool IsMet(Dungeon dungeon, CellRect body)
+    {
+        if (IsExact)
+            return body.Corner == Target.Corner;
+        int gap = body.GapTo(Target);
+        return gap >= Near && gap <= Far && dungeon.IsOpen(body, Target, Opening);
+    }
 }
 
 /// <summary>칸 위의 길 찾기(A*). 곧은 걸음은 1, 비스듬한 걸음은 √2로 센다.</summary>
@@ -210,13 +219,7 @@ public sealed class Pathfinder(Dungeon dungeon)
     {
         public bool IsExact => goal.IsExact;
 
-        public bool IsReached(CellRect body)
-        {
-            if (goal.IsExact)
-                return body.Corner == goal.Target.Corner;
-            int gap = body.GapTo(goal.Target);
-            return gap >= goal.Near && gap <= goal.Far && dungeon.IsOpen(body, goal.Target, goal.Opening);
-        }
+        public bool IsReached(CellRect body) => goal.IsMet(dungeon, body);
 
         public double Remaining(CellRect body)
         {

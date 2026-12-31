@@ -51,9 +51,9 @@ public class ConstructionTests
         var wall = Plan(game, "block_wall", 12, 43);
         // 오른쪽 끝의 칸 곁까지 가려면 계획 자리에 서는 것이 가장 가깝다.
         var goal = PathGoal.Within(Stage.At(13, 43), 1);
-        var way = game.Movement.Plan(game.Put("tumbler", 9, 43), goal, default)!;
+        var way = game.Routes.Plan(game.Put("tumbler", 9, 43), goal, default)!;
         Assert.NotEqual(wall.Area.Corner, way[^1]);
-        var beyond = game.Movement.Plan(game.Put("tumbler", 11, 43), PathGoal.Exactly(new Cell(14, 43)), default)!;
+        var beyond = game.Routes.Plan(game.Put("tumbler", 11, 43), PathGoal.Exactly(new Cell(14, 43)), default)!;
         Assert.Contains(wall.Area.Corner, beyond);
     }
 

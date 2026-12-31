@@ -85,7 +85,7 @@ public sealed class Invasions
     private void Assemble()
     {
         _waiting = [.. _next!.Select((plan, i) => _game.Expeditions.Send(plan, Arrived + 1, i))];
-        if (_waiting.Any(p => !p.Plan.SkipsHall))
+        if (IsAtTheGate)
             _game.Emit(new InvasionGathered(Arrived + 1, _waiting));
     }
 

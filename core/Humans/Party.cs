@@ -174,6 +174,13 @@ public sealed class Squad
     /// <summary>지금 방에서 무엇을 할지 리더가 이미 외쳤는지.</summary>
     internal bool HasCalled { get; set; }
 
+    /// <summary>이 무리에 들어온다.</summary>
+    internal void Take(Unit unit)
+    {
+        Members.Add(unit);
+        unit.Mind!.Squad = this;
+    }
+
     /// <summary>한 사람이라도 지형을 아는 칸인지.</summary>
     internal bool HasSeen(int cell)
     {

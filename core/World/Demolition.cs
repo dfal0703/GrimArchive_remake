@@ -47,7 +47,7 @@ public sealed class Demolition
     /// <param name="within">이 방을 벗어나지 않는다</param>
     internal void Assault(Unit unit, IWorkSite site, Room? within, double haste, double dt)
     {
-        var beside = new Movement.Rules(within, AvoidUnits: true);
+        var beside = new WalkRules(within, AvoidUnits: true);
         if (site is Door door && FrontOf(unit, door) is { } front && _game.Movement.Go(unit, PathGoal.Exactly(front), beside, haste))
             return;
         if (!unit.Walk.IsStepping && _game.Dungeon.Reaches(unit.Body, site.Area, 1))
@@ -58,7 +58,7 @@ public sealed class Demolition
         }
         var goal = PathGoal.Within(site.Area, 1);
         if (!_game.Movement.Go(unit, goal, beside, haste) && unit.Body.GapTo(site.Area) > 3)
-            _game.Movement.Go(unit, goal, new Movement.Rules(within), haste);
+            _game.Movement.Go(unit, goal, new WalkRules(within), haste);
     }
 
     /// <summary>문 바로 앞의 빈자리 가운데 가장 가까운 곳. 이미 앞에 서 있거나 빈자리가 없으면 null이다.</summary>

@@ -11,10 +11,10 @@ internal sealed class Orders(Game game)
     private const int MostHands = 4;
 
     /// <summary>갈 길이 있는지 볼 때의 규칙. 지금 적이 길목을 메우고 있어도 길은 있는 것이다.</summary>
-    private static readonly Movement.Rules Way = new(PastEnemies: true);
+    private static readonly WalkRules Way = new(PastEnemies: true);
 
     /// <summary>문이 닫혀 있어서 못 가는 것인지 볼 때의 규칙.</summary>
-    private static readonly Movement.Rules WayThroughDoors = new(OpenDoors: true, PastEnemies: true);
+    private static readonly WalkRules WayThroughDoors = new(OpenDoors: true, PastEnemies: true);
 
     internal Refusal? Do(Command command) => command switch
     {
@@ -121,7 +121,7 @@ internal sealed class Orders(Game game)
         return (default, WhyNoWay([unit], PathGoal.Exactly(candidates[0].Corner)));
     }
 
-    private bool CanGo(Unit unit, PathGoal goal, Movement.Rules rules) => game.Movement.Plan(unit, goal, rules) is not null;
+    private bool CanGo(Unit unit, PathGoal goal, WalkRules rules) => game.Routes.Plan(unit, goal, rules) is not null;
 
     /// <summary>아무도 갈 수 없는 까닭. 문만 열리면 갈 수 있는지, 아예 길이 없는지.</summary>
     private Refusal WhyNoWay(IEnumerable<Unit> units, PathGoal goal) =>

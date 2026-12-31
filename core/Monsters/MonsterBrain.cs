@@ -105,7 +105,7 @@ internal sealed class MonsterBrain(Game game)
         if (best is not { } hideout)
             return false;
         unit.Intent = Intent.TakeCover;
-        return game.Movement.Go(unit, PathGoal.Exactly(hideout), new Movement.Rules(unit.Room));
+        return game.Movement.Go(unit, PathGoal.Exactly(hideout), new WalkRules(unit.Room));
 
         bool IsHidden(CellRect body) => !shooters.Any(s => game.Dungeon.HasSight(s, body));
     }
@@ -149,7 +149,7 @@ internal sealed class MonsterBrain(Game game)
         unit.Alert = 0.0;
         unit.Intent = Intent.Move;
         var goal = PathGoal.Exactly(move.Cell);
-        if (game.Movement.CanReach(unit, goal, default) && game.Movement.Go(unit, goal))
+        if (game.Routes.CanReach(unit, goal, default) && game.Movement.Go(unit, goal))
         {
             // 누군가 그 칸에 자리를 잡았으면, 닿을 수 있는 가까운 빈자리로 바꾼다.
             if (unit.Body.GapTo(move.Cell) <= 1 && game.Dungeon.UnitAt(move.Cell) is { } other && other != unit && !other.Walk.IsMoving)
@@ -159,7 +159,7 @@ internal sealed class MonsterBrain(Game game)
         if (unit.Walk.LostAt == game.Time && Reseat(unit, move))
             return true;
         // 적이 길목을 메우고 있다. 그 앞까지라도 가서 닿는 적을 친다.
-        if (game.Movement.Go(unit, goal, new Movement.Rules(PastEnemies: true)))
+        if (game.Movement.Go(unit, goal, new WalkRules(PastEnemies: true)))
             return true;
         // 길이 막혔다고 명령을 거두지는 않는다. 길이 열릴 때까지 기다리되, 아는 적이 있으면 싸우거나 몸을 숨긴다.
         return !unit.Awareness.HasEnemy();
@@ -171,7 +171,7 @@ internal sealed class MonsterBrain(Game game)
 
     private bool Reseat(Unit unit, MoveOrder move)
     {
-        if (game.Movement.NearestOpen(unit, move.Cell, move.Room) is not { } cell || cell == move.Cell)
+        if (game.Routes.NearestOpen(unit, move.Cell, move.Room) is not { } cell || cell == move.Cell)
             return false;
         unit.Order = move with { Cell = cell };
         return true;
@@ -353,7 +353,7 @@ internal sealed class MonsterBrain(Game game)
     private Item? NextItem(Unit unit, Room room) => game.Dungeon.Items
         .Where(i => i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && game.Goods.CanCollect(i))
         .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id).Take(NearbyItems)
-        .FirstOrDefault(i => game.Movement.CanReach(unit, PathGoal.Within(i.At!.Value.ToRect(), 1), default));
+        .FirstOrDefault(i => game.Routes.CanReach(unit, PathGoal.Within(i.At!.Value.ToRect(), 1), default));
 
     private bool Deliver(Unit unit, CollectOrder collect)
     {
@@ -439,7 +439,7 @@ internal sealed class MonsterBrain(Game game)
             lair.Cell.X + game.Dice.Below(StrollRange * 2 + 1) - StrollRange, lair.Cell.Y + game.Dice.Below(StrollRange * 2 + 1) - StrollRange);
         var body = unit.BodyAt(cell);
         if (unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body))
-            game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(unit.Room));
+            game.Movement.Go(unit, PathGoal.Exactly(cell), new WalkRules(unit.Room));
         // 서성인 자리에 절반쯤 머물다가, 나머지는 제자리로 돌아와 쉰다.
         unit.AsideUntil = (game.Time + unit.NextStroll) / 2.0;
     }

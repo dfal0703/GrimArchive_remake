@@ -64,7 +64,7 @@ internal sealed class Errands(Game game)
         var goal = new PathGoal(look.From.ToRect(), 0, range, Opening.Sight);
         if (!game.Movement.IsAt(unit, goal))
         {
-            if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), mind.WalkHaste))
+            if (game.Movement.Go(unit, goal, new WalkRules(mind.Squad.Room), mind.WalkHaste))
                 return true;
             mind.GivenUp.Add(look.From);
             return false;
@@ -88,7 +88,7 @@ internal sealed class Errands(Game game)
             return true;
         }
         var room = mind.Squad.Stage == SquadStage.Leave ? null : unit.Room;
-        if (game.Movement.Go(unit, PathGoal.Within(area, 1), new Movement.Rules(room), mind.WalkHaste))
+        if (game.Movement.Go(unit, PathGoal.Within(area, 1), new WalkRules(room), mind.WalkHaste))
             return false;
         mind.GivenUp.Add(what);
         return null;

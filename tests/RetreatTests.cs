@@ -14,7 +14,7 @@ public class RetreatTests
     [InlineData(0.599, 0.40, false)]
     [InlineData(0.60, 0.399, false)]
     public void 쉬기는_평균_체력_60과_정신력_40을_모두_채워야_끝난다(double health, double morale, bool expected) =>
-        Assert.Equal(expected, Expeditions.IsRestored(health, morale, Tuning));
+        Assert.Equal(expected, LeaderBrain.IsRestored(health, morale, Tuning));
 
     [Fact]
     public void 평균은_사람마다의_비율을_낸_뒤에_낸다()
@@ -24,7 +24,7 @@ public class RetreatTests
         var party = game.Send(MissionKind.Explore, ("squire", 10, 41), ("squire", 11, 41));
         party[0].Health = party[0].Base.MaxHealth;
         party[1].Health = party[1].Base.MaxHealth * 0.2;
-        Assert.Equal(0.6, Expeditions.Condition(party).Health, 6);
+        Assert.Equal(0.6, LeaderBrain.Condition(party).Health, 6);
     }
 
     [Fact]
@@ -36,9 +36,9 @@ public class RetreatTests
         party[1].Health = party[1].Base.MaxHealth * 0.9;
         party[0].Morale = -40.0;
         party[1].Morale = 0.0;
-        var (health, morale) = Expeditions.Condition(party);
+        var (health, morale) = LeaderBrain.Condition(party);
         Assert.Equal((0.6, 0.4), (Math.Round(health, 6), Math.Round(morale, 6)));
-        Assert.True(Expeditions.IsRestored(health, morale, Tuning));
+        Assert.True(LeaderBrain.IsRestored(health, morale, Tuning));
     }
 
     [Theory]
@@ -49,14 +49,14 @@ public class RetreatTests
     [InlineData(MissionKind.Occupy, 0.41, 0.30, true)]
     [InlineData(MissionKind.Occupy, 0.41, 0.31, false)]
     public void 파티가_물러나는_기준은_점령_파티가_더_이르다(MissionKind mission, double health, double morale, bool expected) =>
-        Assert.Equal(expected, Expeditions.MustRetreat((health, morale), mission, Tuning));
+        Assert.Equal(expected, LeaderBrain.MustRetreat((health, morale), mission, Tuning));
 
     [Theory]
     [InlineData(2.0, 8.0)]
     [InlineData(5.0, 8.0)]
     [InlineData(10.0, 13.0)]
     public void 모이는_시간은_8초이고_늦는_사람이_있으면_도착보다_3초_더_기다린다(double latest, double expected) =>
-        Assert.Equal(expected, Expeditions.PatienceFor(latest, Tuning), 6);
+        Assert.Equal(expected, LeaderBrain.PatienceFor(latest, Tuning), 6);
 
     [Fact]
     public void 쉬는_동안에는_정신력이_1초에_1씩_체력이_두_배로_돌아온다()

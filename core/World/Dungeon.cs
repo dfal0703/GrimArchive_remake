@@ -128,6 +128,17 @@ public sealed class Dungeon
 
     public Unit? UnitAt(Cell cell) => Contains(cell) ? _unit[Index(cell)] : null;
 
+    /// <summary>그 칸들에 서 있는 다른 유닛.</summary>
+    internal Unit? Occupant(CellRect body, Unit? self)
+    {
+        foreach (var cell in body.Cells())
+        {
+            if (UnitAt(cell) is { } unit && unit != self)
+                return unit;
+        }
+        return null;
+    }
+
     /// <summary>시야와 소리와 날아가는 것을 막는 칸인지.</summary>
     public bool BlocksSight(Cell cell)
     {
@@ -187,17 +198,7 @@ public sealed class Dungeon
     }
 
     /// <summary>그 자리에 설 수 있는지. 자기 몸은 막는 것으로 치지 않는다.</summary>
-    public bool IsFree(CellRect body, Unit? self = null)
-    {
-        if (IsBlocked(body))
-            return false;
-        foreach (var cell in body.Cells())
-        {
-            if (UnitAt(cell) is { } unit && unit != self)
-                return false;
-        }
-        return true;
-    }
+    public bool IsFree(CellRect body, Unit? self = null) => !IsBlocked(body) && Occupant(body, self) is null;
 
     /// <summary>방 안에서 그 칸에 가장 가까운, 몸이 들어갈 빈자리.</summary>
     /// <param name="avoid">비워 두어야 하는 자리</param>

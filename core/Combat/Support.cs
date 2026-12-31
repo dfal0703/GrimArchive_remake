@@ -28,7 +28,7 @@ internal sealed class Support(Game game)
                 continue;
             unit.Intent = Intent.Support;
             double haste = 1.0 + (unit.Definition.Trait(TraitKind.EmergencyDispatch)?.Value ?? 0.0);
-            return game.Movement.Go(unit, PathGoal.Within(ally.Body, skill.Range), new Movement.Rules(within), haste);
+            return game.Movement.Go(unit, PathGoal.Within(ally.Body, skill.Range), new WalkRules(within), haste);
         }
         return false;
     }

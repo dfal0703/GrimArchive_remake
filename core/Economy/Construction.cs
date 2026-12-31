@@ -309,5 +309,5 @@ public sealed class Construction
     private IWorkSite? NextSite(Unit unit) => _game.Dungeon.Structures.Cast<IWorkSite>().Concat(_game.Dungeon.Doors)
         .Where(s => s.Job is not null && !_game.Units.Any(u => u != unit && u.Order is BuildOrder o && o.Site == s))
         .OrderBy(s => s.Area.GapTo(unit.Body))
-        .FirstOrDefault(s => _game.Movement.Plan(unit, PathGoal.Within(s.Area, 1)) is not null);
+        .FirstOrDefault(s => _game.Routes.Plan(unit, PathGoal.Within(s.Area, 1)) is not null);
 }

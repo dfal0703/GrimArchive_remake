@@ -46,7 +46,7 @@ internal sealed class Footwork(Game game)
             var body = target.BodyAt(cell + away.Step());
             if (!game.Dungeon.IsFree(body, target))
             {
-                bumped = body.Cells().Select(game.Dungeon.UnitAt).FirstOrDefault(u => u is not null && u != target);
+                bumped = game.Dungeon.Occupant(body, target);
                 break;
             }
             cell = body.Corner;

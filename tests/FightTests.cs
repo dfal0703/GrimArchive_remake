@@ -238,7 +238,7 @@ public class FightTests
             var unit = game.Put(id, 18, 17, facing: Facing.East).Freeze();
             foreach (var enemy in party)
                 unit.Awareness.Note(enemy, enemy.At, game.Time, inSight: true);
-            var way = game.Movement.Plan(unit, Stance.Against(unit, prey.Body), new Movement.Rules(Quarry: prey));
+            var way = game.Routes.Plan(unit, Stance.Against(unit, prey.Body), new WalkRules(Quarry: prey));
             game.Units.Vanish(unit);
             return way!;
         }

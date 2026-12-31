@@ -120,9 +120,9 @@ internal sealed class Tactics
 
         unit.Intent = Intent.Chase;
         var goal = Stance.Against(unit, target.Body);
-        var rules = new Movement.Rules(within, Quarry: forced ? null : target);
+        var rules = new WalkRules(within, Quarry: forced ? null : target);
         // 다른 적들이 길을 메우고 있으면 그 앞까지라도 간다.
-        if (!_game.Movement.CanReach(unit, goal, rules))
+        if (!_game.Routes.CanReach(unit, goal, rules))
             rules = rules with { PastEnemies = true };
         if (ClearWay(unit, target, goal, rules))
             return;
@@ -134,13 +134,13 @@ internal sealed class Tactics
     /// 싸우러 갈 길이 없으면 옆을 막은 시체나 벽을 부수어 새 길을 낸다. 인류는 아군에게 막혀 못 가고 있을 때도 그런다. 누구의 지시도 기다리지 않는다.
     /// 플레이어의 유닛은 그러지 않는다. 시체는 거두어 쓸 자원이고 벽은 제 것이다.
     /// </summary>
-    private bool ClearWay(Unit unit, Unit target, PathGoal goal, Movement.Rules rules)
+    private bool ClearWay(Unit unit, Unit target, PathGoal goal, WalkRules rules)
     {
         if (unit.Side == Side.Dungeon)
             return false;
         if (unit.Obstacle is { } old && (unit.Walk.IsStepping || !_game.Demolition.CanClear(unit, old) || unit.Body.GapTo(old) > 1))
             unit.Obstacle = null;
-        if (unit.Obstacle is null && !_game.Movement.CanReach(unit, goal, rules))
+        if (unit.Obstacle is null && !_game.Routes.CanReach(unit, goal, rules))
         {
             if (FindBreach(unit, goal, rules) is not { } breach)
                 return false;
@@ -164,9 +164,9 @@ internal sealed class Tactics
     }
 
     /// <summary>막은 것을 치우면 열릴 길에서 가장 먼저 걸리는 칸과, 그것을 치우려고 설 자리.</summary>
-    private (Cell Stand, Cell Obstacle)? FindBreach(Unit unit, PathGoal goal, Movement.Rules rules)
+    private (Cell Stand, Cell Obstacle)? FindBreach(Unit unit, PathGoal goal, WalkRules rules)
     {
-        if (_game.Movement.Plan(unit, goal, rules with { Breaching = true }) is not { } way)
+        if (_game.Routes.Plan(unit, goal, rules with { Breaching = true }) is not { } way)
             return null;
         var stand = unit.Footing;
         foreach (var next in way)
@@ -207,7 +207,7 @@ internal sealed class Tactics
             unit.Face(sighting.Cell.Center);
         if (_game.Movement.IsAt(unit, goal) && _game.Time - sighting.Time > 1.0)
             unit.Awareness.Forget(target);
-        else if (!_game.Movement.Go(unit, goal, new Movement.Rules(within)))
+        else if (!_game.Movement.Go(unit, goal, new WalkRules(within)))
             unit.Awareness.Forget(target);
     }
 
@@ -238,7 +238,7 @@ internal sealed class Tactics
         if (best is not { } cell)
             return false;
         unit.Intent = Intent.KeepDistance;
-        return unit.HasBackedOff = _game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(room));
+        return unit.HasBackedOff = _game.Movement.Go(unit, PathGoal.Exactly(cell), new WalkRules(room));
     }
 
     /// <summary>그 자리가 근접 적에게 얼마나 가까운지.</summary>

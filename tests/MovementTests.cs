@@ -205,7 +205,7 @@ public class MovementTests
             Assert.True(game.Goods.Drop(game.Corpse(), new Cell(12, 40), room));
         Assert.DoesNotContain(game.Dungeon.Items, i => room.Doors.Any(d => d.Threshold(1).Contains(i.At!.Value)));
         var walker = game.Put("tumbler", 9, 43);
-        Assert.NotNull(game.Movement.Plan(walker, PathGoal.Exactly(new Cell(12, 40))));
+        Assert.NotNull(game.Routes.Plan(walker, PathGoal.Exactly(new Cell(12, 40))));
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public class MovementTests
         game.Facilities.Create(lego, Stage.At(12, 43), Facing.South, game.Room("start"), Side.Dungeon);
         var unit = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 11, 43))[0].Freeze();
         unit.Health = 1.0;
-        game.Movement.Go(unit, PathGoal.Exactly(new Cell(13, 43)), new Movement.Rules(Blind: true));
+        game.Movement.Go(unit, PathGoal.Exactly(new Cell(13, 43)), new WalkRules(Blind: true));
         Assert.True(game.RunUntil(() => !unit.IsAlive, 5.0));
         game.Run(1.0);
         Assert.False(unit.IsAlive);

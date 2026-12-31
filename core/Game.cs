@@ -51,6 +51,7 @@ public sealed class Game
         Units = new Roster(this);
         Goods = new Goods(this);
         Facilities = new Facilities(this);
+        Routes = new Routes(this);
         Movement = new Movement(this);
         Senses = new Senses(this);
         Fighting = new Fighting(this);
@@ -69,6 +70,7 @@ public sealed class Game
         Nerve = new Nerve(this);
         Scouting = new Scouting(this);
         Errands = new Errands(this);
+        Succession = new Succession(this);
         Expeditions = new Expeditions(this);
         Invasions = new Invasions(this);
         Debug = new DebugTools(this);
@@ -120,12 +122,14 @@ public sealed class Game
     public Expeditions Expeditions { get; }
     public Invasions Invasions { get; }
     public DebugTools Debug { get; }
+    internal Routes Routes { get; }
     internal Tactics Tactics { get; }
     internal Wounds Wounds { get; }
     internal Footwork Footwork { get; }
     internal Nerve Nerve { get; }
     internal Scouting Scouting { get; }
     internal Errands Errands { get; }
+    internal Succession Succession { get; }
     internal Goods Goods { get; }
     internal Facilities Facilities { get; }
 

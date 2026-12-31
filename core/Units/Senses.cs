@@ -113,6 +113,9 @@ public sealed class Senses
         return _game.Dungeon.HasSight(viewer.Eye, cell);
     }
 
+    /// <summary>그 자리에서 벌어진 일을 볼 수 있는지.</summary>
+    internal bool CanWitness(Unit viewer, Cell at) => CanSee(viewer, at, SightRange(viewer.Stats.Sense));
+
     /// <summary>적들을 둘러보고 아는 것을 새로 고친다.</summary>
     internal void Look(Unit unit)
     {
@@ -210,7 +213,7 @@ public sealed class Senses
         if (!stays && heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
         {
             var goal = new PathGoal(heard.Cell.ToRect(), 0, (int)RecognitionRange(unit.Stats.Sense), Opening.Sight);
-            if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new Movement.Rules(unit.Room)))
+            if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new WalkRules(unit.Room)))
                 return true;
         }
         _game.Movement.Stop(unit);

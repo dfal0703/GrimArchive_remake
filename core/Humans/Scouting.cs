@@ -106,7 +106,7 @@ internal sealed class Scouting(Game game)
                 continue;
             if (unit == direct)
                 mind.Note(new Experience(_incident, kind, subject, Witness.Direct));
-            else if (game.Senses.CanSee(unit, at, Senses.SightRange(unit.Stats.Sense)))
+            else if (game.Senses.CanWitness(unit, at))
                 mind.Note(new Experience(_incident, kind, subject, Witness.Seen));
         }
     }

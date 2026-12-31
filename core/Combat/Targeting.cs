@@ -119,8 +119,8 @@ internal sealed class Targeting(Game game)
                     continue;
                 if (++tries > MostTries)
                     break;
-                var rules = new Movement.Rules(within, AvoidUnits: true, Quarry: candidate.Enemy);
-                if (game.Movement.Plan(unit, Stance.Against(unit, candidate.Body), rules, isCutOff ? double.MaxValue : farthest) is null)
+                var rules = new WalkRules(within, AvoidUnits: true, Quarry: candidate.Enemy);
+                if (game.Routes.Plan(unit, Stance.Against(unit, candidate.Body), rules, isCutOff ? double.MaxValue : farthest) is null)
                     continue;
             }
 
@@ -170,7 +170,7 @@ internal sealed class Targeting(Game game)
         return range > 1
             ? Stance.CanHitFrom(game.Dungeon, unit, unit.Body, body)
                 || (body.GapTo(unit.Body) <= range + SidestepRange
-                    && game.Movement.Plan(unit, Stance.Against(unit, body), new Movement.Rules(within, AvoidUnits: true, Quarry: enemy), SidestepRange) is not null)
+                    && game.Routes.Plan(unit, Stance.Against(unit, body), new WalkRules(within, AvoidUnits: true, Quarry: enemy), SidestepRange) is not null)
             : body.GapTo(within.Area) <= 1 && CanStandBeside(within, body);
     }
 
@@ -188,5 +188,5 @@ internal sealed class Targeting(Game game)
 
     private bool CanApproach(Unit unit, Candidate enemy, Room? within) =>
         Stance.CanHitFrom(game.Dungeon, unit, unit.Body, enemy.Body)
-        || game.Movement.CanReach(unit, Stance.Against(unit, enemy.Body), new Movement.Rules(within, Quarry: enemy.Enemy));
+        || game.Routes.CanReach(unit, Stance.Against(unit, enemy.Body), new WalkRules(within, Quarry: enemy.Enemy));
 }

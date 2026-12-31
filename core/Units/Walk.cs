@@ -6,6 +6,9 @@ namespace Grim.Core.Units;
 /// <summary>칸에서 칸으로 걷는 상태. 걷는 동안에는 떠나는 칸과 들어서는 칸을 함께 차지한다.</summary>
 public sealed class Walk
 {
+    /// <summary>비스듬한 걸음의 길이(칸).</summary>
+    internal const double Diagonal = 1.4142135f;
+
     /// <summary>아군에게 막혀 이만큼 서 있었으면 다른 적을 찾거나 다른 길을 뚫는다(초).</summary>
     private const double StuckSeconds = 1.0;
 
@@ -16,7 +19,7 @@ public sealed class Walk
     internal PathGoal? Goal { get; set; }
 
     /// <summary>길을 찾을 때 지킨 규칙.</summary>
-    internal Movement.Rules Rules { get; set; }
+    internal WalkRules Rules { get; set; }
 
     /// <summary>길을 찾던 때의 던전. 그 뒤 벽이나 문이 바뀌었으면 다시 찾는다.</summary>
     internal int Version { get; set; }
@@ -48,7 +51,7 @@ public sealed class Walk
     internal bool IsStuck => Blocked > StuckSeconds;
 
     /// <summary>길을 찾지 못한 목표들과, 다시 찾아볼 때.</summary>
-    internal List<(PathGoal Goal, Movement.Rules Rules, int Version, double Until)> DeadEnds { get; } = [];
+    internal List<(PathGoal Goal, WalkRules Rules, int Version, double Until)> DeadEnds { get; } = [];
 
     /// <summary>찾아 보니 길이 없던 마지막 때.</summary>
     internal double LostAt { get; set; } = double.NegativeInfinity;
@@ -70,6 +73,23 @@ public sealed class Walk
 
     /// <summary>걷는 중이거나 아직 밟을 칸이 남았는지.</summary>
     public bool IsMoving => IsStepping || Path.Count > 0;
+
+    /// <summary>한 걸음의 길이(칸).</summary>
+    internal static double LengthOf(Cell step) => step.X != 0 && step.Y != 0 ? Diagonal : 1.0;
+
+    /// <summary>마주 오는 아군에게 길을 내주는 중인지.</summary>
+    internal bool IsYielding(double time) => time < YieldUntil;
+
+    /// <summary>찾은 길을 따라 걷기 시작한다.</summary>
+    /// <param name="version">길을 찾던 때의 던전</param>
+    internal void Follow(PathGoal goal, WalkRules rules, List<Cell> path, int version)
+    {
+        Goal = goal;
+        Rules = rules;
+        Version = version;
+        Path.Clear();
+        Path.AddRange(path);
+    }
 
     /// <summary>걸음을 마치면 멈춘다.</summary>
     internal void Halt()

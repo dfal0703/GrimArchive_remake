@@ -120,7 +120,7 @@ internal sealed class Nerve(Game game)
         game.Fighting.Cancel(unit);
         game.Goods.PutDownLoad(unit);
         game.Say(unit, SpeechTopic.Fled);
-        game.Expeditions.OnFled(unit);
+        game.Succession.OnFled(unit);
     }
 
     /// <summary>동료를 잃은 것을 알게 되었다. 같은 일로는 한 번만 흔들린다.</summary>

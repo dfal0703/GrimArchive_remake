@@ -169,9 +169,9 @@ internal sealed class HumanBrain(Game game)
     /// </summary>
     private bool Travel(Unit unit, PathGoal goal, double haste, double dt)
     {
-        if (game.Movement.Go(unit, goal, default, haste) || game.Movement.Go(unit, goal, new Movement.Rules(Blind: true), haste))
+        if (game.Movement.Go(unit, goal, default, haste) || game.Movement.Go(unit, goal, new WalkRules(Blind: true), haste))
             return true;
-        if (game.Movement.Plan(unit, goal, new Movement.Rules(OpenDoors: true, Blind: true)) is not { } path
+        if (game.Routes.Plan(unit, goal, new WalkRules(OpenDoors: true, Blind: true)) is not { } path
             || path.Select(game.Dungeon.DoorAt).FirstOrDefault(d => d is { IsShut: true }) is not { } door)
             return false;
         game.Demolition.Assault(unit, door, null, haste, dt);
@@ -186,7 +186,7 @@ internal sealed class HumanBrain(Game game)
     private bool Cross(Unit unit, HumanMind mind, double dt)
     {
         var room = mind.Squad.Room;
-        var walk = new Movement.Rules(Blind: true);
+        var walk = new WalkRules(Blind: true);
         if (unit.Room == room && game.Dungeon.DoorAt(unit.At) is null)
         {
             bool mustFight = !unit.Definition.IsRanged && unit.Awareness.HasEnemy(room);
@@ -232,7 +232,7 @@ internal sealed class HumanBrain(Game game)
         var squad = mind.Squad;
         unit.Intent = squad.Stage == SquadStage.Rest ? Intent.Rest : Intent.Rally;
         if (mind.Slot is { } slot && unit.At != slot
-            && game.Movement.Go(unit, PathGoal.Exactly(slot), new Movement.Rules(squad.Room), mind.WalkHaste))
+            && game.Movement.Go(unit, PathGoal.Exactly(slot), new WalkRules(squad.Room), mind.WalkHaste))
             return;
         if (unit.Walk.IsMoving)
             return;
@@ -255,7 +255,7 @@ internal sealed class HumanBrain(Game game)
         unit.Intent = Intent.Idle;
         if (mind.Squad.Leader is { } leader && leader != unit && leader.Room == unit.Room && unit.Body.GapTo(leader.Body) > 3)
         {
-            game.Movement.Go(unit, PathGoal.Within(leader.Body, 2), new Movement.Rules(unit.Room));
+            game.Movement.Go(unit, PathGoal.Within(leader.Body, 2), new WalkRules(unit.Room));
             return;
         }
         Glance(unit, 1.5);

@@ -128,7 +128,7 @@ public sealed class Roster : IReadOnlyList<Unit>
         if (killer is { IsHuman: true })
             _game.Expeditions.OnKill(killer, unit);
         if (unit.IsHuman)
-            _game.Expeditions.OnDeath(unit, killer);
+            _game.Succession.OnDeath(unit, killer);
 
         // 불러낸 이가 쓰러지면 인형들도 함께 사라진다.
         foreach (var doll in _units.Where(u => u.IsAlive && u.Summoner == unit).ToList())

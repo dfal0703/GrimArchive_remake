@@ -85,7 +85,7 @@ public class TrapTests
         Assert.Contains(new Cell(12, 43), game.Archive.Traps.Select(t => t.Key));
 
         var next = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0].Freeze();
-        var path = game.Movement.Plan(next, PathGoal.Exactly(new Cell(14, 43)), new Movement.Rules(Blind: true));
+        var path = game.Routes.Plan(next, PathGoal.Exactly(new Cell(14, 43)), new WalkRules(Blind: true));
         Assert.DoesNotContain(new Cell(12, 43), path!);
     }
 
