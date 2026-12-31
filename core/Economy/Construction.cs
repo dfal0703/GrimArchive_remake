@@ -131,16 +131,16 @@ public sealed class Construction
 
     private (Refusal? Refusal, Job? Job) JobFor(Door door, JobKind kind)
     {
-        if (!_game.Territory.Owns(door))
-            return (Refusal.NotAvailable, null);
+        // 부서진 문은 누가 세웠던 것이든, 확보한 방에 붙은 자리면 새로 세울 수 있다.
+        bool isOurs = door is { IsStanding: true, Owner: Side.Dungeon };
         switch (kind)
         {
-            case JobKind.RebuildDoor when !door.IsStanding:
+            case JobKind.RebuildDoor when !door.IsStanding && (door.A.IsCleared || door.B.IsCleared):
                 return (null, new Job(kind, Tuning.DoorSeconds, new Cost(Tuning.DoorCost)));
-            case JobKind.Repair when door.IsStanding && door.Health < door.MaxHealth - 0.5:
+            case JobKind.Repair when isOurs && door.Health < door.MaxHealth - 0.5:
                 double damage = 1.0 - door.Health / door.MaxHealth;
                 return (null, new Job(kind, Tuning.DoorSeconds * damage, new Cost(Math.Ceiling(Tuning.DoorCost * damage))));
-            case JobKind.WidenDoor when door is { IsStanding: true, IsWidened: false } && WidenedArea(door) is not null:
+            case JobKind.WidenDoor when isOurs && !door.IsWidened && WidenedArea(door) is not null:
                 return (null, new Job(kind, Tuning.WidenSeconds, new Cost(Tuning.WidenCost)));
             default:
                 return (Refusal.NotAvailable, null);
@@ -236,8 +236,10 @@ public sealed class Construction
                 _game.Emit(new DoorBuilt(door));
                 break;
             case Door door:
+                // 새로 세운 문도 고친 문처럼 열린 채 남는다. 우리 유닛의 길을 막지 않게, 닫는 때는 플레이어가 정한다.
+                door.Owner = Side.Dungeon;
                 door.Health = door.MaxHealth;
-                door.IsOpen = job.Kind != JobKind.RebuildDoor || _game.Territory.HasBodiesNear(door);
+                door.IsOpen = true;
                 _game.Emit(new DoorBuilt(door));
                 break;
         }

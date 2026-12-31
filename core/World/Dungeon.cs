@@ -390,7 +390,8 @@ public sealed class Dungeon
     {
         var a = Room(definition.From);
         var b = Room(definition.To);
-        var door = new Door(_doors.Count, definition.Area, a, b, health);
+        // 처음부터 있던 문은 모두 야생의 것이다.
+        var door = new Door(_doors.Count, definition.Area, a, b, health, Side.Wild);
         _doors.Add(door);
         a.Add(door);
         b.Add(door);

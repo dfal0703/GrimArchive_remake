@@ -215,9 +215,25 @@ internal sealed class DungeonView
             if (!IsKnown(door))
                 continue;
             DrawFrame(door);
-            if (door.IsStanding)
-                DrawLeaves(door, _openness.GetValueOrDefault(door));
+            if (!door.IsStanding)
+                continue;
+            DrawLeaves(door, _openness.GetValueOrDefault(door));
+            foreach (var lamp in LampsOf(door))
+            {
+                Canvas.Circle(lamp, 0.12f, Canvas.Rgb(0x1c1620));
+                Canvas.Circle(lamp, 0.085f, Tints.Of(door.Owner));
+                Canvas.Circle(lamp - new Vector2(0.02f, 0.025f), 0.035f, Color.White.WithAlpha(0.8f));
+            }
         }
+    }
+
+    /// <summary>문틀 양 끝의 등. 문을 세운 쪽의 색으로 켜져 있고, 문이 부서지면 함께 사라진다.</summary>
+    public static Vector2[] LampsOf(Door door)
+    {
+        var area = door.Area;
+        return door.IsVertical
+            ? [new(area.X, area.Y + 0.5f), new(area.Right, area.Y + 0.5f)]
+            : [new(area.X + 0.5f, area.Y), new(area.X + 0.5f, area.Bottom)];
     }
 
     private void DrawFrame(Door door)

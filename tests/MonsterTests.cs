@@ -28,7 +28,9 @@ public class MonsterTests
         var mine = game.Units.Single(u => u.Side == Side.Dungeon);
         foreach (var human in game.Units.Where(u => u.IsHuman))
             human.Freeze();
-        game.Do(new DoorCommand(game.Dungeon.Doors[0].Id, true));
+        Assert.Null(game.Do(new BreakCommand([mine.Id], 0)));
+        Assert.True(game.RunUntil(() => !game.Dungeon.Doors[0].IsStanding, 30.0));
+        Assert.DoesNotContain(game.Units, u => u.Definition.Id == "signalman");
         Assert.Null(game.Do(new MoveCommand([mine.Id], new Cell(12, 37))));
         Assert.True(game.RunUntil(() => game.Units.Any(u => u.Definition.Id == "signalman" && u.Side == Side.Wild), 8.0));
     }

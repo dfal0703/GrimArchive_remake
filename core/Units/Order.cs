@@ -14,6 +14,9 @@ public sealed record MoveOrder(Cell Cell, Room Room, Facing? Facing = null, bool
 /// <summary>적 하나를 쫓아가 공격한다.</summary>
 public sealed record AttackOrder(Unit Target) : Order;
 
+/// <summary>남의 문에 붙어 부서질 때까지 두드린다.</summary>
+public sealed record BreakOrder(Door Door) : Order;
+
 /// <summary>찾아가 짓거나 고치거나 허문다.</summary>
 public sealed record BuildOrder(IWorkSite Site) : Order;
 

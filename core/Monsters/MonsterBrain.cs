@@ -209,6 +209,8 @@ internal sealed class MonsterBrain(Game game)
     {
         switch (order)
         {
+            case BreakOrder smash:
+                return BreakDown(unit, smash.Door, dt);
             case BuildOrder build:
                 return Build(unit, build);
             case WorkOrder work:
@@ -226,6 +228,19 @@ internal sealed class MonsterBrain(Game game)
         unit.Order = null;
         unit.Effort = 0.0;
         unit.Home = unit.Post;
+    }
+
+    /// <summary>남의 문이 부서질 때까지 두드린다. 부서지면 그 앞을 지킨다.</summary>
+    private bool BreakDown(Unit unit, Door door, double dt)
+    {
+        if (door is not { IsStanding: true, Owner: not Side.Dungeon })
+        {
+            Settle(unit, new Post(unit.Walk.IsStepping ? unit.Walk.Next : unit.At, unit.Facing));
+            return false;
+        }
+        unit.Intent = new Intent(IntentKind.Breach, null, door.Area.Corner);
+        game.Demolition.Assault(unit, door, null, 1.0, dt);
+        return true;
     }
 
     private bool Build(Unit unit, BuildOrder build)
