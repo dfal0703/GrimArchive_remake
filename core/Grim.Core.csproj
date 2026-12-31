@@ -2,4 +2,8 @@
   <PropertyGroup>
     <RootNamespace>Grim.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Grim.Tests" />
+  </ItemGroup>
+
 </Project>

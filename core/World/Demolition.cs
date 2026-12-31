@@ -1,3 +1,4 @@
+using System.Numerics;
 using Grim.Core.Commands;
 using Grim.Core.Humans;
 using Grim.Core.Units;
@@ -14,16 +15,37 @@ public sealed class Demolition
 
     internal Demolition(Game game) => _game = game;
 
-    /// <summary>맞닿아 선 유닛이 두드린다. 부서졌으면 참이다.</summary>
-    internal bool Strike(Unit unit, IWorkSite site, double dt)
+    /// <summary>길을 막은 시체를 짓밟는다. 다 상해 사라졌으면 참이다.</summary>
+    internal bool Trample(Unit unit, Item corpse, double dt)
     {
-        unit.Facing = Facings.Of(site.Area.Center - unit.Position) ?? unit.Facing;
+        if (corpse.At is not { } at || !Swing(unit, at.Center, dt))
+            return false;
+        corpse.Ruin += SwingSeconds / _game.Tuning.Building.CorpseSeconds;
+        if (corpse.Ruin < 1.0)
+            return false;
+        _game.Dungeon.Take(corpse);
+        _game.Emit(new ItemRuined(corpse, at, unit));
+        return true;
+    }
+
+    /// <summary>한 번 내려칠 때가 되었는지. 되었으면 소리를 낸다.</summary>
+    private bool Swing(Unit unit, Vector2 at, double dt)
+    {
+        unit.Facing = Facings.Of(at - unit.Position) ?? unit.Facing;
         unit.Swing += dt;
         if (unit.Swing < SwingSeconds)
             return false;
         unit.Swing -= SwingSeconds;
-        double damage = _game.Tuning.Building.StrikePower * SwingSeconds;
         _game.Senses.Noise(unit.Eye, NoiseKind.Blow, unit);
+        return true;
+    }
+
+    /// <summary>맞닿아 선 유닛이 두드린다. 부서졌으면 참이다.</summary>
+    internal bool Strike(Unit unit, IWorkSite site, double dt)
+    {
+        if (!Swing(unit, site.Area.Center, dt))
+            return false;
+        double damage = _game.Tuning.Building.StrikePower * SwingSeconds;
         _game.Emit(new SiteStruck(site, unit));
         switch (site)
         {

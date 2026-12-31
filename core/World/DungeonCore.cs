@@ -76,8 +76,8 @@ public sealed class DungeonCore
         }
         _game.Dungeon.NoteChange();
         _game.Emit(new CoreChanged(CoreChange.Destroyed));
-        if (!wasRestoring && _game.NearestFree(Heart.Area.Corner, new CellSize(1, 1), Heart.Room, forItem: true) is { } cell)
-            _game.Drop(new Item(_game.NextId(), ItemKind.CoreShard, _game.Tuning.Humans.Capacity), cell);
+        if (!wasRestoring)
+            _game.Drop(new Item(_game.NextId(), ItemKind.CoreShard, _game.Tuning.Humans.Capacity), Heart.Area.Corner, Heart.Room);
     }
 
     /// <summary>인류가 장치를 결합한 정도(0~1). 다 차면 던전을 빼앗긴다.</summary>

@@ -60,7 +60,8 @@
   },
   {
     "id": "toy_king", "name": "장난감 왕", "side": "wild", "role": "rangedAttacker", "boss": true,
-    "stats": { "health": 600, "attack": 22, "defense": 12, "magicDefense": 12, "moveSpeed": 2.4, "resistance": 30 },
+    // 체력은 원본(600)보다 낮췄다. 한 번에 들어갈 수 있는 열한 기로 겨우 이길 만한 값을 돌려 보며 찾았다. (임시)
+    "stats": { "health": 440, "attack": 22, "defense": 12, "magicDefense": 12, "moveSpeed": 2.4, "resistance": 30 },
     "look": { "sheet": "toy_king" }, "danger": 300,
     "skills": [ "king_string", "king_call_matryoshka", "king_call_nutcracker", "king_call_ballerina", "king_command", "king_call_golem" ],
     "traits": [ { "kind": "standIn", "name": "대역 인형", "description": "가장 가까운 소환 인형이 피해의 일부를 대신 받는다.", "value": 0.3 } ],
@@ -68,7 +69,8 @@
   },
   {
     "id": "rag_golem", "name": "누더기 골렘", "side": "wild", "role": "meleeTank", "size": [3, 3],
-    "stats": { "health": 700, "attack": 35, "defense": 16, "magicDefense": 16, "moveSpeed": 2.0, "resistance": 60 },
+    // 체력은 원본(700)보다 낮췄다. (임시)
+    "stats": { "health": 450, "attack": 35, "defense": 16, "magicDefense": 16, "moveSpeed": 2.0, "resistance": 60 },
     "look": { "sheet": "rag_golem", "scale": 1.0 }, "danger": 200, "population": 0,
     "skills": [ "golem_sweep" ]
   },

@@ -184,13 +184,6 @@ public sealed class Construction
         return null;
     }
 
-    /// <summary>방을 빼앗겨 아직 시작하지 않은 계획을 거둔다.</summary>
-    internal void CancelPlans()
-    {
-        foreach (var structure in _game.Dungeon.Structures.Where(s => s.IsPlan).ToList())
-            Cancel(structure);
-    }
-
     internal void Step(double dt)
     {
         foreach (var structure in _game.Dungeon.Structures.Where(s => s.Job is not null).ToList())

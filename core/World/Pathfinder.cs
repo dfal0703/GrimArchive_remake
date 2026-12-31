@@ -83,6 +83,42 @@ public sealed class Pathfinder(Dungeon dungeon)
         return null;
     }
 
+    /// <summary>몸을 이끌고 닿을 수 있으면서 조건에 맞는 자리 가운데 <paramref name="near"/>에 가장 가까운 곳.</summary>
+    public Cell? Nearest<TRules>(CellRect body, Cell near, TRules rules, Func<CellRect, bool> fits)
+        where TRules : IPathRules
+    {
+        _search++;
+        _frontier.Clear();
+        int start = dungeon.Index(body.Corner);
+        Visit(start, 0.0, -1);
+        _frontier.Enqueue(start, 0.0);
+        Cell? best = null;
+        int bestDistance = int.MaxValue;
+        while (_frontier.TryDequeue(out int current, out _))
+        {
+            var cell = dungeon.CellAt(current);
+            var here = new CellRect(cell, body.Size);
+            var away = cell - near;
+            int distance = away.X * away.X + away.Y * away.Y;
+            if (distance < bestDistance && fits(here))
+                (best, bestDistance) = (cell, distance);
+            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            {
+                var step = side.Step();
+                var next = new CellRect(cell + step, body.Size);
+                if (!dungeon.Contains(next.Corner) || _seen[dungeon.Index(next.Corner)] == _search || Enter(next, rules) < 0.0
+                    || (side.IsDiagonal()
+                        && (IsSolid(new CellRect(new Cell(cell.X + step.X, cell.Y), body.Size), rules)
+                            || IsSolid(new CellRect(new Cell(cell.X, cell.Y + step.Y), body.Size), rules))))
+                    continue;
+                int index = dungeon.Index(next.Corner);
+                Visit(index, 0.0, current);
+                _frontier.Enqueue(index, 0.0);
+            }
+        }
+        return best;
+    }
+
     private void Visit(int index, double cost, int from)
     {
         _seen[index] = _search;

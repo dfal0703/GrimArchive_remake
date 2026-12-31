@@ -15,6 +15,17 @@ internal sealed class MonsterBrain(Game game)
 
     private const int StrollRange = 1;
 
+    /// <summary>길이 막혀 이만큼 서 있었으면 그 자리에서라도 싸운다(초).</summary>
+    private const double StuckSeconds = 0.6;
+
+    /// <summary>가려던 자리를 몇 칸 앞에 두고 이만큼 막혀 있었으면, 붐비는 것으로 보고 선 자리에 머문다(초).</summary>
+    private const double CrowdSeconds = 2.0;
+
+    private const int CrowdRange = 3;
+
+    /// <summary>이어서 거둘 것을 고를 때 길까지 따져 보는 물건의 수.</summary>
+    private const int NearbyItems = 6;
+
     /// <summary>맞은 뒤로 이만큼은 사선을 벗어날 생각을 한다(초).</summary>
     private const double CoverSeconds = 3.0;
 
@@ -127,26 +138,37 @@ internal sealed class MonsterBrain(Game game)
             Settle(unit, new Post(unit.At, move.Facing ?? unit.Facing));
             return false;
         }
+        if (!move.PlaceFirst && IsCrowdedOut(unit, move.Cell))
+        {
+            Settle(unit, new Post(unit.At, move.Facing ?? unit.Facing));
+            return false;
+        }
+        // 앞에서 싸우는 아군에게 막혀 서 있는 동안에는, 닿는 적을 그 자리에서 친다.
+        if (unit.Walk.Blocked > StuckSeconds && game.Tactics.FightFromHere(unit))
+            return true;
         unit.Target = null;
         unit.Alert = 0.0;
         unit.Intent = new Intent(IntentKind.Move, null, move.Cell);
         if (game.Movement.Go(unit, PathGoal.Exactly(move.Cell)))
         {
-            // 누군가 그 칸에 자리를 잡았으면 가까운 빈칸으로 바꾼다.
+            // 누군가 그 칸에 자리를 잡았으면, 닿을 수 있는 가까운 빈자리로 바꾼다.
             if (unit.Body.GapTo(move.Cell) <= 1 && game.Dungeon.UnitAt(move.Cell) is { } other && other != unit && !other.Walk.IsMoving)
                 Reseat(unit, move);
             return true;
         }
-        if (Reseat(unit, move))
+        if (unit.Walk.LostAt == game.Time && Reseat(unit, move))
             return true;
-        // 길이 막혔다고 명령을 거두지는 않는다. 길이 열릴 때까지 기다리되, 막아선 적이 있으면 싸운다.
-        return !unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && e.Room == unit.Room);
+        // 길이 막혔다고 명령을 거두지는 않는다. 길이 열릴 때까지 기다리되, 아는 적이 있으면 싸우거나 몸을 숨긴다.
+        return !unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable);
     }
+
+    private bool IsCrowdedOut(Unit unit, Cell cell) =>
+        unit.Walk.Blocked > CrowdSeconds && unit.Body.GapTo(cell) <= CrowdRange && unit.Room.Area.Contains(cell)
+        && game.Dungeon.RoomAt(unit.At) == unit.Room;
 
     private bool Reseat(Unit unit, MoveOrder move)
     {
-        if (game.Dungeon.IsFree(new CellRect(move.Cell, unit.Definition.Size), unit)
-            || game.NearestFree(move.Cell, unit.Definition.Size, move.Room) is not { } cell || cell == move.Cell)
+        if (game.Movement.NearestOpen(unit, move.Cell, move.Room) is not { } cell || cell == move.Cell)
             return false;
         unit.Order = move with { Cell = cell };
         return true;
@@ -212,16 +234,8 @@ internal sealed class MonsterBrain(Game game)
             game.Movement.Stop(unit);
             return true;
         }
-        Approach(unit, build.Site.Area);
+        game.Movement.GoBeside(unit, build.Site.Area);
         return true;
-    }
-
-    private void Approach(Unit unit, CellRect area)
-    {
-        var goal = PathGoal.Within(area, 1);
-        // 빈 옆자리가 있으면 그리로, 없으면 자리가 날 때까지 뒤에 선다.
-        if (!game.Movement.Go(unit, goal, new Movement.Rules(AvoidUnits: true)))
-            game.Movement.Go(unit, goal);
     }
 
     private bool GoInside(Unit unit, WorkOrder work)
@@ -243,7 +257,7 @@ internal sealed class MonsterBrain(Game game)
         unit.Intent = new Intent(IntentKind.Work, null, structure.Area.Corner);
         if (unit.Body.GapTo(structure.Area) > 1 || unit.Walk.IsStepping)
         {
-            Approach(unit, structure.Area);
+            game.Movement.GoBeside(unit, structure.Area);
             return true;
         }
         game.Movement.Stop(unit);
@@ -309,7 +323,9 @@ internal sealed class MonsterBrain(Game game)
         if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
         {
             unit.Effort = 0.0;
-            Approach(unit, area);
+            // 다른 시체에 가려 닿지 않으면 닿는 것부터 치운다.
+            if (!game.Movement.GoBeside(unit, area) && NextItem(unit, collect.Room) is { } nearer)
+                unit.Order = collect with { Item = nearer };
             return true;
         }
         game.Movement.Stop(unit);
@@ -339,9 +355,11 @@ internal sealed class MonsterBrain(Game game)
         _ => false,
     };
 
+    /// <summary>그 방에서 이어서 거둘, 닿을 수 있는 가장 가까운 시체나 조각.</summary>
     private Item? NextItem(Unit unit, Room room) => game.Dungeon.Items
-        .Where(i => i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && i.Kind is ItemKind.Corpse or ItemKind.Salvage && CanCollect(i))
-        .MinBy(i => (unit.Body.GapTo(i.At!.Value), i.Id));
+        .Where(i => i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && CanCollect(i))
+        .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id).Take(NearbyItems)
+        .FirstOrDefault(i => game.Movement.CanReach(unit, PathGoal.Within(new CellRect(i.At!.Value.X, i.At.Value.Y, 1, 1), 1), default));
 
     /// <summary>그 시체를 받아 줄 정제 시설. 이미 오고 있는 시체의 자리는 비워 둔다.</summary>
     internal Structure? FreeRefinery(Item corpse)
@@ -382,7 +400,7 @@ internal sealed class MonsterBrain(Game game)
         unit.Intent = new Intent(IntentKind.Carry, null, area.Corner);
         if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
         {
-            Approach(unit, area);
+            game.Movement.GoBeside(unit, area);
             return true;
         }
         game.Movement.Stop(unit);
@@ -410,6 +428,11 @@ internal sealed class MonsterBrain(Game game)
         // 지킬 자리를 누가 차지했으면 바로 곁에 선다.
         if (unit.Body.GapTo(home.Cell) <= 1 && !game.Dungeon.IsFree(new CellRect(home.Cell, unit.Definition.Size), unit))
             return false;
+        if (home != unit.Post && IsCrowdedOut(unit, home.Cell))
+        {
+            unit.Home = home with { Cell = unit.At };
+            return false;
+        }
         unit.Intent = new Intent(IntentKind.Return, null, home.Cell);
         return game.Movement.Go(unit, PathGoal.Exactly(home.Cell));
     }

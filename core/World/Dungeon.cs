@@ -21,7 +21,9 @@ public sealed class Dungeon
     public Dungeon(FloorDefinition definition, double doorHealth)
     {
         Definition = definition;
-        int cells = definition.Width * definition.Height;
+        Width = definition.Width;
+        Height = definition.Height;
+        int cells = Width * Height;
         _rock = new bool[cells];
         _room = new Room?[cells];
         _door = new Door?[cells];
@@ -49,8 +51,8 @@ public sealed class Dungeon
     }
 
     public FloorDefinition Definition { get; }
-    public int Width => Definition.Width;
-    public int Height => Definition.Height;
+    public int Width { get; }
+    public int Height { get; }
 
     /// <summary>인류가 드나드는 바깥 통로.</summary>
     public Room Hall { get; }
@@ -83,29 +85,67 @@ public sealed class Dungeon
 
     public Structure? StructureAt(Cell cell) => Contains(cell) ? _structure[Index(cell)] : null;
 
+    /// <summary>그 칸에 놓인 물건. 여럿이 쌓였으면 맨 위의 것이다.</summary>
     public Item? ItemAt(Cell cell) => Contains(cell) ? _item[Index(cell)] : null;
+
+    /// <summary>그 칸에 쌓인 물건 모두. 위에서부터다.</summary>
+    public IEnumerable<Item> ItemsAt(Cell cell)
+    {
+        for (var item = ItemAt(cell); item is not null; item = item.Below)
+            yield return item;
+    }
+
+    /// <summary>물건이 막고 있는 그 방의 칸 수.</summary>
+    internal int HeapsIn(Room room) => room.Area.Cells().Count(c => _item[Index(c)] is not null);
 
     public Unit? UnitAt(Cell cell) => Contains(cell) ? _unit[Index(cell)] : null;
 
-    /// <summary>시야와 날아가는 것과 소리를 막는 칸인지.</summary>
+    /// <summary>
+    /// 시야와 소리를 막는 칸인지. 던전 입구는 다른 층으로 이어지는 문이라 안팎이 서로 보이지 않는다.
+    /// </summary>
     public bool BlocksSight(Cell cell)
     {
         if (IsRock(cell))
             return true;
         int index = Index(cell);
-        return _door[index] is { IsShut: true } || _structure[index] is { IsSolid: true, Definition.BlocksSight: true };
+        return _door[index] is { IsShut: true } or { IsPassage: true } || _structure[index] is { IsSolid: true, Definition.BlocksSight: true };
     }
 
-    /// <summary>유닛과 상관없이 지나갈 수 없는 칸인지. 바위, 닫힌 문, 시설, 바닥의 물건이다.</summary>
-    public bool IsBlocked(Cell cell)
+    /// <summary>날아가는 것을 막는 칸인지. 입구는 눈을 가릴 뿐, 그 안에 선 적에게는 맞는다.</summary>
+    public bool StopsShots(Cell cell) => BlocksSight(cell) && DoorAt(cell) is not { IsPassage: true };
+
+    /// <summary>몸이 모서리도 스칠 수 없는 단단한 칸인지. 바위, 닫힌 문, 시설이다.</summary>
+    /// <param name="openDoors">닫힌 문도 열린 것으로 친다</param>
+    public bool IsSolid(Cell cell, bool openDoors = false)
     {
         if (IsRock(cell))
             return true;
         int index = Index(cell);
-        return _door[index] is { IsShut: true }
-            || _structure[index] is { IsSolid: true, Definition.IsWalkable: false }
-            || _item[index] is not null;
+        return (!openDoors && _door[index] is { IsShut: true }) || _structure[index] is { IsSolid: true, Definition.IsWalkable: false };
     }
+
+    public bool IsSolid(CellRect body)
+    {
+        for (int y = body.Y; y < body.Bottom; y++)
+        {
+            for (int x = body.X; x < body.Right; x++)
+            {
+                if (IsSolid(new Cell(x, y)))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>한 줄로만 지나갈 수 있는 칸인지. 양옆이 모두 막혀 있으면 마주 오는 유닛을 비켜 갈 수 없다.</summary>
+    public bool IsNarrow(Cell cell)
+    {
+        bool IsShut(Facing side) => !Contains(cell + side.Step()) || IsBlocked(cell + side.Step());
+        return (IsShut(Facing.North) && IsShut(Facing.South)) || (IsShut(Facing.West) && IsShut(Facing.East));
+    }
+
+    /// <summary>유닛과 상관없이 지나갈 수 없는 칸인지. 단단한 칸과 바닥의 물건이다.</summary>
+    public bool IsBlocked(Cell cell) => IsSolid(cell) || _item[Index(cell)] is not null;
 
     public bool IsBlocked(CellRect body)
     {
@@ -183,24 +223,42 @@ public sealed class Dungeon
     public bool Reaches(CellRect from, CellRect to, int range) => from.GapTo(to) <= range && HasSight(from, to);
 
     /// <summary>
-    /// 방 안의 그 칸들을 막아도 문에서 문으로 다닐 수 있고 시설마다 다가설 수 있는지.
+    /// 방 안의 그 칸들을 막아도 문에서 문으로 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
     /// 시설을 지을 때와 시체를 놓을 때 확인해, 아무도 지나지 못하는 방이 생기지 않게 한다.
     /// </summary>
     /// <param name="needsAccess">막는 그 자리에도 다가설 수 있어야 하는지</param>
     public bool KeepsWay(Room room, CellRect blocked, bool needsAccess = false)
     {
-        bool IsOpen(Cell cell) =>
-            room.Area.Contains(cell) && !blocked.Contains(cell)
-            && _structure[Index(cell)] is not { Definition.IsWalkable: false } && _item[Index(cell)] is null;
-
-        _reached.Clear();
-        _open.Clear();
         var gates = room.Doors.Select(d => d.Threshold(1).Cells().Where(room.Area.Contains).ToList()).ToList();
         if (gates.Count == 0)
             return true;
-        if (gates.Any(gate => !gate.Any(IsOpen)))
+        if (gates.Any(gate => !gate.Any(c => IsOpen(c, room, blocked))))
             return false;
-        var start = gates[0].First(IsOpen);
+        var start = gates[0].First(c => IsOpen(c, room, blocked));
+        Flood(start, room, blocked);
+        bool IsReachable(CellRect area) => area.Grow(1).Cells().Any(_reached.Contains);
+        if (!gates.All(gate => gate.Any(_reached.Contains))
+            || (needsAccess && !IsReachable(blocked))
+            || _structures.Any(s => s.Room == room && !s.Definition.IsWalkable && s.Definition.Kind != StructureKind.Wall && !IsReachable(s.Area)))
+            return false;
+
+        var cutOff = room.Area.Cells().Where(c => _unit[Index(c)] is not null && !blocked.Contains(c) && !_reached.Contains(c)).ToList();
+        if (cutOff.Count == 0)
+            return true;
+        // 그 전부터 갇혀 있던 유닛 때문에 안 된다고 하지는 않는다.
+        Flood(start, room, null);
+        return !cutOff.Any(_reached.Contains);
+    }
+
+    private bool IsOpen(Cell cell, Room room, CellRect? blocked) =>
+        room.Area.Contains(cell) && blocked?.Contains(cell) != true
+        && _structure[Index(cell)] is not { Definition.IsWalkable: false } && _item[Index(cell)] is null;
+
+    /// <summary>방 안에서 그 칸부터 걸어서 닿는 칸을 모두 센다.</summary>
+    private void Flood(Cell start, Room room, CellRect? blocked)
+    {
+        _reached.Clear();
+        _open.Clear();
         _open.Enqueue(start);
         _reached.Add(start);
         while (_open.TryDequeue(out var cell))
@@ -208,14 +266,10 @@ public sealed class Dungeon
             for (var side = Facing.North; side <= Facing.NorthWest; side += 2)
             {
                 var next = cell + side.Step();
-                if (IsOpen(next) && _reached.Add(next))
+                if (IsOpen(next, room, blocked) && _reached.Add(next))
                     _open.Enqueue(next);
             }
         }
-        bool IsReachable(CellRect area) => area.Grow(1).Cells().Any(_reached.Contains);
-        return gates.All(gate => gate.Any(_reached.Contains))
-            && (!needsAccess || IsReachable(blocked))
-            && _structures.All(s => s.Room != room || s.Definition.IsWalkable || s.Definition.Kind == StructureKind.Wall || IsReachable(s.Area));
     }
 
     internal void Add(Structure structure)
@@ -234,13 +288,17 @@ public sealed class Dungeon
         Version++;
     }
 
+    /// <summary>물건을 칸에 놓는다. 이미 다른 물건이 있으면 그 위에 쌓인다.</summary>
     internal void Put(Item item, Cell cell)
     {
         item.At = cell;
         item.ClaimedBy = null;
         _items.Add(item);
-        _item[Index(cell)] = item;
-        Version++;
+        int index = Index(cell);
+        item.Below = _item[index];
+        _item[index] = item;
+        if (item.Below is null)
+            Version++;
     }
 
     internal void Take(Item item)
@@ -249,8 +307,14 @@ public sealed class Dungeon
             return;
         item.At = null;
         _items.Remove(item);
-        _item[Index(cell)] = null;
-        Version++;
+        int index = Index(cell);
+        if (_item[index] == item)
+            _item[index] = item.Below;
+        else
+            ItemsAt(cell).First(i => i.Below == item).Below = item.Below;
+        item.Below = null;
+        if (_item[index] is null)
+            Version++;
     }
 
     internal void Occupy(CellRect body, Unit unit)

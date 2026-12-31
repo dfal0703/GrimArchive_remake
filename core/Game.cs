@@ -32,7 +32,7 @@ public sealed class Game
     public const double StepSeconds = 1.0 / 60.0;
 
     /// <summary>유닛이 다시 생각하는 간격(초).</summary>
-    private const double ThinkInterval = 0.1;
+    internal const double ThinkInterval = 0.1;
 
     /// <summary>둘러보는 간격(초).</summary>
     private const double LookInterval = 0.2;
@@ -198,6 +198,9 @@ public sealed class Game
             return;
         }
         Movement.Step(unit, dt);
+        // 걷다가 함정을 밟고 죽었을 수 있다. 죽은 몸이 다시 낫지 않게 여기서 멈춘다.
+        if (!unit.IsAlive)
+            return;
         unit.Alert = Math.Max(0.0, unit.Alert - dt);
         double pace = unit.Mind?.Squad.Stage == SquadStage.Rest ? 2.0 : 1.0;
         unit.Health = Math.Min(unit.Base.MaxHealth, unit.Health + unit.Base.Regeneration * pace * dt);
@@ -365,18 +368,16 @@ public sealed class Game
     internal void Learn(Unit unit, ExperienceKind kind, string subject) =>
         unit.Mind!.Note(new Experience(++_incident, kind, subject, Humans.Witness.Direct));
 
+    /// <summary>한 번에 한 기를 불러낸다. 이미 정해진 수만큼 있거나 설 자리가 없으면 아무도 나오지 않는다.</summary>
     internal void Summon(Unit master, SummonEffect effect)
     {
         var definition = Data.Unit(effect.Unit);
-        int left = effect.Limit - _units.Count(u => u.IsAlive && u.Summoner == master && u.Definition == definition);
-        for (int i = 0; i < left; i++)
-        {
-            if (NearestFree(master.At + master.Facing.Step(), definition.Size, master.Room) is not { } cell)
-                return;
-            var unit = Spawn(definition, master.Side, cell, master.Facing, master, effect.Seconds > 0.0 ? effect.Seconds : null);
-            foreach (var (enemy, sighting) in master.Awareness.Enemies)
-                unit.Awareness.Note(enemy, sighting.Cell, sighting.Time, sighting.InSight);
-        }
+        if (_units.Count(u => u.IsAlive && u.Summoner == master && u.Definition == definition) >= effect.Limit
+            || NearestFree(master.At + master.Facing.Step(), definition.Size, master.Room) is not { } cell)
+            return;
+        var unit = Spawn(definition, master.Side, cell, master.Facing, master, effect.Seconds > 0.0 ? effect.Seconds : null);
+        foreach (var (enemy, sighting) in master.Awareness.Enemies)
+            unit.Awareness.Note(enemy, sighting.Cell, sighting.Time, sighting.InSight);
         Witness(ExperienceKind.SummonSeen, master.Definition.Id, null, master.At);
     }
 
@@ -440,11 +441,6 @@ public sealed class Game
                     other.Target = null;
             }
             unit.Inside?.Workplace?.Crew.Remove(unit);
-            foreach (var item in Dungeon.Items)
-            {
-                if (item.ClaimedBy == unit)
-                    item.ClaimedBy = null;
-            }
         }
         _units.RemoveAll(u => !u.IsAlive);
     }
@@ -473,8 +469,10 @@ public sealed class Game
 
     /// <summary>방 안에서 그 칸에 가장 가까운, 몸이 들어갈 빈자리.</summary>
     /// <param name="avoid">비워 두어야 하는 자리</param>
-    /// <param name="forItem">물건을 놓을 자리인지. 문 앞과 길목을 막지 않는 칸만 고른다</param>
-    internal Cell? NearestFree(Cell near, CellSize size, Room room, CellRect? avoid = null, bool forItem = false)
+    internal Cell? NearestFree(Cell near, CellSize size, Room room, CellRect? avoid = null) =>
+        Nearest(near, size, room, body => avoid?.Overlaps(body) != true && Dungeon.IsFree(body));
+
+    private static Cell? Nearest(Cell near, CellSize size, Room room, Func<CellRect, bool> fits)
     {
         Cell? best = null;
         float bestDistance = float.MaxValue;
@@ -485,11 +483,8 @@ public sealed class Game
             {
                 var body = new CellRect(new Cell(x, y), size);
                 float distance = Vector2.DistanceSquared(body.Center, center);
-                if (distance >= bestDistance || avoid?.Overlaps(body) == true)
-                    continue;
-                if (forItem ? !CanPutItem(body.Corner, room) : !Dungeon.IsFree(body))
-                    continue;
-                (best, bestDistance) = (body.Corner, distance);
+                if (distance < bestDistance && fits(body))
+                    (best, bestDistance) = (body.Corner, distance);
             }
         }
         return best;
@@ -500,7 +495,20 @@ public sealed class Game
         !Dungeon.IsBlocked(cell) && Dungeon.StructureAt(cell) is null && (Dungeon.UnitAt(cell) is null)
         && !room.Doors.Any(d => d.Threshold(1).Contains(cell)) && Dungeon.KeepsWay(room, new CellRect(cell.X, cell.Y, 1, 1));
 
-    internal void Drop(Item item, Cell cell) => Dungeon.Put(item, cell);
+    /// <summary>
+    /// 물건을 그 칸 가까이에 놓는다. 물건이 방의 일정 몫을 차지했으면 가장 가까운 더미 위에 겹쳐 쌓아, 방이 메워지지 않게 한다.
+    /// </summary>
+    /// <returns>놓을 자리가 없었으면 거짓</returns>
+    internal bool Drop(Item item, Cell near, Room room)
+    {
+        var size = new CellSize(1, 1);
+        bool isCrowded = Dungeon.HeapsIn(room) >= room.Area.Size.Area * Tuning.Economy.HeapShare;
+        var cell = isCrowded ? Nearest(near, size, room, body => Dungeon.ItemAt(body.Corner) is not null) : null;
+        if ((cell ?? Nearest(near, size, room, body => CanPutItem(body.Corner, room))) is not { } spot)
+            return false;
+        Dungeon.Put(item, spot);
+        return true;
+    }
 
     /// <summary>들고 있던 것을 가까운 칸에 모두 내려놓는다. 놓을 자리가 없으면 계속 들고 있는다.</summary>
     internal bool PutDownLoad(Unit unit)
@@ -510,10 +518,9 @@ public sealed class Game
         for (int i = unit.Load.Count - 1; i >= 0; i--)
         {
             var item = unit.Load[i];
-            if (NearestFree(unit.At, new CellSize(1, 1), unit.Room.IsHall ? Dungeon.Rooms[1] : unit.Room, forItem: true) is not { } cell)
+            if (!Drop(item, unit.At, unit.Room.IsHall ? Dungeon.Rooms[1] : unit.Room))
                 break;
             unit.Load.RemoveAt(i);
-            Drop(item, cell);
             Emit(new ItemMoved(item, unit, PickedUp: false));
         }
         Refresh(unit);
@@ -551,9 +558,9 @@ public sealed class Game
             CreateStructure(definition, area, placement.Facing, Dungeon.RoomAt(placement.At)!, Side.Dungeon);
             Emit(new ItemMoved(relic, unit, PickedUp: false));
         }
-        else if (NearestFree(unit.At, new CellSize(1, 1), unit.Room, forItem: true) is { } cell)
+        else
         {
-            Drop(relic, cell);
+            Drop(relic, unit.At, unit.Room);
         }
     }
 
@@ -564,15 +571,13 @@ public sealed class Game
         var cells = unit.Body.Cells().ToList();
         for (int i = 0; i < portions; i++)
         {
-            if (NearestFree(cells[i % cells.Count], new CellSize(1, 1), room, forItem: true) is not { } cell)
-                return;
             Drop(new Item(NextId(), ItemKind.Corpse, Tuning.Humans.Capacity)
             {
                 Of = unit.Definition,
                 Side = unit.Side,
                 Share = 1.0 / portions,
                 Body = unit,
-            }, cell);
+            }, cells[i % cells.Count], room);
         }
     }
 
@@ -654,8 +659,7 @@ public sealed class Game
         if (!structure.IsBuilt || structure.Definition.Kind is StructureKind.Trap or StructureKind.Wall or StructureKind.Relic)
             return;
         double load = structure.Definition.Size is { Width: >= 2, Height: >= 2 } ? 2.0 : 1.0;
-        if (NearestFree(structure.Area.Corner, new CellSize(1, 1), structure.Room, forItem: true) is { } cell)
-            Drop(new Item(NextId(), ItemKind.Salvage, load) { From = structure.Definition }, cell);
+        Drop(new Item(NextId(), ItemKind.Salvage, load) { From = structure.Definition }, structure.Area.Corner, structure.Room);
     }
 
     /// <summary>시설을 닫는다. 안에서 일하던 유닛은 나오고, 만들던 것과 보관하던 것은 치운다.</summary>

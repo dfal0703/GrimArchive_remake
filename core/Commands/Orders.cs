@@ -120,6 +120,7 @@ internal sealed class Orders(Game game)
         unit.Effort = 0.0;
         unit.Alert = 0.0;
         unit.AsideUntil = 0.0;
+        unit.Walk.YieldUntil = 0.0;
         unit.Think = 0.0;
         if (order is not AttackOrder)
             unit.Target = null;

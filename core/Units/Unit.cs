@@ -142,6 +142,10 @@ public sealed class Unit
     /// <summary>플레이어가 내린 명령.</summary>
     public Order? Order { get; internal set; }
 
+    /// <summary>그 물건을 가지러 가는 중인지.</summary>
+    internal bool IsFetching(Item item) =>
+        (Order is CollectOrder collect && collect.Item == item) || (Mind?.Chore is PickUpChore pick && pick.Item == item);
+
     /// <summary>배치모드에서 정한 지킬 자리. 일을 마치면 이리로 돌아온다.</summary>
     public Post? Post { get; internal set; }
 

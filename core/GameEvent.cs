@@ -117,6 +117,9 @@ public sealed record ResourceGained(Vector2 At, Cost Amount) : GameEvent;
 
 public sealed record ItemMoved(Item Item, Unit By, bool PickedUp) : GameEvent;
 
+/// <summary>길을 막던 시체가 짓밟혀 사라졌다.</summary>
+public sealed record ItemRuined(Item Item, Cell At, Unit By) : GameEvent;
+
 public sealed record ResearchFinished(ResearchDefinition Research) : GameEvent;
 
 public sealed record InvasionArrived(int Number, IReadOnlyList<Party> Parties) : GameEvent;

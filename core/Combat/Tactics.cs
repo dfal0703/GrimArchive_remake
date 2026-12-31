@@ -21,6 +21,9 @@ public sealed class Tactics
         { 0.90, 1.00, 1.20, 1.15, 1.30 },
     };
 
+    /// <summary>아군에게 막혀 이만큼 서 있었으면 다른 길을 뚫는다(초).</summary>
+    private const double StuckSeconds = 1.0;
+
     private readonly Game _game;
     private readonly List<(Unit Enemy, double Score)> _candidates = [];
 
@@ -59,6 +62,19 @@ public sealed class Tactics
         tower.Target = target;
         if (target is not null && _game.Fighting.IsReady(tower, 0))
             _game.Fighting.Begin(tower, 0, target);
+    }
+
+    /// <summary>선 자리에서 닿는 적이 있으면 한 번 친다. 다가가지는 않는다.</summary>
+    internal bool FightFromHere(Unit unit)
+    {
+        if (unit.Recovery > 0.0 || unit.Walk.IsStepping
+            || ChooseTarget(unit, null, enemy => InReach(unit, unit.Definition.Basic, enemy)) is not { } target
+            || ChooseAttack(unit, target) is not (>= 0 and int slot))
+            return false;
+        unit.Target = target;
+        unit.Intent = new Intent(IntentKind.Fight, target);
+        _game.Fighting.Begin(unit, slot, target);
+        return true;
     }
 
     // 누구를 노릴까
@@ -149,7 +165,7 @@ public sealed class Tactics
     {
         int range = PreferredRange(unit);
         return _game.Dungeon.Reaches(unit.Body, enemy.Body, range)
-            || _game.Movement.Plan(unit, PathGoal.Within(enemy.Body, range), new Movement.Rules(within)) is not null;
+            || _game.Movement.CanReach(unit, PathGoal.Within(enemy.Body, range), new Movement.Rules(within));
     }
 
     // 어떤 기술로 칠까
@@ -184,8 +200,49 @@ public sealed class Tactics
         }
 
         unit.Intent = new Intent(IntentKind.Chase, target, target.At);
+        if (unit.Mind is { } mind && ClearWay(unit, mind, target))
+            return;
         double haste = unit.Definition.Trait(TraitKind.LightStep) is { } step && !HasEnemyBeside(unit) ? 1.0 + step.Value : 1.0;
         _game.Movement.Go(unit, PathGoal.Within(target.Body, range), new Movement.Rules(within), haste);
+    }
+
+    /// <summary>
+    /// 인류는 아군에게 막혀 싸우러 가지 못하고 있으면, 옆을 막은 시체나 벽을 부수어 새 길을 낸다. 누구의 지시도 기다리지 않는다.
+    /// </summary>
+    private bool ClearWay(Unit unit, HumanMind mind, Unit target)
+    {
+        if (mind.Obstacle is { } old && (unit.Walk.IsStepping || !IsBreakable(old) || !IsBeside(unit, old)))
+            mind.Obstacle = null;
+        if (mind.Obstacle is null && unit.Walk.Blocked > StuckSeconds)
+            mind.Obstacle = FindObstacle(unit, target);
+        if (mind.Obstacle is not { } cell)
+            return false;
+        _game.Movement.Stop(unit);
+        unit.Intent = new Intent(IntentKind.Demolish, target, cell);
+        if (_game.Dungeon.ItemAt(cell) is { } corpse)
+            _game.Demolition.Trample(unit, corpse, Game.ThinkInterval);
+        else if (_game.Dungeon.StructureAt(cell) is { } wall)
+            _game.Demolition.Strike(unit, wall, Game.ThinkInterval);
+        return true;
+    }
+
+    private static bool IsBeside(Unit unit, Cell cell) => unit.Body.GapTo(new CellRect(cell.X, cell.Y, 1, 1)) <= 1;
+
+    private bool IsBreakable(Cell cell) => _game.Dungeon.ItemAt(cell) is { Kind: ItemKind.Corpse }
+        || _game.Dungeon.StructureAt(cell) is { Definition.Kind: StructureKind.Wall };
+
+    /// <summary>맞닿은 칸 가운데, 상대에게 더 가까우면서 부술 수 있는 것이 막은 칸.</summary>
+    private Cell? FindObstacle(Unit unit, Unit target)
+    {
+        Cell? best = null;
+        float nearest = Vector2.DistanceSquared(unit.Body.Center, target.Body.Center);
+        foreach (var cell in unit.Body.Grow(1).Cells())
+        {
+            float distance = Vector2.DistanceSquared(cell.Center, target.Body.Center);
+            if (distance < nearest && IsBreakable(cell))
+                (best, nearest) = (cell, distance);
+        }
+        return best;
     }
 
     /// <summary>안 보이는 적은 마지막으로 본 자리까지 가 보고, 거기 없으면 잊는다.</summary>
@@ -397,10 +454,11 @@ public sealed class Tactics
 
     /// <summary>
     /// 쏘는 유닛은 다음에 쏠 때까지 틈이 있으면, 붙은 적에게서 한 걸음 물러난다. 상대를 놓치는 자리로는 가지 않는다.
+    /// 보스는 제자리를 지킨다. 쫓아다니느라 싸움이 늘어지지 않게 한다.
     /// </summary>
     private bool KeepDistance(Unit unit, Unit target, Room? within, int range)
     {
-        if (!unit.CanMove || unit.Cooldowns[0] < 0.5 || !HasEnemyBeside(unit))
+        if (!unit.CanMove || unit.Definition.Boss || unit.Cooldowns[0] < 0.5 || !HasEnemyBeside(unit))
             return unit.Walk.IsMoving;
         var room = within ?? _game.Dungeon.RoomAt(unit.At);
         Cell? best = null;

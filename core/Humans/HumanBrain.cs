@@ -460,7 +460,7 @@ internal sealed class HumanBrain(Game game)
         .FirstOrDefault();
 
     private bool IsPickable(Unit unit, HumanMind mind, Item item, Room room) =>
-        item.At is { } at && game.Dungeon.RoomAt(at) == room && (item.ClaimedBy is null || item.ClaimedBy == unit || !item.ClaimedBy.IsAlive)
+        item.At is { } at && game.Dungeon.RoomAt(at) == room && (item.ClaimedBy is null || item.ClaimedBy == unit)
         && item.Load <= RoomLeft(unit) + 1e-6 && !mind.GivenUp.Contains(item);
 
     /// <summary>맡은 임무에서 챙길 물건인지. 코어의 잔해는 누구나 챙긴다.</summary>
@@ -596,8 +596,8 @@ internal sealed class HumanBrain(Game game)
                 if (game.Dungeon.IsRock(cell) || !game.Senses.CanSee(unit, cell, range))
                     continue;
                 See(mind, cell);
-                if (game.Dungeon.ItemAt(cell) is { } item)
-                    mind.Items.Add(item);
+                if (game.Dungeon.ItemAt(cell) is not null)
+                    mind.Items.UnionWith(game.Dungeon.ItemsAt(cell));
                 if (game.Dungeon.StructureAt(cell) is { IsSolid: true, Definition.IsTrap: false } structure && mind.Structures.Add(structure))
                     OnFound(unit, mind, structure);
                 if (mind.KnowsTrapAt(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }

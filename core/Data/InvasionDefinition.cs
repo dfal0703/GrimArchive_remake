@@ -23,7 +23,8 @@ public enum MissionKind
 }
 
 /// <summary>던전에 오는 무리의 성격. 누가 오는지와 어떤 임무를 맡는지가 다르다.</summary>
-/// <param name="Weight">위험도가 0일 때와 1000일 때의 뽑힐 비중. 그 사이는 곧은 선으로 잇는다</param>
+/// <param name="CalmWeight">위험도가 0일 때의 뽑힐 비중</param>
+/// <param name="DangerWeight">위험도가 1000일 때의 뽑힐 비중. 그 사이는 곧은 선으로 잇는다</param>
 /// <param name="Sizes">인원별 비중</param>
 /// <param name="Leaders">리더로 올 수 있는 유닛 id별 비중</param>
 /// <param name="Members">나머지 자리에 올 수 있는 유닛 id별 비중</param>

@@ -43,7 +43,9 @@ public sealed record Tuning(
     /// <param name="RefineRatio">시체의 값이 따로 없는 유닛을 정제하면 돌아오는 생산비의 비율</param>
     /// <param name="SalvageRatio">부서진 시설의 조각을 거두면 돌아오는 건설비의 비율</param>
     /// <param name="UpgradeOutput">강화한 시설이 일하는 배율</param>
-    public sealed record EconomyTuning(double Energy, double Shards, double RefineRatio, double SalvageRatio, double UpgradeOutput);
+    /// <param name="HeapShare">물건이 방 넓이의 이만큼을 차지하면 새 물건은 있던 더미 위에 쌓는다(0~1)</param>
+    public sealed record EconomyTuning(
+        double Energy, double Shards, double RefineRatio, double SalvageRatio, double UpgradeOutput, double HeapShare);
 
     /// <param name="RepairCost">다 부서진 시설을 고칠 때의 값. 덜 부서졌으면 그만큼 싸다</param>
     /// <param name="DismantleRefund">허물면 돌려받는 건설비의 비율</param>
@@ -53,13 +55,14 @@ public sealed record Tuning(
     /// <param name="StrikePower">한 명이 문이나 시설을 부수는 빠르기(체력/초)</param>
     /// <param name="DoorHealthReturn">부수던 손이 멈춘 문이 스스로 낫는 빠르기(체력/초)</param>
     /// <param name="DoorHealthDelay">그때까지 기다리는 시간(초)</param>
+    /// <param name="CorpseSeconds">한 명이 길을 막은 시체를 짓밟아 없애는 시간(초)</param>
     public sealed record BuildingTuning(
         double RepairSeconds, int RepairCost,
         double UpgradeSeconds, int UpgradeCost, int UpgradeShards, double UpgradeHealth,
         double DismantleSeconds, double DismantleRefund,
         double DoorHealth, double DoorSeconds, int DoorCost,
         double WidenSeconds, int WidenCost, double WidenHealth,
-        double UnfinishedHealth, double StrikePower, double DoorHealthReturn, double DoorHealthDelay);
+        double UnfinishedHealth, double StrikePower, double DoorHealthReturn, double DoorHealthDelay, double CorpseSeconds);
 
     /// <param name="RestoreSeconds">부서진 코어를 되살리는 시간(초)</param>
     /// <param name="RestoreCost">되살리는 데 드는 생명 에너지</param>

@@ -36,6 +36,15 @@ public sealed class Walk
     /// <summary>앞이 막혀 서 있는 시간(초).</summary>
     public double Blocked { get; internal set; }
 
+    /// <summary>길을 찾지 못한 목표들과, 다시 찾아볼 때.</summary>
+    internal List<(PathGoal Goal, Movement.Rules Rules, int Version, double Until)> DeadEnds { get; } = [];
+
+    /// <summary>찾아 보니 길이 없던 마지막 때.</summary>
+    internal double LostAt { get; set; } = double.NegativeInfinity;
+
+    /// <summary>마주 오는 아군에게 길을 내주고 기다리는 때까지.</summary>
+    internal double YieldUntil { get; set; }
+
     /// <summary>이 걸음을 빠르게 하는 배율. 추격이나 도주에 쓴다.</summary>
     internal double Haste { get; set; } = 1.0;
 

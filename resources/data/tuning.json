@@ -33,7 +33,8 @@
     "shards": 0,                   // 원본
     "refineRatio": 0.2,            // 문서: 자원경제, 생산비의 20%
     "salvageRatio": 0.2,           // 문서: 파티 임무 달성 결과, 건설비의 20%
-    "upgradeOutput": 1.3           // 임시
+    "upgradeOutput": 1.3,          // 임시
+    "heapShare": 0.1               // 임시: 시체를 겹쳐 놓을 수 있다는 것은 행동경로 03, 언제 겹칠지는 새로 정했다
   },
 
   "building": {
@@ -45,7 +46,8 @@
     "widenSeconds": 12, "widenCost": 100, "widenHealth": 1.5,            // 원본
     "unfinishedHealth": 0.1,                                             // 원본
     "strikePower": 20,                                                   // 원본
-    "doorHealthReturn": 10, "doorHealthDelay": 5                         // 원본
+    "doorHealthReturn": 10, "doorHealthDelay": 5,                        // 원본
+    "corpseSeconds": 3                                                   // 임시: 전투 중 길을 막는 시체를 부순다는 것은 리더명령 12-3
   },
 
   "core": {

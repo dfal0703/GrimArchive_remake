@@ -163,7 +163,7 @@ public sealed class Industry
         line.Clear();
         _game.Emit(new UnitProduced(unit, structure));
         if (unit.Side == Side.Wild)
-            unit.Post = new Post(cell, structure.Facing);
+            unit.Home = new Post(cell, structure.Facing);
     }
 
     /// <summary>만든 유닛이 나올 자리. 시설의 앞쪽에서 가까운 빈 칸이다.</summary>

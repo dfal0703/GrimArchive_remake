@@ -171,7 +171,7 @@ public sealed class Fighting
 
             bool lost = !projectile.Target.IsTargetable;
             var cell = new Cell((int)MathF.Floor(projectile.Position.X), (int)MathF.Floor(projectile.Position.Y));
-            if (lost || _game.Dungeon.BlocksSight(cell))
+            if (lost || _game.Dungeon.StopsShots(cell))
             {
                 _projectiles.RemoveAt(i);
                 continue;
@@ -693,15 +693,8 @@ public sealed class Fighting
     {
         if (unit.Definition.Size != ally.Definition.Size || !ally.IsPresent || ally.Walk.IsStepping || unit.Walk.IsStepping)
             return;
-        var (mine, theirs) = (unit.At, ally.At);
-        var (from, to) = (unit.Position, ally.Position);
         Cancel(ally);
-        _game.Movement.Leave(unit);
-        _game.Movement.Leave(ally);
-        _game.Movement.Shift(unit, theirs, 0.2);
-        _game.Movement.Shift(ally, mine, 0.2);
-        unit.Walk.Slide = from;
-        ally.Walk.Slide = to;
+        _game.Movement.Swap(unit, ally, 0.2);
     }
 
     private void Shift(Unit unit, Cell cell, double seconds, StrikeResult? cause)
@@ -776,7 +769,7 @@ public sealed class Fighting
             var cell = new Cell((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y));
             if (unit.Body.Contains(cell))
                 continue;
-            if (_game.Dungeon.BlocksSight(cell))
+            if (_game.Dungeon.StopsShots(cell))
                 break;
             cells.Add(cell);
         }

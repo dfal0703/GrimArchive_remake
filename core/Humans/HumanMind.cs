@@ -78,6 +78,9 @@ public sealed class HumanMind
     /// <summary>싸우느라 내려놓아, 싸움이 끝나면 다시 들 물건들.</summary>
     internal HashSet<Item> Dropped { get; } = [];
 
+    /// <summary>싸우러 가는 길을 막아 부수는 중인 칸.</summary>
+    internal Cell? Obstacle { get; set; }
+
     /// <summary>지금 혼자 하는 일.</summary>
     public Chore? Chore { get; internal set; }
 
