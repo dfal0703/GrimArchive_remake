@@ -20,13 +20,12 @@ internal sealed class Effects(SpriteBank sprites)
 
     private readonly List<Shape> _shapes = [];
     private readonly List<Label> _labels = [];
+    private readonly ParticleSystem _particles = new();
     private readonly Random _random = new(11);
-
-    public ParticleSystem Particles { get; } = new();
 
     public void Update(float dt)
     {
-        Particles.Update(dt);
+        _particles.Update(dt);
         foreach (var shape in _shapes)
             shape.Age += dt;
         _shapes.RemoveAll(s => s.Age >= s.Life);
@@ -42,7 +41,7 @@ internal sealed class Effects(SpriteBank sprites)
             if (shape.Age >= 0f)
                 shape.Draw(shape.Age / shape.Life);
         }
-        Particles.Draw();
+        _particles.Draw();
     }
 
     public void DrawLabels(WorldView camera)
@@ -52,7 +51,7 @@ internal sealed class Effects(SpriteBank sprites)
             float t = label.Age / label.Life;
             var at = camera.ToCanvas(label.At) + new Vector2(label.Drift * t, -46f * Ease.OutCubic(t));
             float pop = label.Age < 0.12f ? 1f + 0.5f * (1f - label.Age / 0.12f) : 1f;
-            float size = label.Size * pop * Math.Clamp(camera.Scale / 72f, 0.6f, 1.4f);
+            float size = label.Size * pop * Math.Clamp(camera.Zoom, 0.6f, 1.4f);
             float alpha = 1f - Ease.InCubic(t);
             Canvas.OutlinedText(label.Text, at - new Vector2(0f, size / 2f), size, label.Color.WithAlpha(alpha), Color.Black.WithAlpha(alpha), TextAlign.Center);
         }
@@ -143,14 +142,14 @@ internal sealed class Effects(SpriteBank sprites)
                 Canvas.Polygon([at - axis * reach, at + side, at + axis * reach, at - side], Color.White.WithAlpha(1f - t));
             }
         });
-        Particles.Burst(at, 4 + (int)(4 * weight), 4.5f + weight, 0.26f, 0.09f, color, ParticleShape.Spark, drag: 5f, direction: direction, spread: 2.2f);
+        _particles.Burst(at, 4 + (int)(4 * weight), 4.5f + weight, 0.26f, 0.09f, color, ParticleShape.Spark, drag: 5f, direction: direction, spread: 2.2f);
     }
 
-    public void Dust(Vector2 at, int count = 4) => Particles.Burst(
-        at, count, 0.9f, 0.45f, 0.2f, Canvas.Rgb(0xb8a894).WithAlpha(0.4f), ParticleShape.Circle, gravity: -0.4f, drag: 3f);
+    public void Dust(Vector2 at, int count = 4) => _particles.Burst(
+        at, count, 0.9f, 0.45f, 0.2f, Canvas.Rgb(0xb8a894).WithAlpha(0.4f), ParticleShape.Circle, drag: 3f, gravity: -0.4f);
 
-    public void Smoke(Vector2 at, int count, Color color, float size = 0.3f) => Particles.Burst(
-        at, count, 1.3f, 0.7f, size, color.WithAlpha(0.6f), ParticleShape.Circle, gravity: -0.7f, drag: 2.4f);
+    public void Smoke(Vector2 at, int count, Color color, float size = 0.3f) => _particles.Burst(
+        at, count, 1.3f, 0.7f, size, color.WithAlpha(0.6f), ParticleShape.Circle, drag: 2.4f, gravity: -0.7f);
 
     /// <summary>원본의 작은 그림 하나가 떠올랐다 사라진다.</summary>
     public void Icon(string name, Vector2 at, Color color, float size = 0.4f, float life = 0.8f, float delay = 0f)
@@ -217,10 +216,10 @@ internal sealed class Effects(SpriteBank sprites)
         Ring(at, radius * 1.4f, Canvas.Rgb(0xffd98a));
         Smoke(at, 10, Canvas.Rgb(0x4a4048), 0.45f);
         foreach (uint hex in (uint[])[0xd05050, 0x5078c8, 0xe0b040, 0x60a060])
-            Particles.Burst(at, 4, 5f, 0.7f, 0.13f, Canvas.Rgb(hex), ParticleShape.Square, gravity: 7f, drag: 1.5f);
+            _particles.Burst(at, 4, 5f, 0.7f, 0.13f, Canvas.Rgb(hex), ParticleShape.Square, drag: 1.5f, gravity: 7f);
     }
 
     /// <summary>부서져 튀는 조각.</summary>
     public void Debris(Vector2 at, Color color, int count = 8) =>
-        Particles.Burst(at, count, 3.2f, 0.55f, 0.13f, color, ParticleShape.Square, gravity: 8f, drag: 1.2f);
+        _particles.Burst(at, count, 3.2f, 0.55f, 0.13f, color, ParticleShape.Square, drag: 1.2f, gravity: 8f);
 }

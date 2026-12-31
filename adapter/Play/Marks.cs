@@ -19,7 +19,7 @@ internal sealed class Marks(Desk desk, Theme theme)
     private readonly Dictionary<Unit, float> _lagging = [];
 
     private Game Game => desk.Game;
-    private float Zoom => Math.Clamp(desk.Camera.Scale / 72f, 0.6f, 1.5f);
+    private float Zoom => Math.Clamp(desk.Camera.Zoom, 0.6f, 1.5f);
 
     public void Update(float dt)
     {

@@ -14,7 +14,6 @@ public sealed record HostSettings(float Volume = 0.8f, bool Fullscreen = false);
 /// <param name="IconPath">창과 작업 표시줄의 아이콘 PNG</param>
 /// <param name="Settings">시작할 때의 설정</param>
 /// <param name="SettingsChanged">설정이 바뀔 때마다 부른다</param>
-/// <param name="WindowSize">처음 여는 창의 크기</param>
 /// <param name="CaptureDirectory">null이 아니면 창을 숨기고 일정 간격으로 화면을 PNG로 저장한다</param>
 /// <param name="CaptureInterval">화면을 저장하는 간격(초)</param>
 /// <param name="MeasuresFrames">창을 숨기고 소리를 죽인 채 쉬지 않고 그려, 프레임마다 걸린 시간을 재고 끝날 때 알린다</param>
@@ -27,7 +26,6 @@ public sealed record HostOptions(
     string IconPath,
     HostSettings Settings,
     Action<HostSettings>? SettingsChanged = null,
-    (int Width, int Height)? WindowSize = null,
     string? CaptureDirectory = null,
     float CaptureInterval = 1f,
     bool MeasuresFrames = false,
@@ -37,6 +35,10 @@ public sealed record HostOptions(
 /// <summary>창을 열고 게임 루프를 돌린다. 장면 전환, 입력, 소리, 캡처를 맡는다.</summary>
 public sealed class GameHost
 {
+    // 처음 여는 창의 크기
+    private const int WindowWidth = 1600;
+    private const int WindowHeight = 900;
+
     private const int CaptureFps = 30;
     private const int MeasureFps = 60;
 
@@ -94,11 +96,10 @@ public sealed class GameHost
 
     private void Loop()
     {
-        var (width, height) = _options.WindowSize ?? (1600, 900);
         Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
         var flags = ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow;
         Raylib.SetConfigFlags(flags | (IsHidden ? ConfigFlags.HiddenWindow : ConfigFlags.VSyncHint));
-        Raylib.InitWindow(width, height, _options.Title);
+        Raylib.InitWindow(WindowWidth, WindowHeight, _options.Title);
         try
         {
             if (File.Exists(_options.IconPath))

@@ -46,7 +46,7 @@ internal sealed class SpeechView
 
     public void Draw(WorldView camera, Func<Figure, bool> isVisible)
     {
-        float zoom = Math.Clamp(camera.Scale / 72f, 0.75f, 1.25f);
+        float zoom = Math.Clamp(camera.Zoom, 0.75f, 1.25f);
         foreach (var bubble in _bubbles.Values.OrderBy(b => b.Line.Rank).ThenBy(b => b.Speaker.Foot.Y))
         {
             if (isVisible(bubble.Speaker))
