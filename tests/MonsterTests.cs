@@ -33,6 +33,18 @@ public class MonsterTests
     }
 
     [Fact]
+    public void 여럿이_들어가_정원을_다_채워도_야생_신호수는_나온다()
+    {
+        var game = new Game(Stage.Data, 1);
+        for (int x = 11; x < 15; x++)
+            game.Put("tumbler", x, 37);
+        game.Put("tumbler", 12, 38);
+        Assert.False(game.Population.CanAdmit(game.Room("workyard"), 1));
+        Assert.True(game.RunUntil(() => game.Units.Any(u => u.Definition.Id == "signalman" && u.Side == Side.Wild), 2.0));
+        Assert.True(game.RunUntil(() => game.Room("workyard").IsCleared, 30.0));
+    }
+
+    [Fact]
     public void 적을_모두_쓰러뜨리면_방을_얻고_시설과_종류가_따라온다()
     {
         var game = new Game(Stage.Data, 1);

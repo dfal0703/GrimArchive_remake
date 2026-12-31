@@ -153,7 +153,8 @@ public sealed class Industry
         if (line.Elapsed < line.Seconds)
             return;
 
-        line.IsStuck = !_game.Population.CanAdmit(structure.Room, line.Current.Population);
+        // 정원은 던전의 유닛에게만 있다. 야생의 시설은 침입자가 방을 가득 메워도 유닛을 내보낸다.
+        line.IsStuck = structure.Owner == Side.Dungeon && !_game.Population.CanAdmit(structure.Room, line.Current.Population);
         if (line.IsStuck || Outlet(structure, line.Current) is not { } cell)
         {
             line.IsStuck = true;
