@@ -197,7 +197,6 @@ internal sealed class MonsterBrain(Game game)
         if (!attack.Target.IsAlive || !attack.Target.IsEnemyOf(unit) || attack.Target.Room.Floor != unit.Room.Floor)
         {
             Settle(unit, new Post(unit.At, unit.Facing));
-            unit.Target = null;
             return false;
         }
         unit.Alert = 0.0;

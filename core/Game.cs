@@ -456,7 +456,9 @@ public sealed class Game
         Emit(new Vanished(unit, at));
     }
 
-    /// <summary>죽거나 떠난 유닛을 명단에서 지운다.</summary>
+    /// <summary>
+    /// 죽거나 떠난 유닛을 명단에서 지운다. 노리던 쪽의 상대는 비우지 않는다. 다음에 생각할 때 상대가 사라진 것을 보고 싸움을 마친다.
+    /// </summary>
     private void Bury()
     {
         foreach (var unit in _units)
@@ -465,11 +467,7 @@ public sealed class Game
                 continue;
             Traps.Forget(unit);
             foreach (var other in _units)
-            {
                 other.Awareness.Forget(unit);
-                if (other.Target == unit)
-                    other.Target = null;
-            }
             unit.Inside?.Workplace?.Crew.Remove(unit);
         }
         _units.RemoveAll(u => !u.IsAlive);
