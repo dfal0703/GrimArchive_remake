@@ -81,8 +81,6 @@ internal sealed class Ui(GameHost host)
     /// <summary>이 네모를 이번 프레임에 눌렀는지.</summary>
     public bool Clicked(Rectangle area) => !IsDrawing && host.Input.Left.Pressed && IsOver(area);
 
-    public bool RightClicked(Rectangle area) => !IsDrawing && host.Input.Right.Pressed && IsOver(area);
-
     /// <summary>이 네모에서 누르기 시작해 아직 누르고 있는지. 네모 밖으로 나가도 이어진다.</summary>
     public bool Dragging(string name, Rectangle area)
     {

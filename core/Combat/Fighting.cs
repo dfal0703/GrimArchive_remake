@@ -1,7 +1,6 @@
 using System.Numerics;
 using Grim.Core.Humans;
 using Grim.Core.Units;
-using Grim.Core.World;
 
 namespace Grim.Core.Combat;
 
@@ -530,7 +529,7 @@ public sealed class Fighting
         if (target.Health <= 0.0)
             _game.Die(target, attacker);
         else
-            _game.OnHurt(target, damage, attacker);
+            _game.OnHurt(target, attacker);
     }
 
     /// <summary>때린 사람이 없는 피해를 준다. 죽었으면 참이다.</summary>

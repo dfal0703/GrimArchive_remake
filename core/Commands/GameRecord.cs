@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Grim.Core.Codex;
-using Grim.Core.Data;
 
 namespace Grim.Core.Commands;
 

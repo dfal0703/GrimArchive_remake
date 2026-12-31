@@ -129,9 +129,6 @@ public sealed class HumanMind
     /// <summary>못 본 곳을 보러 갔는데도 보이지 않은 채 흐른 시간(초).</summary>
     internal double Peering { get; set; }
 
-    /// <summary>같은 말을 되풀이하지 않게, 말한 때를 적어 둔다.</summary>
-    internal Dictionary<SpeechTopic, double> Spoken { get; } = [];
-
     public bool HasSeen(int cell) => Seen[cell];
 
     /// <summary>함정이 있다고 아는 칸인지.</summary>

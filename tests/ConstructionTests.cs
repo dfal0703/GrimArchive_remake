@@ -1,6 +1,5 @@
 using Grim.Core;
 using Grim.Core.Commands;
-using Grim.Core.Data;
 using Grim.Core.Economy;
 using Grim.Core.Geometry;
 using Grim.Core.World;

@@ -57,8 +57,6 @@ public sealed class Briefing(
     public bool Knows(UnitDefinition unit, Insight insight) => UnderstandingOf(unit.Id) >= (double)insight;
 
     public double DangerOf(UnitDefinition unit) => Math.Max(3.0, unit.Danger + danger.GetValueOrDefault(unit.Id));
-
-    public int KnownCells => Seen.Cast<bool>().Count(b => b);
 }
 
 /// <summary>

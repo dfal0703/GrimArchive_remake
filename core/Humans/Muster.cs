@@ -1,5 +1,3 @@
-using Grim.Core.Units;
-
 namespace Grim.Core.Humans;
 
 /// <summary>인류가 던전 밖에서 다음 파티를 짜는 일. 지금까지 쌓인 기록을 보고 정한다.</summary>

@@ -1,5 +1,3 @@
-using Grim.Core.Commands;
-
 namespace Grim.Core.Humans;
 
 /// <summary>정해진 간격으로 오는 침공. 처음 몇 번은 정해진 사람들이, 그 뒤로는 기록을 보고 짠 파티들이 온다.</summary>

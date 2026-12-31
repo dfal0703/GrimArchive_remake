@@ -3,7 +3,6 @@ using Grim.Adapter.Play;
 using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
-using Grim.Core.Humans;
 using Grim.Engine;
 using Raylib_cs;
 

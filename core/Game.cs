@@ -1,6 +1,5 @@
 using System.Numerics;
 using Grim.Core.Combat;
-using Grim.Core.Commands;
 using Grim.Core.Economy;
 using Grim.Core.Humans;
 using Grim.Core.Monsters;
@@ -360,7 +359,7 @@ public sealed class Game
             _people.OnSpotted(unit, mind, other);
     }
 
-    internal void OnHurt(Unit target, double damage, Unit? attacker)
+    internal void OnHurt(Unit target, Unit? attacker)
     {
         if (attacker is null || !attacker.IsAlive || !attacker.IsEnemyOf(target))
             return;

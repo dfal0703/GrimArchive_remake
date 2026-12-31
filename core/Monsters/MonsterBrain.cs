@@ -1,4 +1,3 @@
-using Grim.Core.Combat;
 using Grim.Core.Units;
 using Grim.Core.World;
 

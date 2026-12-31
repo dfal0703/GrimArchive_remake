@@ -1,7 +1,5 @@
 using System.Numerics;
-using Grim.Adapter.UI;
 using Grim.Adapter.View;
-using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Units;

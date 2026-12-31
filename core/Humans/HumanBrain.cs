@@ -139,7 +139,7 @@ internal sealed class HumanBrain(Game game)
         mind.Chore = null;
         var exit = game.Dungeon.Definition.Exit;
         unit.Intent = new Intent(IntentKind.Leave, null, exit.Corner);
-        if (TryLeave(unit) || Travel(unit, new PathGoal(exit, 0, 1, false), WalkHaste(unit, mind), dt))
+        if (TryLeave(unit) || Travel(unit, new PathGoal(exit, 0, 1, false), WalkHaste(mind), dt))
             return;
         if (!Fight(unit, mind, null))
             game.Movement.Stop(unit);
@@ -188,7 +188,7 @@ internal sealed class HumanBrain(Game game)
     }
 
     /// <summary>지도에 적힌 길을 따라 걸을 때 빨라지는 배율.</summary>
-    private static double WalkHaste(Unit unit, HumanMind mind) => 1.0 + mind.Briefing.Perks.Haste;
+    private static double WalkHaste(HumanMind mind) => 1.0 + mind.Briefing.Perks.Haste;
 
     // 문 지나기
 
@@ -242,7 +242,7 @@ internal sealed class HumanBrain(Game game)
         var squad = mind.Squad;
         unit.Intent = new Intent(squad.Stage == SquadStage.Rest ? IntentKind.Rest : IntentKind.Rally, null, mind.Slot);
         if (mind.Slot is { } slot && unit.At != slot
-            && game.Movement.Go(unit, PathGoal.Exactly(slot), new Movement.Rules(squad.Room), WalkHaste(unit, mind)))
+            && game.Movement.Go(unit, PathGoal.Exactly(slot), new Movement.Rules(squad.Room), WalkHaste(mind)))
             return;
         if (unit.Walk.IsMoving)
             return;
@@ -322,7 +322,7 @@ internal sealed class HumanBrain(Game game)
         var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, true);
         if (!game.Movement.IsAt(unit, goal))
         {
-            if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), WalkHaste(unit, mind)))
+            if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), WalkHaste(mind)))
                 return true;
             mind.GivenUp.Add(look.From);
             return false;
@@ -346,7 +346,7 @@ internal sealed class HumanBrain(Game game)
             return true;
         }
         var room = mind.Squad.Stage == SquadStage.Leave ? null : mind.Squad.Room;
-        if (game.Movement.Go(unit, PathGoal.Within(area, 1), new Movement.Rules(room), WalkHaste(unit, mind)))
+        if (game.Movement.Go(unit, PathGoal.Within(area, 1), new Movement.Rules(room), WalkHaste(mind)))
             return false;
         mind.GivenUp.Add(what);
         return null;

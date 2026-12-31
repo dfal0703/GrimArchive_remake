@@ -4,7 +4,6 @@ using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Data;
 using Grim.Core.Humans;
-using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
 

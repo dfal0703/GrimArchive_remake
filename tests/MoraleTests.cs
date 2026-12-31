@@ -2,7 +2,6 @@ using Grim.Core;
 using Grim.Core.Combat;
 using Grim.Core.Data;
 using Grim.Core.Geometry;
-using Grim.Core.Humans;
 using Grim.Core.Units;
 
 namespace Grim.Tests;

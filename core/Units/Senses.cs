@@ -1,5 +1,3 @@
-using Grim.Core.World;
-
 namespace Grim.Core.Units;
 
 /// <summary>들리는 소리의 종류.</summary>

@@ -1,4 +1,3 @@
-using Grim.Adapter.View;
 using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Economy;

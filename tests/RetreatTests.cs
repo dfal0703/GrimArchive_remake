@@ -1,7 +1,6 @@
 using Grim.Core;
 using Grim.Core.Data;
 using Grim.Core.Humans;
-using Grim.Core.Units;
 
 namespace Grim.Tests;
 

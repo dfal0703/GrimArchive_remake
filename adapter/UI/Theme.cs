@@ -8,11 +8,9 @@ namespace Grim.Adapter.UI;
 internal static class Palette
 {
     public static readonly Color Ink = Canvas.Rgb(0x0e0d12);
-    public static readonly Color Stone = Canvas.Rgb(0x201d26);
     public static readonly Color StoneLight = Canvas.Rgb(0x3a3541);
     public static readonly Color Bronze = Canvas.Rgb(0x8c6a35);
     public static readonly Color BronzeLight = Canvas.Rgb(0xe6c27a);
-    public static readonly Color Burgundy = Canvas.Rgb(0x6b2535);
 
     public static readonly Color Text = Canvas.Rgb(0xe8dcc0);
     public static readonly Color Dim = Canvas.Rgb(0xa89c84);

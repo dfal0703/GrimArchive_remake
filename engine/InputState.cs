@@ -25,7 +25,6 @@ public sealed class InputState(InputScript? script)
     public float Wheel { get; private set; }
 
     public bool Shift => Held(KeyboardKey.LeftShift) || Held(KeyboardKey.RightShift);
-    public bool Control => Held(KeyboardKey.LeftControl) || Held(KeyboardKey.RightControl);
 
     public bool Pressed(KeyboardKey key) =>
         script is null ? Raylib.IsKeyPressed(key) : _scriptKeys.Contains(key);

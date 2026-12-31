@@ -1,6 +1,5 @@
 using System.Numerics;
 using Grim.Adapter.Play;
-using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Combat;
 using Grim.Core.Commands;
@@ -566,13 +565,13 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         var refusal = Game.Construction.Check(site, kind);
         var cost = Game.Construction.CostOf(site, kind);
         bool isAble = refusal is null && Game.Treasury.CanAfford(cost);
-        if (!ui.Button(place ?? Take(height), text, isAble, size: 21f, note: () => new Note(text).Add(cost, Game.Treasury).Add(Explain(site, kind)).Add(refusal is { } why ? Words.Of(why) : "", Palette.Danger)))
+        if (!ui.Button(place ?? Take(height), text, isAble, size: 21f, note: () => new Note(text).Add(cost, Game.Treasury).Add(Explain(kind)).Add(refusal is { } why ? Words.Of(why) : "", Palette.Danger)))
             return;
         // 유닛을 골라 두지 않았으므로 가까이에서 쉬는 유닛이 간다.
         desk.Do(new JobCommand(SiteId.Of(site), kind, []));
     }
 
-    private string Explain(IWorkSite site, JobKind kind) => kind switch
+    private string Explain(JobKind kind) => kind switch
     {
         JobKind.Dismantle => "작업을 시작하면 시설이 멈춥니다. 끝나면 비용의 일부를 돌려받습니다.",
         JobKind.WidenDoor => "양쪽으로 한 칸씩 넓어집니다. 큰 유닛이 지나다닐 수 있습니다.",

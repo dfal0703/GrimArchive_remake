@@ -1,9 +1,7 @@
 using System.Numerics;
 using Grim.Adapter.Play;
-using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Data;
-using Grim.Core.Units;
 using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
