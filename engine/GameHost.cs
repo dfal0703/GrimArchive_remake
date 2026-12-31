@@ -154,15 +154,12 @@ public sealed class GameHost
             // 캡처할 때는 저장할 프레임만 그린다. 그리지 않는 프레임은 게임만 앞으로 간다.
             bool shoot = capturing && Elapsed >= nextCapture;
             if (!capturing || shoot)
-                DrawFrame();
+                DrawFrame(shoot ? captureIndex++ : null);
             else
                 Raylib.PollInputEvents();
             log?.NoteDraw();
             if (shoot)
-            {
-                Capture(captureIndex++);
                 nextCapture += _options.CaptureInterval;
-            }
 
             if (_nextScene is { } next)
             {
@@ -187,7 +184,8 @@ public sealed class GameHost
         return new Camera2D(offset, Vector2.Zero, 0f, zoom);
     }
 
-    private void DrawFrame()
+    /// <param name="capture">그린 것을 저장할 번호. null이면 저장하지 않는다</param>
+    private void DrawFrame(int? capture)
     {
         _scene.Prepare();
         Raylib.BeginDrawing();
@@ -196,6 +194,9 @@ public sealed class GameHost
         _scene.Draw();
         Raylib.EndMode2D();
         DrawLetterbox(Canvas.View.Offset);
+        // 화면을 넘기고 나면 그린 것이 버퍼에 남아 있다는 보장이 없으므로 그 전에 저장한다.
+        if (capture is { } index)
+            Capture(index);
         Raylib.EndDrawing();
     }
 
@@ -214,6 +215,7 @@ public sealed class GameHost
 
     private void Capture(int index)
     {
+        Rlgl.DrawRenderBatchActive();
         Directory.CreateDirectory(_options.CaptureDirectory!);
         var image = Raylib.LoadImageFromScreen();
         Raylib.ExportImage(image, Path.Combine(_options.CaptureDirectory!, $"{index:D4}_{Elapsed:000.00}s.png"));
