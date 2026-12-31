@@ -2,7 +2,7 @@
 
     python art/wall/assemble.py [이어 본 모습을 둘 파일]
 
-- objects/block_wall.png: 홀로 선 성벽 한 칸. 건설 카드와 부서진 조각에 쓴다.
+- objects/block_wall.png: 홀로 선 성벽 한 칸. 건설 카드와 정보 창에 쓴다.
 - objects/block_wall_parts.png: 이웃한 성벽과 이어지는 조각들. 가로 13칸은 이어진 모양, 세로 4줄은 블록의 색이다. adapter/View/WallLook.cs가 읽는다.
 
 성벽은 두 단으로 엇갈려 쌓은 앞면과 돌기 달린 윗면, 그 위에 하나씩 솟은 색 블록으로 되어 있다. 아래 칸에도 성벽이 있으면 앞면 대신 윗면이 이어진다.
