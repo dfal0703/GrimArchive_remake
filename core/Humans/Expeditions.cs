@@ -447,7 +447,7 @@ public sealed class Expeditions
     private bool HasCoreWork(Squad squad)
     {
         var core = _game.Core;
-        if (squad.Leader is null || core.Heart.Room != squad.Room || !squad.Members.Any(m => m.Mind!.Structures.Contains(core.Heart)))
+        if (squad.Leader is null || core.Heart.Room != squad.Room || !squad.Members.Any(m => core.IsKnownTo(m.Mind!)))
             return false;
         return core.IsVulnerable
             || (squad.Party.Mission == MissionKind.Occupy && core is { State: CoreState.Broken, IsRestoring: false }
@@ -569,10 +569,11 @@ public sealed class Expeditions
         if (room.IsCoreRoom && squad.Leader is not null && !squad.Visited.Contains(room)
             && (mission == MissionKind.Occupy || mind.Briefing.Investigated.Contains(_game.Core.Heart.Definition.Id)))
             return CoreInterest;
-        if (mission is MissionKind.Explore or MissionKind.Hide)
-            return room.Area.Cells().Count(c => !HumanBrain.IsSeen(squad, _game.Dungeon.Index(c))) * UnseenInterest;
+        // 일을 마친 방에는 다시 가지 않는다. 시설에 가려 끝내 못 본 칸이 남아 있어도 그 때문에 되돌아오지 않는다.
         if (squad.Visited.Contains(room))
             return 0.0;
+        if (mission is MissionKind.Explore or MissionKind.Hide)
+            return room.Area.Cells().Count(c => !HumanBrain.IsSeen(squad, _game.Dungeon.Index(c))) * UnseenInterest;
         double danger = mind.MonstersIn(room).Sum(mind.Briefing.DangerOf);
         return mission switch
         {

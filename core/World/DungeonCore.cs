@@ -1,4 +1,5 @@
 using Grim.Core.Commands;
+using Grim.Core.Humans;
 using Grim.Core.Units;
 
 namespace Grim.Core.World;
@@ -41,6 +42,9 @@ public sealed class DungeonCore
 
     /// <summary>인류가 부술 수 있는 상태인지.</summary>
     public bool IsVulnerable => WasActivated && (State == CoreState.Active || IsRestoring);
+
+    /// <summary>코어의 자리를 아는 사람인지. 이번에 제 눈으로 보지 않았어도, 떠날 때 받은 지도에 있으면 안다.</summary>
+    internal bool IsKnownTo(HumanMind mind) => mind.HasSeen(_game.Dungeon.Index(Heart.Area.Corner));
 
     /// <summary>지금 완전히 활성화할 수 없는 까닭.</summary>
     public Refusal? CheckActivate() =>

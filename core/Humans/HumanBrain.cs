@@ -542,7 +542,7 @@ internal sealed class HumanBrain(Game game)
         var squad = mind.Squad;
         var core = game.Core;
         var heart = core.Heart;
-        if (squad.Leader is not { } leader || heart.Room != squad.Room || !mind.Structures.Contains(heart))
+        if (squad.Leader is not { } leader || heart.Room != squad.Room || !core.IsKnownTo(mind))
             return false;
 
         if (core.State == CoreState.Broken && !core.IsRestoring)
