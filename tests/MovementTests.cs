@@ -1,0 +1,176 @@
+using Grim.Core;
+using Grim.Core.Commands;
+using Grim.Core.Data;
+using Grim.Core.Geometry;
+using Grim.Core.Units;
+using Grim.Core.World;
+
+namespace Grim.Tests;
+
+/// <summary>걷고, 비켜서고, 자리를 잡는 일.</summary>
+public class MovementTests
+{
+    [Fact]
+    public void 누른_칸으로_걸어가_그_자리를_지킨다()
+    {
+        var game = Stage.Empty();
+        var unit = game.Put("tumbler", 10, 44);
+        Assert.Null(game.Do(new MoveCommand([unit.Id], new Cell(14, 41))));
+        Assert.True(game.RunUntil(() => unit.Order is null, 10.0));
+        Assert.Equal(new Cell(14, 41), unit.At);
+        game.Run(5.0);
+        Assert.Equal(new Cell(14, 41), unit.At);
+    }
+
+    [Fact]
+    public void 닫힌_문_너머로는_까닭을_알리고_보내지_않는다()
+    {
+        var game = Stage.Empty();
+        var unit = game.Put("tumbler", 12, 42);
+        var inside = new Cell(12, 36);
+        Assert.Equal(Refusal.DoorShut, game.Do(new MoveCommand([unit.Id], inside)));
+        Assert.Null(unit.Order);
+        Assert.Null(game.Do(new DoorCommand(FirstDoor(game).Id, true)));
+        Assert.Null(game.Do(new MoveCommand([unit.Id], inside)));
+        Assert.True(game.RunUntil(() => unit.At == inside && !unit.Walk.IsStepping, 10.0));
+    }
+
+    [Fact]
+    public void 방의_정원을_넘겨_보내면_아무도_가지_않는다()
+    {
+        var game = Stage.Empty();
+        game.Do(new DoorCommand(FirstDoor(game).Id, true));
+        for (int i = 0; i < 4; i++)
+            game.Put("tumbler", 10 + i, 36);
+        int[] two = [game.Put("tumbler", 12, 42).Id, game.Put("tumbler", 13, 42).Id];
+        Assert.Equal(Refusal.RoomFull, game.Do(new MoveCommand(two, new Cell(12, 37))));
+        Assert.All(two, id => Assert.Null(game.FindUnit(id)!.Order));
+        Assert.Null(game.Do(new MoveCommand([two[0]], new Cell(12, 37))));
+        // 이미 정원만큼 가고 있으면 더 보낼 수 없다.
+        Assert.Equal(Refusal.RoomFull, game.Do(new MoveCommand([two[1]], new Cell(12, 37))));
+    }
+
+    [Fact]
+    public void 좁은_길에서_마주친_두_유닛이_서로_지나간다()
+    {
+        var game = Stage.Empty();
+        // 방 한가운데에 위아래가 벽인 한 줄짜리 길을 만든다.
+        var wall = game.Data.Structure("block_wall");
+        for (int x = 10; x <= 13; x++)
+        {
+            foreach (int y in new[] { 40, 41, 42, 44, 45 })
+            {
+                if (game.Dungeon.IsFree(Stage.At(x, y)))
+                    game.CreateStructure(wall, Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+            }
+        }
+        var left = game.Put("tumbler", 9, 43);
+        var right = game.Put("tumbler", 14, 43);
+        Assert.Null(game.Do(new MoveCommand([left.Id], new Cell(14, 44))));
+        Assert.Null(game.Do(new MoveCommand([right.Id], new Cell(9, 44))));
+        Assert.True(game.RunUntil(() => left.At == new Cell(14, 44) && right.At == new Cell(9, 44), 30.0), $"{left.At} {right.At}");
+    }
+
+    [Fact]
+    public void 한데_몰려_다녀도_몸이_겹치지_않는다()
+    {
+        var game = Stage.Empty(7);
+        var units = new List<Unit>();
+        for (int i = 0; i < 11; i++)
+            units.Add(game.Put(i % 3 == 0 ? "ambulance" : "tumbler", 18 + i, 23));
+        var dice = new Dice(3);
+        for (int i = 0; i < 60 * 40; i++)
+        {
+            if (i % 40 == 0)
+            {
+                var group = units.Where(_ => dice.Chance(40.0)).Select(u => u.Id).ToArray();
+                game.Do(new MoveCommand(group, new Cell(17 + dice.Below(14), 10 + dice.Below(14))));
+            }
+            game.Step();
+            AssertApart(game);
+        }
+    }
+
+    [Fact]
+    public void 자리가_찬_칸을_누르면_가장_가까운_빈자리로_간다()
+    {
+        var game = Stage.Empty();
+        game.Put("tumbler", 13, 42).Freeze();
+        var unit = game.Put("tumbler", 10, 44);
+        Assert.Null(game.Do(new MoveCommand([unit.Id], new Cell(13, 42))));
+        Assert.True(game.RunUntil(() => unit.Order is null, 10.0));
+        Assert.Equal(1, unit.Body.GapTo(new Cell(13, 42)));
+    }
+
+    [Fact]
+    public void 물건은_문_앞을_비우고_길을_남겨_놓는다()
+    {
+        var game = Stage.Empty();
+        var room = game.Room("start");
+        for (int i = 0; i < 12; i++)
+            Assert.True(game.Drop(Corpse(game), new Cell(12, 40), room));
+        Assert.DoesNotContain(game.Dungeon.Items, i => room.Doors.Any(d => d.Threshold(1).Contains(i.At!.Value)));
+        var walker = game.Put("tumbler", 9, 43);
+        Assert.NotNull(game.Movement.Plan(walker, PathGoal.Exactly(new Cell(12, 40))));
+    }
+
+    [Fact]
+    public void 시체가_방의_십분의_일을_차지하면_더미_위에_겹쳐_쌓는다()
+    {
+        var game = Stage.Empty();
+        var room = game.Room("start");
+        for (int i = 0; i < 9; i++)
+            game.Drop(Corpse(game), new Cell(12, 43), room);
+        int cells = game.Dungeon.Items.Select(i => i.At).Distinct().Count();
+        Assert.Equal(4, cells);
+        Assert.Equal(9, game.Dungeon.Items.Count);
+    }
+
+    [Fact]
+    public void 자리를_맞바꾸다_함정에_밀려나도_몸이_겹치지_않는다()
+    {
+        // 앞서 옮긴 쪽이 깜짝 상자에 밀려 제자리로 돌아온 뒤, 남은 쪽이 그 칸에 놓이던 결함이다.
+        var game = Stage.Empty();
+        var box = game.Data.Structure("trap_box");
+        game.CreateStructure(box, Stage.At(12, 43), Facing.West, game.Room("start"), Side.Dungeon);
+        var party = game.Send(MissionKind.Hide, ("squire", 11, 43), ("novice_swordsman", 13, 45));
+        var (knight, mate) = (party[0].Freeze(), party[1].Freeze());
+        // 함정이 있는 칸의 동료와 자리를 바꾼다.
+        game.Dungeon.Release(mate.Body, mate);
+        mate.At = new Cell(12, 43);
+        game.Dungeon.Occupy(mate.Body, mate);
+        game.Movement.Swap(knight, mate, 0.2);
+        AssertApart(game);
+    }
+
+    [Fact]
+    public void 걷다가_함정에_쓰러진_유닛은_다시_일어나지_않는다()
+    {
+        var game = Stage.Empty();
+        var lego = game.Data.Structure("trap_lego");
+        game.CreateStructure(lego, Stage.At(12, 43), Facing.South, game.Room("start"), Side.Dungeon);
+        var unit = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 11, 43))[0].Freeze();
+        unit.Health = 1.0;
+        game.Movement.Go(unit, PathGoal.Exactly(new Cell(13, 43)), new Movement.Rules(Blind: true));
+        Assert.True(game.RunUntil(() => !unit.IsAlive, 5.0));
+        game.Run(1.0);
+        Assert.False(unit.IsAlive);
+        Assert.DoesNotContain(unit, game.Units);
+    }
+
+    internal static void AssertApart(Game game)
+    {
+        foreach (var unit in game.Units)
+        {
+            if (!unit.IsPresent || unit.Inside is not null)
+                continue;
+            foreach (var cell in unit.Body.Cells())
+                Assert.True(game.Dungeon.UnitAt(cell) == unit, $"{game.Time:0.0}초 {cell}: {unit}의 자리에 {game.Dungeon.UnitAt(cell)?.ToString() ?? "아무도 없다"}");
+        }
+    }
+
+    private static Door FirstDoor(Game game) => game.Dungeon.Doors.First(d => !d.IsPassage);
+
+    private static Item Corpse(Game game) =>
+        new(game.NextId(), ItemKind.Corpse, 3.0) { Of = game.Data.Unit("tumbler"), Side = Side.Wild };
+}

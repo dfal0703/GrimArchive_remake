@@ -8,6 +8,9 @@ public sealed class Dice(ulong seed)
 {
     private ulong _state = seed;
 
+    /// <summary>지금까지 몇 번 굴렸는지를 담은 값. 두 판이 똑같이 흘렀는지 견줄 때 쓴다.</summary>
+    internal ulong State => _state;
+
     /// <summary>0 이상 1 미만.</summary>
     public double Next()
     {

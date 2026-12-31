@@ -115,7 +115,7 @@ public sealed class Laboratory
         }
     }
 
-    private void Finish(ResearchDefinition research)
+    internal void Finish(ResearchDefinition research)
     {
         _finished.Add(research.Id);
         _game.Emit(new ResearchFinished(research));

@@ -3,6 +3,7 @@
 // 비중의 숫자는 기획이 정하지 않아 원본 게임이 쓰던 값을 빌린 자리표시자다.
 // 간격(원본 60초)과 위험도에 따른 파티 수는 이 게임에 맞춰 돌려 보며 새로 정한 임시 값이다.
 //
+// 리더는 기본 통솔력이 10 이상인 유닛만 맡는다(파티 구성 v0.9).
 // 흑마술 결사는 문서가 임무 비중과 병종을 검토 중으로 남겨 두어 아직 오지 않는다.
 // 영지 병력·도적·모험가·용병단의 병종 가운데 문서에 능력이 적힌 것이 1~5차의 병종뿐이라, 같은 집단의 병종을 그대로 쓴다.
 {
@@ -21,7 +22,7 @@
     {
       "id": "adventurers", "name": "모험가", "calmWeight": 5, "dangerWeight": 2,
       "sizes": { "2": 4, "3": 3, "4": 2 },
-      "leaders": { "shieldbearer": 3, "novice_swordsman": 1 },
+      "leaders": { "shieldbearer": 1 },
       "members": { "novice_swordsman": 4, "novice_archer": 3, "shieldbearer": 1, "squire": 1, "healer_mercenary": 1 },
       "missions": { "explore": 4, "salvage": 1, "hunt": 2, "huntKind": 1 }
     },
@@ -35,7 +36,7 @@
     {
       "id": "mercenaries", "name": "용병단", "calmWeight": 1, "dangerWeight": 4,
       "sizes": { "4": 3, "5": 2, "6": 1 },
-      "leaders": { "scimitar_mercenary": 2, "crossbow_mercenary": 1 },
+      "leaders": { "scimitar_mercenary": 1 },
       "members": { "scimitar_mercenary": 3, "crossbow_mercenary": 3, "healer_mercenary": 2, "clubman": 2 },
       "missions": { "explore": 1, "salvage": 4, "hunt": 2, "huntKind": 2 }
     },

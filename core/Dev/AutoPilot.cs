@@ -24,6 +24,9 @@ public sealed class AutoPilot
     /// <summary>쳐들어간 무리가 남은 적의 이만큼도 안 되면 물러난다.</summary>
     private const double RetreatMargin = 0.6;
 
+    /// <summary>지키는 무리가 들어온 적의 이만큼은 되면, 나머지는 돌아오지 않는다.</summary>
+    private const double GuardMargin = 0.9;
+
     /// <summary>다음 침공이 이만큼 남았으면 지키는 무리도 함께 쳐들어간다(초).</summary>
     private const double LongQuiet = 50.0;
 
@@ -32,6 +35,9 @@ public sealed class AutoPilot
 
     /// <summary>보스는 부하를 불러내므로 보이는 것보다 세게 친다.</summary>
     private const double BossScale = 3.8;
+
+    /// <summary>생명 에너지가 이만큼 쌓이면 자원 시설의 일꾼을 뺀다.</summary>
+    private const double PlentyEnergy = 1500.0;
 
     /// <summary>쳐들어가려면 평균 체력이 이만큼은 되어야 한다.</summary>
     private const double ReadyHealth = 0.75;
@@ -78,17 +84,27 @@ public sealed class AutoPilot
             _guardsMarch = false;
         else if (quiet > LongQuiet)
             _guardsMarch = true;
-        if (raiders.Any(r => r.Room.IsCleared && !r.Room.IsHall))
+        var intruders = raiders.Where(r => r.Room.IsCleared && !r.Room.IsHall).ToList();
+        if (intruders.Count > 0)
         {
-            _target = null;
-            Defend(raiders);
-            return;
+            // 지키는 무리로 막을 만하거나 이미 쳐들어간 뒤면, 나머지는 하던 공격을 잇는다. 아니면 모두 돌아와 막는다.
+            bool isHeld = _guards.Sum(Power) >= intruders.Sum(Power) * GuardMargin;
+            if (!isHeld && _target is not { IsCleared: false })
+            {
+                Defend(intruders, Mine());
+                return;
+            }
+            Defend(intruders, _guards);
+            Advance();
+            if (!isHeld)
+                return;
         }
-        if (!_guardsMarch)
-            Send(_guards.Where(u => !IsBusy(u)), Entry);
-        Advance();
-        if (raiders.Count > 0)
-            return;
+        else
+        {
+            if (!_guardsMarch)
+                Send(_guards.Where(u => !IsBusy(u)), Entry);
+            Advance();
+        }
         Staff();
         Build();
         Tidy();
@@ -118,9 +134,9 @@ public sealed class AutoPilot
 
     private static Room Heading(Unit unit) => (unit.Order as MoveOrder)?.Room ?? unit.Room;
 
-    /// <summary>그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 친다.</summary>
+    /// <summary>그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 치고, 불려 나온 부하는 보스의 몫에 이미 들어 있다.</summary>
     private double Strength(Room room) => _game.Units
-        .Where(u => u.Side == Side.Wild && u.Room == room && _game.Territory.CanSee(u))
+        .Where(u => u is { Side: Side.Wild, Summoner: null } && u.Room == room && _game.Territory.CanSee(u))
         .Sum(u => Power(u) * (u.Definition.Boss ? BossScale : u.Definition.Structure ? 0.6 : 1.0));
 
     private static Cell Middle(Room room) => new(room.Area.X + room.Area.Width / 2, room.Area.Y + room.Area.Height / 2);
@@ -216,10 +232,17 @@ public sealed class AutoPilot
             if (place is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true }
                 || (place.Definition.Kind == StructureKind.Research && place.Queue.Count == 0))
                 continue;
-            int hands = Mine().Count(u => u.Order is WorkOrder order && order.Structure == place);
+            var crew = Mine().Where(u => u.Order is WorkOrder order && order.Structure == place).ToList();
+            if (place.Definition.Kind == StructureKind.Resource && _game.Treasury.Available.Energy > PlentyEnergy)
+            {
+                // 쓸 만큼 쌓였으면 일꾼도 싸움에 보탠다.
+                if (crew.Count > 0)
+                    _give(new StopCommand([.. crew.Select(u => u.Id)]));
+                continue;
+            }
             // 일꾼도 정원을 차지하므로, 여러 시설에 한 명씩 나눠 넣는 편이 낫다.
             int wanted = Math.Min(workplace.Capacity, Mine().Count() switch { < 3 => 0, < 16 => 1, _ => 2 });
-            if (hands < wanted && Spare(place.Area) is { } worker)
+            if (crew.Count < wanted && Spare(place.Area) is { } worker)
                 _give(new WorkCommand([worker.Id], place.Id));
         }
     }
@@ -336,11 +359,11 @@ public sealed class AutoPilot
     }
 
     /// <summary>가장 깊이 들어온 적을 막는다. 힘이 모자라면 그 안쪽 방에 모여서 맞는다.</summary>
-    private void Defend(List<Unit> raiders)
+    private void Defend(List<Unit> intruders, IEnumerable<Unit> defenders)
     {
-        var front = raiders.Select(r => r.Room).Where(r => r.IsCleared && !r.IsHall).MaxBy(r => r.Index)!;
-        var hands = Mine().Where(u => !IsBusy(u)).ToList();
-        double theirs = raiders.Where(r => r.Room == front).Sum(Power);
+        var front = intruders.Select(r => r.Room).MaxBy(r => r.Index)!;
+        var hands = defenders.Where(u => !IsBusy(u)).ToList();
+        double theirs = intruders.Where(r => r.Room == front).Sum(Power);
         double ours = hands.OrderByDescending(Power).Take(front.Definition.Capacity).Sum(Power);
         var behind = _game.Dungeon.Rooms.Where(r => r.IsCleared && r.Index > front.Index).MinBy(r => r.Index) ?? front;
         if (ours >= theirs * 0.7 || hands.Any(u => u.Room == front))

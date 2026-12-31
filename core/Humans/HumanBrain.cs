@@ -159,12 +159,14 @@ internal sealed class HumanBrain(Game game)
         return true;
     }
 
-    /// <summary>그리로 간다. 닫힌 문이 길을 막으면 부순다. 갈 수 없으면 거짓이다.</summary>
+    /// <summary>
+    /// 그리로 간다. 아는 길이 막혔으면 못 본 칸도 더듬어 가고, 닫힌 문이 길을 막으면 부순다. 갈 수 없으면 거짓이다.
+    /// </summary>
     private bool Travel(Unit unit, PathGoal goal, double haste, double dt)
     {
-        if (game.Movement.Go(unit, goal, default, haste))
+        if (game.Movement.Go(unit, goal, default, haste) || game.Movement.Go(unit, goal, new Movement.Rules(Blind: true), haste))
             return true;
-        if (game.Movement.Plan(unit, goal, new Movement.Rules(OpenDoors: true)) is not { } path
+        if (game.Movement.Plan(unit, goal, new Movement.Rules(OpenDoors: true, Blind: true)) is not { } path
             || path.Select(game.Dungeon.DoorAt).FirstOrDefault(d => d is { IsShut: true }) is not { } door)
             return false;
         StrikeAt(unit, door, door.Area, null, haste, dt);

@@ -67,7 +67,7 @@ public static class CombatMath
 
     /// <summary>막고 난 피해. 3.4</summary>
     public static double GuardedDamage(double damage, double guardChance) =>
-        Math.Max(1.0, Math.Floor(damage * (1.0 - Math.Clamp(guardChance / 100.0, 0.01, 1.0))));
+        Math.Max(1.0, Drop(damage * (1.0 - Math.Clamp(guardChance / 100.0, 0.01, 1.0))));
 
     /// <summary>알아차린 뒤 피해가 들어올 때까지 물러설 수 있는 거리(칸). 3.5</summary>
     /// <param name="leeway">남은 시간에서 반응 시간을 뺀 값(초)</param>
@@ -97,10 +97,13 @@ public static class CombatMath
 
     /// <summary>방어력만 뺀 피해. 4</summary>
     public static double RawDamage(double power, double coefficient, double defense) =>
-        Math.Max(1.0, Math.Floor(power * coefficient - defense));
+        Math.Max(1.0, Drop(power * coefficient - defense));
 
     /// <summary>배율을 모두 곱한 뒤 한 번만 버린다. 4</summary>
-    public static double ScaledDamage(double raw, double scale) => Math.Max(1.0, Math.Floor(raw * scale));
+    public static double ScaledDamage(double raw, double scale) => Math.Max(1.0, Drop(raw * scale));
+
+    /// <summary>소수점 아래를 버린다. 딱 떨어져야 할 45가 44.999…로 셈되어 44가 되지 않게 한다.</summary>
+    private static double Drop(double value) => Math.Floor(value + 1e-9);
 
     /// <summary>피격으로 흔들리는 정신력. 단계 보정을 하기 전의 값이다. 6</summary>
     /// <param name="before">맞기 전의 체력 비율</param>
@@ -109,9 +112,9 @@ public static class CombatMath
     public static double MoraleDamage(double damage, double maxHealth, bool critical, double lowest, double after)
     {
         double share = damage / maxHealth * 100.0;
-        double loss = Math.Floor(share);
+        double loss = Drop(share);
         if (critical)
-            loss += Math.Max(1.0, Math.Floor(loss * 0.25));
+            loss += Math.Max(1.0, Drop(loss * 0.25));
         if (lowest > 0.70 && after <= 0.70)
             loss += 2.0;
         if (lowest > 0.40 && after <= 0.40)

@@ -55,7 +55,8 @@ public class DataTests
     [Fact]
     public void 리더로_오는_유닛은_기본_통솔력이_10_이상이다()
     {
-        var leaders = Data.Invasions.Opening.Where(p => p.HasLeader).Append(Data.Invasions.Occupiers).Select(p => p.Members[0]);
+        var leaders = Data.Invasions.Opening.Where(p => p.HasLeader).Append(Data.Invasions.Occupiers).Select(p => p.Members[0])
+            .Concat(Data.Invasions.Concepts.SelectMany(c => c.Leaders.Keys));
         Assert.All(leaders, id => Assert.True(Data.Unit(id).Stats.Leadership >= 10.0, id));
     }
 

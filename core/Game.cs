@@ -188,6 +188,34 @@ public sealed class Game
         }
     }
 
+    /// <summary>지금 모습을 줄인 값. 같은 씨앗과 같은 명령으로 돌린 두 판이라면 같다.</summary>
+    public ulong Digest()
+    {
+        ulong hash = 14695981039346656037UL;
+        void Add(ulong value) => hash = (hash ^ value) * 1099511628211UL;
+        void AddNumber(double value) => Add((ulong)BitConverter.DoubleToInt64Bits(value));
+
+        Add((ulong)Steps);
+        Add(Dice.State);
+        AddNumber(Treasury.Stock.Energy);
+        AddNumber(Treasury.Stock.Shards);
+        foreach (var unit in _units)
+        {
+            Add((ulong)unit.Id);
+            Add((ulong)Dungeon.Index(unit.At));
+            AddNumber(unit.Health);
+            AddNumber(unit.Mana);
+            AddNumber(unit.Morale);
+        }
+        foreach (var structure in Dungeon.Structures)
+        {
+            Add((ulong)structure.Id);
+            AddNumber(structure.Health);
+        }
+        Add((ulong)Dungeon.Items.Count);
+        return hash;
+    }
+
     private void StepBody(Unit unit, double dt)
     {
         if (!unit.IsAlive)
