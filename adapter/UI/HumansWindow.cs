@@ -3,6 +3,7 @@ using Grim.Adapter.Play;
 using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
+using Grim.Core.Humans;
 using Grim.Engine;
 using Raylib_cs;
 
@@ -27,7 +28,7 @@ internal sealed class HumansWindow(Desk desk, Ui ui)
         (Page.Disruption, "인류 방해", HumanInsight.DelayRaid),
     ];
 
-    private readonly Fieldbook _fieldbook = new(ui, desk.Data, desk.Context.FieldTexts);
+    private readonly Fieldbook _fieldbook = new(desk, ui);
     private readonly HumanMap _map = new(desk, ui);
     private Page _page;
 
@@ -60,10 +61,7 @@ internal sealed class HumansWindow(Desk desk, Ui ui)
         switch (_page)
         {
             case Page.Fieldbook:
-                var archive = Game.Archive;
-                _fieldbook.Run(body, subject => archive.IsRegistered(subject)
-                    ? new Core.Codex.FieldEntry(archive.IsNamed(subject), archive.PagesOf(subject))
-                    : null);
+                _fieldbook.Run(body);
                 break;
             case Page.Map:
                 _map.Run(body);
@@ -143,23 +141,26 @@ internal sealed class HumansWindow(Desk desk, Ui ui)
     }
 }
 
-/// <summary>인류의 야전도감. 게임 안에서는 이번 판의 기록을, 타이틀에서는 지난 판들의 기록을 보여 준다.</summary>
-internal sealed class Fieldbook(Ui ui, GameData data, IReadOnlyDictionary<string, FieldText> texts)
+/// <summary>인류의 야전도감. 살아 돌아간 사람이 전한 것만 실린다.</summary>
+internal sealed class Fieldbook(Desk desk, Ui ui)
 {
     private readonly Scroll _list = new();
     private readonly Scroll _body = new();
     private string? _chosen;
 
-    /// <param name="find">실린 것이면 그 쪽의 상태, 아니면 null</param>
-    public void Run(Rectangle area, Func<string, Core.Codex.FieldEntry?> find)
+    private GameData Data => desk.Data;
+    private HumanArchive Archive => desk.Game.Archive;
+    private IReadOnlyDictionary<string, FieldText> Texts => desk.Context.FieldTexts;
+
+    public void Run(Rectangle area)
     {
         var groups = new (string Name, IEnumerable<string> Subjects)[]
         {
-            ("몬스터", data.Units.Values.Where(u => u is { Side: Side.Wild, Structure: false }).Select(u => u.Id)),
-            ("함정", data.Structures.Values.Where(s => s.IsTrap).Select(s => s.Id)),
-            ("시설", data.Units.Values.Where(u => u.Structure).Select(u => u.Id).Concat(data.Structures.Values.Where(s => !s.IsTrap).Select(s => s.Id))),
+            ("몬스터", Data.Units.Values.Where(u => u is { Side: Side.Wild, Structure: false }).Select(u => u.Id)),
+            ("함정", Data.Structures.Values.Where(s => s.IsTrap).Select(s => s.Id)),
+            ("시설", Data.Units.Values.Where(u => u.Structure).Select(u => u.Id).Concat(Data.Structures.Values.Where(s => !s.IsTrap).Select(s => s.Id))),
         }
-        .Select(g => (g.Name, Entries: g.Subjects.Where(s => texts.ContainsKey(s) && find(s) is not null).ToList()))
+        .Select(g => (g.Name, Entries: g.Subjects.Where(s => Texts.ContainsKey(s) && Archive.IsRegistered(s)).ToList()))
         .Where(g => g.Entries.Count > 0).ToList();
         if (groups.Count == 0)
         {
@@ -191,26 +192,26 @@ internal sealed class Fieldbook(Ui ui, GameData data, IReadOnlyDictionary<string
                     _body.Offset = 0f;
                 }
                 Picture(subject, new Rectangle(row.X + 6f, row.Y + 4f, 48f, 48f));
-                ui.Label(new Rectangle(row.X + 66f, row.Y, row.Width - 76f, row.Height), NameOf(subject, find(subject)!.Value), 22f, subject == _chosen ? Palette.BronzeLight : Palette.Text);
+                ui.Label(new Rectangle(row.X + 66f, row.Y, row.Width - 76f, row.Height), NameOf(subject), 22f, subject == _chosen ? Palette.BronzeLight : Palette.Text);
             }
         }
         ui.EndScroll();
-        Sheet(_chosen, find(_chosen)!.Value, new Rectangle(area.X + 348f, area.Y, area.Width - 348f, area.Height));
+        Sheet(_chosen, new Rectangle(area.X + 348f, area.Y, area.Width - 348f, area.Height));
     }
 
     /// <summary>이름을 듣지 못한 것은 그림만 실린다.</summary>
-    private string NameOf(string subject, Core.Codex.FieldEntry entry) =>
-        !entry.IsNamed ? "???" : data.Units.TryGetValue(subject, out var unit) ? unit.Name : data.Structures[subject].Name;
+    private string NameOf(string subject) =>
+        !Archive.IsNamed(subject) ? "???" : Data.Units.TryGetValue(subject, out var unit) ? unit.Name : Data.Structures[subject].Name;
 
     private void Picture(string subject, Rectangle slot)
     {
-        if (data.Units.TryGetValue(subject, out var unit))
+        if (Data.Units.TryGetValue(subject, out var unit))
             Icons.Portrait(ui, unit, slot);
         else
-            Icons.Picture(ui, data.Structures[subject], slot);
+            Icons.Picture(ui, Data.Structures[subject], slot);
     }
 
-    private void Sheet(string subject, Core.Codex.FieldEntry entry, Rectangle area)
+    private void Sheet(string subject, Rectangle area)
     {
         // 인류가 적은 책이라 돌이 아니라 낡은 종이 위에 쓴다.
         var ink = Canvas.Rgb(0x2e2118);
@@ -225,13 +226,13 @@ internal sealed class Fieldbook(Ui ui, GameData data, IReadOnlyDictionary<string
         Picture(subject, new Rectangle(area.X + 34f, area.Y + 34f, Size, Size));
         float x = area.X + Size + 64f;
         float width = area.X + area.Width - x - 34f;
-        ui.Label(new Rectangle(x, area.Y + 34f, width, 44f), NameOf(subject, entry), 36f, ink, bold: true);
-        ui.Paragraph(new Vector2(x, area.Y + 92f), width, texts[subject].Feature, 24f, ink);
+        ui.Label(new Rectangle(x, area.Y + 34f, width, 44f), NameOf(subject), 36f, ink, bold: true);
+        ui.Paragraph(new Vector2(x, area.Y + 92f), width, Texts[subject].Feature, 24f, ink);
 
         var body = new Rectangle(area.X + 34f, area.Y + Size + 62f, area.Width - 68f, area.Height - Size - 92f);
         if (ui.IsDrawing)
             Canvas.Line(new Vector2(body.X, body.Y - 12f), new Vector2(body.X + body.Width, body.Y - 12f), 1.5f, faint.WithAlpha(0.6f));
-        var pages = texts[subject].Pages.Take(entry.Pages).ToList();
+        var pages = Texts[subject].Pages.Take(Archive.PagesOf(subject)).ToList();
         float content = pages.Sum(p => Canvas.Wrap(p, 24f, body.Width - 60f).Count * 30f + 26f);
         float y = ui.BeginScroll(body, _body, content);
         foreach (string page in pages)

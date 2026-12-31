@@ -14,8 +14,10 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
     private readonly Scroll _page = new();
     private UnitDefinition? _chosen;
 
+    private HumanCodex Codex => desk.Session.Codex;
+
     /// <summary>새로 열렸는데 아직 보지 않은 글이 있는지.</summary>
-    public bool HasNews => desk.Session.Codex.Fresh.Count > 0;
+    public bool HasNews => Codex.Fresh.Count > 0;
 
     public void Run()
     {
@@ -26,54 +28,47 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
         var inner = ui.Window(area, "인류 도감");
         if (ui.CloseButton(area))
             desk.Show(WindowKind.None);
-        var codex = desk.Session.Codex;
-        var known = desk.Data.Units.Values.Where(u => u.Side == Side.Human && codex.Find(u) is not null).ToList();
+        var known = desk.Data.Units.Values.Where(u => u.Side == Side.Human && Codex.Find(u) is not null).ToList();
         if (known.Count == 0)
         {
             ui.Label(inner, "아직 겪어 본 인류가 없습니다.", 25f, Palette.Dim, TextAlign.Center);
             return;
         }
         _chosen ??= known[0];
-        HumanPage.List(ui, known, _chosen, new Rectangle(inner.X, inner.Y, 330f, inner.Height), _list, u => codex.Fresh.Contains(u.Id), picked =>
-        {
-            _chosen = picked;
-            _page.Offset = 0f;
-        });
+        List(known, new Rectangle(inner.X, inner.Y, 330f, inner.Height));
         // 보고 있는 쪽은 더 이상 새 소식이 아니다.
-        codex.Fresh.Remove(_chosen.Id);
-        HumanPage.Draw(ui, _chosen, codex.Find(_chosen)!, new Rectangle(inner.X + 348f, inner.Y, inner.Width - 348f, inner.Height), _page);
+        Codex.Fresh.Remove(_chosen.Id);
+        Page(_chosen, Codex.Find(_chosen)!, new Rectangle(inner.X + 348f, inner.Y, inner.Width - 348f, inner.Height));
     }
-}
 
-/// <summary>인류 도감의 목록과 한 쪽. 게임 안의 도감과 타이틀의 누적 도감이 같이 쓴다.</summary>
-internal static class HumanPage
-{
-    /// <param name="isFresh">새로 열린 글이 있는지. 점으로 알린다</param>
-    public static void List(Ui ui, IReadOnlyList<UnitDefinition> units, UnitDefinition chosen, Rectangle area, Scroll scroll, Func<UnitDefinition, bool>? isFresh, Action<UnitDefinition> pick)
+    private void List(IReadOnlyList<UnitDefinition> units, Rectangle area)
     {
         const float Row = 66f;
         ui.Frame(Slice.Inset, area);
         var rows = new Rectangle(area.X + 8f, area.Y + 8f, area.Width - 16f, area.Height - 16f);
         float content = units.Count * Row;
-        float y = ui.BeginScroll(rows, scroll, content);
+        float y = ui.BeginScroll(rows, _list, content);
         foreach (var unit in units)
         {
             var row = new Rectangle(rows.X, y, rows.Width - (content > rows.Height ? 14f : 0f), Row - 6f);
             y += Row;
-            if (ui.Row(row, selected: unit == chosen))
-                pick(unit);
+            if (ui.Row(row, selected: unit == _chosen))
+            {
+                _chosen = unit;
+                _page.Offset = 0f;
+            }
             if (ui.IsDrawing)
             {
                 ui.Sprites.Sheet($"units/{unit.Look.Sheet}").Draw("idle", new Vector2(row.X + 34f, row.Y + 57f), 58f, mirrored: true);
-                if (isFresh?.Invoke(unit) == true)
+                if (Codex.Fresh.Contains(unit.Id))
                     Canvas.Circle(new Vector2(row.X + row.Width - 14f, row.Y + 14f), 5f, Palette.Warning);
             }
-            ui.Label(new Rectangle(row.X + 72f, row.Y, row.Width - 90f, row.Height), unit.Name, 22f, unit == chosen ? Palette.BronzeLight : Palette.Text);
+            ui.Label(new Rectangle(row.X + 72f, row.Y, row.Width - 90f, row.Height), unit.Name, 22f, unit == _chosen ? Palette.BronzeLight : Palette.Text);
         }
         ui.EndScroll();
     }
 
-    public static void Draw(Ui ui, UnitDefinition unit, HumanRecord record, Rectangle area, Scroll scroll)
+    private void Page(UnitDefinition unit, HumanRecord record, Rectangle area)
     {
         bool showsStats = record.ShowsStats();
         ui.Frame(Slice.Inset, area);
@@ -85,7 +80,7 @@ internal static class HumanPage
         ui.Label(new Rectangle(x, area.Y + 20f, width, 40f), unit.Name, 34f, Palette.BronzeLight, bold: true);
         ui.Label(new Rectangle(x, area.Y + 64f, width, 26f), $"치른 전투 {record.Battles} · 처치 {record.Kills}", 21f, Palette.Dim);
         if (showsStats)
-            Stats(ui, unit.Stats, new Rectangle(x, area.Y + 100f, width, 170f));
+            Stats(unit.Stats, new Rectangle(x, area.Y + 100f, width, 170f));
         else
             ui.Label(new Rectangle(x, area.Y + 150f, width, 40f), "???", 30f, Palette.Off);
 
@@ -93,7 +88,7 @@ internal static class HumanPage
         // 아직 겪지 못한 기술은 몇 가지가 더 있는지도 알리지 않는다.
         var skills = unit.Skills.Where(record.Shows).ToList();
         float content = skills.Count * 92f + (showsStats ? unit.Traits.Count * 66f : 0f);
-        float y = ui.BeginScroll(body, scroll, content);
+        float y = ui.BeginScroll(body, _page, content);
         foreach (var skill in skills)
         {
             var row = new Rectangle(body.X, y, body.Width - 16f, 84f);
@@ -116,7 +111,7 @@ internal static class HumanPage
         ui.EndScroll();
     }
 
-    private static void Stats(Ui ui, StatBlock stats, Rectangle area)
+    private void Stats(StatBlock stats, Rectangle area)
     {
         (string Name, string Value)[] cells =
         [

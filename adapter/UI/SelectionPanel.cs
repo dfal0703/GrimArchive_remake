@@ -233,7 +233,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         }
     }
 
-    public static Note Describe(SkillDefinition skill)
+    private static Note Describe(SkillDefinition skill)
     {
         var note = new Note(skill.Name).Add(skill.Description);
         var facts = new List<string> { $"준비 {skill.Windup / 1000.0:0.##}초" };

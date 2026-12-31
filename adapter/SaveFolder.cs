@@ -6,7 +6,7 @@ using Grim.Engine;
 namespace Grim.Adapter;
 
 /// <summary>
-/// 게임을 껐다 켜도 남는 것. 설정과 하던 판의 기록, 여러 판에 걸쳐 쌓는 도감을 파일로 둔다.
+/// 게임을 껐다 켜도 남는 것. 설정과 하던 판의 기록, 여러 판에 걸쳐 쌓는 인류 도감을 파일로 둔다.
 /// 읽거나 쓰지 못해도 게임은 계속한다. 그때는 설정이 처음으로 돌아가고 하던 판을 잇지 못할 뿐이다.
 /// </summary>
 public sealed class SaveFolder

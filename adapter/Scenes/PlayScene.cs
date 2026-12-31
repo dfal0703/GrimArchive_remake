@@ -376,7 +376,7 @@ public sealed class PlayScene : Scene
             _context.Save.Keep(_session.Record());
         else
             _context.Save.DropGame();
-        _context.Save.Codex.Write(Game, _session.Codex);
+        _context.Save.Codex.Run = _session.Codex.Run;
         _context.Save.KeepCodex();
     }
 
