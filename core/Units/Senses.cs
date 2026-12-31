@@ -62,6 +62,9 @@ public sealed class Senses
     /// <summary>소리가 난 쪽을 이만큼 바라본다(초). 기획 문서의 값이다.</summary>
     private const double ListenSeconds = 2.0;
 
+    /// <summary>눈에서 벗어난 적도 이만큼은 어디로 가는지 안다(초). 돌아가는 길에 등을 돌릴 때마다 놓친 듯이 굴지 않게 한다.</summary>
+    private const double KeepTrackSeconds = 1.0;
+
     private static int Range(NoiseKind kind) => kind switch
     {
         NoiseKind.Death => 7,
@@ -131,10 +134,23 @@ public sealed class Senses
                 sighting.InSight = false;
                 if (!other.IsPresent || _game.Time - sighting.Time > _game.Tuning.Sight.MemorySeconds)
                     known.Forget(other);
+                else if (IsTracked(sighting))
+                    sighting.Cell = other.At;
             }
         }
         if (known.Heard is { } heard && _game.Time - heard.Time > _game.Tuning.Sight.NoiseSeconds)
             known.Heard = null;
+    }
+
+    /// <summary>어디 있는지 아는 적인지. 보고 있거나 방금까지 보던 적이다.</summary>
+    internal bool IsTracked(Sighting sighting) => sighting.InSight || _game.Time - sighting.Time < KeepTrackSeconds;
+
+    /// <summary>계단을 건너 다른 층으로 갔다. 남은 적들은 그를 더 찾지 않고, 그도 두고 온 적들을 잊는다.</summary>
+    internal void LoseTrack(Unit gone)
+    {
+        gone.Awareness.Clear();
+        foreach (var unit in _game.Units)
+            unit.Awareness.Forget(gone);
     }
 
     /// <summary>소리를 낸다. 벽과 닫힌 문을 돌아 닿는 곳까지 들린다.</summary>
@@ -155,8 +171,9 @@ public sealed class Senses
                 + (unit.IsHuman ? 0 : _game.Tuning.Sight.MonsterHearing);
             if (_distance[index] > range)
                 continue;
-            // 더 급한 소리에만 마음을 바꾼다.
-            if (unit.Awareness.Heard is { } heard && Rank(heard.Kind) <= Rank(kind) && _game.Time - heard.Time <= _game.Tuning.Sight.NoiseSeconds)
+            // 더 급한 소리에만 마음을 바꾼다. 한쪽을 바라보는 동안에도 그렇다.
+            if ((unit.Awareness.Heard is { } heard && Rank(heard.Kind) <= Rank(kind) && _game.Time - heard.Time <= _game.Tuning.Sight.NoiseSeconds)
+                || (_game.Time < unit.ListensUntil && Rank(unit.ListensTo) <= Rank(kind)))
                 continue;
             unit.Awareness.Heard = new HeardNoise(at, _game.Time, kind);
         }
@@ -165,16 +182,17 @@ public sealed class Senses
     /// <summary>
     /// 들은 소리를 확인한다. 같은 방에서 난 싸움 소리인데 그 자리가 눈에 들어오지 않으면 알아볼 만큼 다가가고, 아니면 선 자리에서 그쪽을 잠시 바라본다.
     /// </summary>
+    /// <param name="stays">숨어 있는 동안에는 다가가지 않고 바라보기만 한다</param>
     /// <returns>확인하는 동안 참</returns>
-    internal bool Listen(Unit unit)
+    internal bool Listen(Unit unit, bool stays = false)
     {
         if (unit.Awareness.Heard is not { } heard)
             return _game.Time < unit.ListensUntil;
         unit.Intent = new Intent(IntentKind.Listen, null, heard.Cell);
         // 발소리는 어느 쪽인지만 알려 준다.
-        if (heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
+        if (!stays && heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
         {
-            var goal = new PathGoal(new CellRect(heard.Cell, new CellSize(1, 1)), 0, (int)RecognitionRange(unit.Stats.Sense), true);
+            var goal = new PathGoal(new CellRect(heard.Cell, new CellSize(1, 1)), 0, (int)RecognitionRange(unit.Stats.Sense), Opening.Sight);
             if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new Movement.Rules(unit.Room)))
                 return true;
         }
@@ -184,6 +202,7 @@ public sealed class Senses
         unit.Awareness.Heard = null;
         unit.Facing = Facings.Of(heard.Cell.Center - unit.Position) ?? unit.Facing;
         unit.ListensUntil = unit.NextStroll = _game.Time + ListenSeconds;
+        unit.ListensTo = heard.Kind;
         return true;
     }
 

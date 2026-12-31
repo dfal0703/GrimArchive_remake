@@ -14,7 +14,7 @@ public sealed class Construction
 
     /// <summary>그 방향으로 놓았을 때 차지하는 칸.</summary>
     public static CellRect AreaOf(StructureDefinition definition, Cell at, Facing facing) =>
-        new(at, facing is Facing.East or Facing.West ? definition.Size.Turned : definition.Size);
+        new(at, facing is Facing.East or Facing.West ? definition.Size.Turn() : definition.Size);
 
     /// <summary>계획까지 세어 지금 있는 수.</summary>
     public int CountOf(StructureDefinition definition) =>
@@ -287,9 +287,13 @@ public sealed class Construction
         foreach (var unit in plan.Area.Cells().Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct())
         {
             clear = false;
-            if (unit.Side == Side.Dungeon && !unit.Walk.IsMoving && unit.Cast is null
-                && _game.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is { } aside)
-                _game.Movement.Go(unit, PathGoal.Exactly(aside));
+            if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null
+                || _game.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
+                continue;
+            _game.Movement.Go(unit, PathGoal.Exactly(aside));
+            // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
+            if (unit.Home is { } home && new CellRect(home.Cell, unit.Definition.Size).Overlaps(plan.Area))
+                unit.Home = home with { Cell = aside };
         }
         return clear;
     }

@@ -110,7 +110,28 @@ public sealed class Unit
     public double Recovery { get; internal set; }
 
     /// <summary>싸우고 있는 상대.</summary>
-    public Unit? Target { get; internal set; }
+    public Unit? Target
+    {
+        get;
+        internal set
+        {
+            if (field == value)
+                return;
+            field = value;
+            HasStruck = false;
+            if (value is null)
+                SwitchedAt = null;
+        }
+    }
+
+    /// <summary>지금 상대를 고른 뒤로 한 번이라도 공격했는지.</summary>
+    internal bool HasStruck { get; private set; }
+
+    /// <summary>싸우던 상대를 두고 다른 상대로 바꾼 뒤로 아직 공격하지 못했으면, 바꾸던 때까지 뗀 걸음 수.</summary>
+    internal int? SwitchedAt { get; set; }
+
+    /// <summary>공격을 실제로 했다.</summary>
+    internal void OnStruck() => (HasStruck, SwitchedAt) = (true, null);
 
     /// <summary>싸움이 끝나고 둘러보며 경계하는 남은 시간(초).</summary>
     public double Alert { get; internal set; }
@@ -126,6 +147,15 @@ public sealed class Unit
 
     /// <summary>마지막으로 치료받은 때.</summary>
     public double LastHealed { get; internal set; } = double.NegativeInfinity;
+
+    /// <summary>갈 길이 막혀 포기한 상대들과, 다시 노려도 되는 때.</summary>
+    internal Dictionary<Unit, double> OutOfReach { get; } = [];
+
+    /// <summary>붙은 적에게서 물러난 뒤로 아직 한 번도 공격하지 않았는지. 공격 한 번에 한 걸음만 물러난다.</summary>
+    internal bool HasBackedOff { get; set; }
+
+    /// <summary>싸우러 갈 길을 내려고 부수는 중인 칸.</summary>
+    internal Cell? Obstacle { get; set; }
 
     /// <summary>한자리에서 이어 쏜 횟수.</summary>
     internal int SteadyShots { get; set; }
@@ -200,6 +230,9 @@ public sealed class Unit
 
     /// <summary>소리가 난 쪽을 이때까지 바라본다.</summary>
     internal double ListensUntil { get; set; }
+
+    /// <summary>지금 바라보고 있는 소리의 종류.</summary>
+    internal NoiseKind ListensTo { get; set; }
 
     public Status? Status(StatusKind kind)
     {

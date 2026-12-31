@@ -177,7 +177,7 @@ internal sealed class HumanBrain(Game game)
             game.Expeditions.Leave(unit);
             return true;
         }
-        return Travel(unit, new PathGoal(outside.Grow(-1), 0, 1, false), haste, dt);
+        return Travel(unit, new PathGoal(outside.Grow(-1), 0, 1, Opening.Any), haste, dt);
     }
 
     /// <summary>계단으로 가서 다른 층으로 건너간다. 건너편이 붐비면 자리가 날 때까지 곁에서 기다린다. 갈 길이 없으면 거짓이다.</summary>
@@ -186,7 +186,7 @@ internal sealed class HumanBrain(Game game)
         var stairway = game.Dungeon.Entrance;
         var stairs = stairway.On(unit.Room.Floor).Area;
         if (unit.Walk.IsStepping || unit.Body.GapTo(stairs) > 1)
-            return Travel(unit, new PathGoal(stairs, 1, 1, false), haste, dt);
+            return Travel(unit, new PathGoal(stairs, 1, 1, Opening.Any), haste, dt);
         if (!game.Movement.Climb(unit, stairway))
             game.Movement.Stop(unit);
         return true;
@@ -248,7 +248,7 @@ internal sealed class HumanBrain(Game game)
             return true;
         // 맡은 자리가 없거나 빼앗겼으면 방 안 아무 데로나 들어간다. 문턱은 아직 방이 아니다.
         mind.Slot = null;
-        var inside = new PathGoal(room.Area.Grow(-1), 0, 1, false);
+        var inside = new PathGoal(room.Area.Grow(-1), 0, 1, Opening.Any);
         if (game.Movement.Go(unit, inside, walk))
             return true;
         return Fight(unit, mind, null) || Travel(unit, inside, 1.0, dt);
@@ -340,7 +340,7 @@ internal sealed class HumanBrain(Game game)
             return false;
         unit.Intent = new Intent(IntentKind.Explore, null, look.From);
         int range = (int)Senses.SightOf(unit) - 1;
-        var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, true);
+        var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, Opening.Sight);
         if (!game.Movement.IsAt(unit, goal))
         {
             if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), WalkHaste(mind)))

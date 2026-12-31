@@ -5,6 +5,13 @@ namespace Grim.Tests;
 /// <summary>실제로 배포하는 데이터 파일이 읽히고, 기획 문서가 정한 것과 맞는지.</summary>
 public class DataTests
 {
+    [Fact]
+    public void 유닛과_시설의_정의를_글자로_찍을_수_있다()
+    {
+        Assert.Contains("Width = 1", $"{Stage.Data.Unit("ambulance")}");
+        Assert.Contains("Width = 1", $"{Stage.Data.Structure("block_wall")}");
+    }
+
     private static readonly GameData Data = Files.Load();
 
     [Fact]

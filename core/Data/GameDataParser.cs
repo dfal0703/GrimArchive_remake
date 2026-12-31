@@ -194,7 +194,7 @@ public static class GameDataParser
         foreach (var placement in floor.Structures)
         {
             var definition = Find(structures, placement.Structure, file, "structures");
-            var area = new CellRect(placement.At, placement.Facing is Facing.East or Facing.West ? definition.Size.Turned : definition.Size);
+            var area = new CellRect(placement.At, placement.Facing is Facing.East or Facing.West ? definition.Size.Turn() : definition.Size);
             Require(rooms.Values.Any(r => r.Area.Contains(area)), file, $"시설 '{placement.Structure}' {placement.At}: 방 안에 들어가야 한다.");
             Require(area.Cells().All(taken.Add), file, $"시설 '{placement.Structure}' {placement.At}: 다른 것과 겹친다.");
         }
@@ -281,8 +281,8 @@ public static class GameDataParser
     {
         Require(tuning.Movement is { AccelerationSeconds: > 0.0, DetourAfter: > 0.0, DetourCells: >= 0.0 }
             && tuning.Movement.GiveUpAfter > tuning.Movement.DetourAfter, file, "movement: giveUpAfter는 detourAfter보다 길어야 한다.");
-        Require(tuning.Combat is { ProjectileSpeed: > 0.0, DefenseTrigger: >= 0.0 and <= 1.0, HumanSwitchScale: >= 1.0 }, file,
-            "combat: projectileSpeed는 0보다 크고, defenseTrigger는 0~1, humanSwitchScale은 1 이상이어야 한다.");
+        Require(tuning.Combat is { ProjectileSpeed: > 0.0, DefenseTrigger: >= 0.0 and <= 1.0, HumanSwitchScale: >= 1.0, ShooterBerth: >= 0.0 }, file,
+            "combat: projectileSpeed는 0보다 크고, defenseTrigger는 0~1, humanSwitchScale은 1 이상, shooterBerth는 0 이상이어야 한다.");
         Require(tuning.Building is { DoorHealth: > 0.0, StrikePower: > 0.0, UnfinishedHealth: > 0.0 and <= 1.0 }, file,
             "building: doorHealth와 strikePower는 0보다 크고, unfinishedHealth는 0~1이어야 한다.");
         Require(tuning.Core is { RestoreSeconds: > 0.0, AttachSeconds: > 0.0, RestoreHealth: > 0.0 and <= 1.0 }, file,

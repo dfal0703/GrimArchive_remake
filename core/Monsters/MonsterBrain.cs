@@ -81,12 +81,16 @@ internal sealed class MonsterBrain(Game game)
         return false;
     }
 
+    /// <summary>방 밖의 적에게 방금까지 맞고 있었는지.</summary>
+    private bool IsShotFromOutside(Unit unit) =>
+        game.Time - unit.LastHurt <= CoverSeconds && unit.LastAttacker is { IsTargetable: true } attacker && attacker.Room != unit.Room;
+
     /// <summary>
     /// 닿을 수 없는 방 밖에서 맞고 있으면, 방 안에서 그 적의 눈이 닿지 않는 자리로 비켜선다. 명령 없이 방을 나가 쫓지는 않는다.
     /// </summary>
     private bool TakeCover(Unit unit)
     {
-        if (game.Time - unit.LastHurt > CoverSeconds || unit.LastAttacker is not { IsTargetable: true } attacker || attacker.Room == unit.Room)
+        if (!IsShotFromOutside(unit))
             return false;
         var shooters = unit.Awareness.Enemies.Keys.Where(e => e.IsTargetable && e.Room != unit.Room).Select(e => e.Body).ToList();
         if (shooters.Count == 0)
@@ -117,7 +121,7 @@ internal sealed class MonsterBrain(Game game)
     /// <summary>싸움이 끝나고 둘러본다. 들려오는 소리가 있으면 그쪽을 본다.</summary>
     private void Guard(Unit unit)
     {
-        if (game.Senses.Listen(unit))
+        if (game.Senses.Listen(unit, stays: IsShotFromOutside(unit)))
             return;
         unit.Intent = new Intent(IntentKind.Alert);
         Glance(unit, 1.6);
@@ -484,8 +488,8 @@ internal sealed class MonsterBrain(Game game)
         var body = new CellRect(cell, unit.Definition.Size);
         if (unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body))
             game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(unit.Room));
-        // 다시 제자리로 걷지 않도록, 서성인 자리를 새 제자리로 삼지는 않고 잠시 머문다.
-        unit.AsideUntil = unit.NextStroll;
+        // 서성인 자리에 절반쯤 머물다가, 나머지는 제자리로 돌아와 쉰다.
+        unit.AsideUntil = (game.Time + unit.NextStroll) / 2.0;
     }
 
     /// <summary>이쪽저쪽을 번갈아 본다.</summary>

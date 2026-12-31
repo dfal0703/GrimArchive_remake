@@ -32,6 +32,32 @@ public class ConstructionTests
     }
 
     [Fact]
+    public void 지을_자리를_지키던_유닛은_비켜선_곳을_새로_지킨다()
+    {
+        var game = Ready();
+        var guard = game.Put("tumbler", 13, 44);
+        var worker = game.Put("tumbler", 10, 42);
+        Assert.Null(game.Do(new PlanCommand("clock_tower", new Cell(13, 44), Facing.South, [worker.Id])));
+        var tower = game.Dungeon.StructureAt(guard.At)!;
+        Assert.True(game.RunUntil(() => tower.IsBuilt, 60.0), $"{guard.At}");
+        Assert.False(tower.Area.Contains(guard.At));
+        Assert.Equal(guard.At, guard.Home!.Value.Cell);
+    }
+
+    [Fact]
+    public void 곧_시설이_들어설_자리는_지나가기만_하고_멈춰_서지_않는다()
+    {
+        var game = Ready();
+        var wall = Plan(game, "block_wall", 12, 43);
+        // 오른쪽 끝의 칸 곁까지 가려면 계획 자리에 서는 것이 가장 가깝다.
+        var goal = PathGoal.Within(Stage.At(13, 43), 1);
+        var way = game.Movement.Plan(game.Put("tumbler", 9, 43), goal, default)!;
+        Assert.NotEqual(wall.Area.Corner, way[^1]);
+        var beyond = game.Movement.Plan(game.Put("tumbler", 11, 43), PathGoal.Exactly(new Cell(14, 43)), default)!;
+        Assert.Contains(wall.Area.Corner, beyond);
+    }
+
+    [Fact]
     public void 시작하기_전에_그만두면_자원이_풀리고_시작한_뒤에는_돌려받는다()
     {
         var game = Ready();

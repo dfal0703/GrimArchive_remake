@@ -13,6 +13,9 @@ public sealed class Fighting
     /// <summary>이어서 때리는 기술의 간격(초).</summary>
     private const double HitInterval = 0.16;
 
+    /// <summary>날아가던 것이 벽 모서리를 이만큼까지 파고들어도 스친 것으로 본다(칸). 움직이는 상대를 따라가느라 길이 휠 수 있다.</summary>
+    private const float Graze = 0.15f;
+
     private const double EvadeSeconds = 0.18;
     private const double PushSeconds = 0.22;
 
@@ -45,6 +48,7 @@ public sealed class Fighting
         double windup = CombatMath.Windup(skill, unit.Stats, unit.IsHuman ? Morale.WindupScale(StageOf(unit)) : 1.0);
         var cast = new Cast(unit, slot, target, unit.Facing, CellsOf(unit, skill, target), windup, critical);
         unit.Cast = cast;
+        unit.HasBackedOff = false;
         if (skill.When is { Use: SkillUse.Rage })
             unit.Spent.Add(skill.Id);
         NoteFight(unit, target);
@@ -104,10 +108,11 @@ public sealed class Fighting
             unit.Cooldowns[cast.Slot] = CombatMath.Cooldown(cast.Skill, unit.Stats);
     }
 
-    /// <summary>그 유닛이 다른 층으로 사라졌다. 노리던 기술은 끊기고, 날아가던 것은 사라진다.</summary>
+    /// <summary>그 유닛이 다른 층으로 사라졌다. 노리던 기술은 끊기고, 날아가던 것은 마지막으로 겨눈 곳에 떨어진다.</summary>
     internal void LoseAim(Unit gone)
     {
-        _projectiles.RemoveAll(p => p.Target == gone);
+        foreach (var projectile in _projectiles)
+            projectile.IsStray |= projectile.Target == gone;
         foreach (var unit in _game.Units)
         {
             if (unit != gone && unit.Cast?.Target == gone)
@@ -155,8 +160,18 @@ public sealed class Fighting
         cast.Elapsed += dt;
         NoticeThreat(cast);
         var unit = cast.Caster;
+        if (cast is { IsWindingUp: true, Skill.Aim: SkillAim.Enemy, Target.IsTargetable: false } && !IsAnyoneInWay(cast))
+        {
+            Lower(cast);
+            return;
+        }
         while (unit.Cast == cast && cast.Elapsed >= cast.NextStrike)
         {
+            if (cast is { IsWindingUp: true, Skill.IsStraight: true } && AimOf(cast) is null)
+            {
+                Lower(cast);
+                return;
+            }
             Release(cast, cast.StrikesDone);
             cast.StrikesDone++;
             cast.NextStrike += cast.Skill.Area == SkillArea.Ring ? RingInterval : HitInterval;
@@ -167,61 +182,54 @@ public sealed class Fighting
 
     private void StepProjectiles(double dt)
     {
-        double speed = _game.Tuning.Combat.ProjectileSpeed;
+        float move = (float)(_game.Tuning.Combat.ProjectileSpeed * dt);
         for (int i = _projectiles.Count - 1; i >= 0; i--)
         {
             var projectile = _projectiles[i];
-            var aim = projectile.Target.Position + projectile.Spot;
-            var to = aim - projectile.Position;
+            projectile.IsStray |= !projectile.Target.IsTargetable;
+            if (!projectile.IsStray)
+                projectile.Aim = projectile.Target.Position + projectile.Spot;
+            var to = projectile.Aim - projectile.Position;
             float length = to.Length();
             if (length > 1e-3f)
                 projectile.Direction = to / length;
-            float move = (float)(speed * dt);
             projectile.Position += projectile.Direction * MathF.Min(move, length);
 
-            if (!projectile.Target.IsTargetable || IsStopped(projectile, aim))
-            {
-                _projectiles.RemoveAt(i);
-                continue;
-            }
-            if (length - move > 0.35f)
+            bool isThere = length - move <= 0.35f;
+            if (!isThere && !IsInWall(projectile.Position))
                 continue;
             _projectiles.RemoveAt(i);
-            Hit(projectile.Cast, projectile.Target);
+            if (isThere && !projectile.IsStray)
+                Hit(projectile.Cast, projectile.Target);
+            else
+                _game.Emit(new ShotSpent(projectile));
         }
     }
 
-    /// <summary>벽에 막혔는지. 모서리를 스친 것뿐이면, 곧 마지막으로 지난 트인 칸에서 겨눈 곳이 보이면 그대로 지나간다.</summary>
-    private bool IsStopped(Projectile projectile, Vector2 aim)
+    /// <summary>벽 속까지 파고든 자리인지. 모서리를 스친 것은 아니라고 본다.</summary>
+    private bool IsInWall(Vector2 at)
     {
-        var cell = Cell.At(projectile.Position);
-        if (_game.Dungeon.BlocksSight(cell))
-            return !_game.Dungeon.HasSight(projectile.Clear, Cell.At(aim));
-        projectile.Clear = cell;
-        return false;
+        bool IsWall(float x, float y) => _game.Dungeon.BlocksSight(Cell.At(at + new Vector2(x, y)));
+        return IsWall(-Graze, -Graze) && IsWall(Graze, -Graze) && IsWall(-Graze, Graze) && IsWall(Graze, Graze);
     }
 
-    private void Launch(Cast cast, Unit target)
-    {
-        var (from, spot) = LineOfFire(cast.Caster.Body, target.Body);
-        _projectiles.Add(new Projectile(_nextProjectile++, cast, target, cast.Caster.Position, from, spot.Center - target.Body.Center));
-    }
+    /// <summary>지금 뻗으면 상대의 몸에서 맞을 곳. 몸 한가운데에서 떨어진 거리다. 상대가 사라졌거나 벽 뒤로 숨었으면 null이다.</summary>
+    private Vector2? AimOf(Cast cast) => cast.Target is { IsTargetable: true } target
+        ? _game.Dungeon.AimAt(cast.Caster.Position, target.Body) - target.Body.Center
+        : null;
 
-    /// <summary>두 몸에서 서로 보이는 칸 가운데 가장 가까운 한 쌍. 큰 몸의 한가운데는 벽에 가려 있을 수 있다.</summary>
-    private (Cell From, Cell To) LineOfFire(CellRect from, CellRect to)
+    /// <summary>노리던 상대가 쓰러진 자리에 대신 맞을 적이 있는지.</summary>
+    private bool IsAnyoneInWay(Cast cast) => CellsOf(cast.Caster, cast.Skill, cast.Target)
+        .Any(c => _game.Dungeon.UnitAt(c) is { IsTargetable: true } other && other.IsEnemyOf(cast.Caster));
+
+    /// <summary>
+    /// 치려던 상대가 먼저 쓰러졌거나, 쏘려는 순간 벽 뒤로 숨었으면 무기를 내린다. 쓴 마나는 돌아오고 쿨타임도 돌지 않는다.
+    /// </summary>
+    private static void Lower(Cast cast)
     {
-        var line = (From: from.Corner, To: to.Corner);
-        float shortest = float.MaxValue;
-        foreach (var start in from.Cells())
-        {
-            foreach (var end in to.Cells())
-            {
-                float length = Vector2.Distance(start.Center, end.Center) + (_game.Dungeon.HasSight(start, end) ? 0f : 1000f);
-                if (length < shortest)
-                    (line, shortest) = ((start, end), length);
-            }
-        }
-        return line;
+        var unit = cast.Caster;
+        unit.Cast = null;
+        unit.Mana = Math.Min(unit.Stats.MaxMana, unit.Mana + cast.Skill.Mana);
     }
 
     // 효과가 나가는 순간
@@ -230,8 +238,14 @@ public sealed class Fighting
     {
         var unit = cast.Caster;
         var skill = cast.Skill;
+        // 이어 쏘는 사이에 상대가 숨었으면 남은 발은 쏘지 않는다.
+        var spot = skill.IsStraight ? AimOf(cast) : null;
+        if (skill.IsStraight && spot is null)
+            return;
         if (strike == 0)
         {
+            if (skill.Aim is SkillAim.Enemy or SkillAim.Self)
+                unit.OnStruck();
             if (skill.Motion == SkillMotion.Behind && cast.Target is { } prey)
                 MoveBehind(unit, prey);
             _game.Emit(new CastReleased(cast, strike));
@@ -244,8 +258,7 @@ public sealed class Fighting
 
         if (skill.Projectile)
         {
-            if (cast.Target is { IsTargetable: true } target)
-                Launch(cast, target);
+            _projectiles.Add(new Projectile(_nextProjectile++, cast, cast.Target!, unit.Position, spot!.Value));
             return;
         }
 

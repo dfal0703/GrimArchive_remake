@@ -13,6 +13,7 @@
     "recoverySeconds": 0.12,       // 임시
     "defenseTrigger": 0.5,         // 원본: 방어가 너무 자주 나와 싸움이 늘어져 절반으로 낮췄다(12/13)
     "humanSwitchScale": 1.2,       // 문서: 행동경로 02
+    "shooterBerth": 2,             // 문서: 행동경로 02의 5-1, 04의 4-1 (검증용 제안)
     "calmAfter": 15                // 원본
   },
 

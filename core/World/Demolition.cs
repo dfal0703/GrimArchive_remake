@@ -13,12 +13,16 @@ public sealed class Demolition
 
     internal Demolition(Game game) => _game = game;
 
-    /// <summary>길을 막은 시체를 짓밟는다. 다 상해 사라졌으면 참이다.</summary>
+    /// <summary>싸우러 갈 길을 내려고 그 칸을 막은 것을 치울 수 있는지. 시체와 남의 벽이다.</summary>
+    internal bool CanClear(Unit unit, Cell cell) => _game.Dungeon.ItemAt(cell) is { Kind: ItemKind.Corpse }
+        || (_game.Dungeon.StructureAt(cell) is { Definition.Kind: StructureKind.Wall } wall && wall.Owner != unit.Side);
+
+    /// <summary>길을 막은 시체를 짓밟는다. 몸이 크면 그만큼 빨리 뭉갠다. 다 상해 사라졌으면 참이다.</summary>
     internal bool Trample(Unit unit, Item corpse, double dt)
     {
         if (corpse.At is not { } at || !Swing(unit, at.Center, dt))
             return false;
-        corpse.Ruin += SwingSeconds / _game.Tuning.Building.CorpseSeconds;
+        corpse.Ruin += SwingSeconds / _game.Tuning.Building.CorpseSeconds * unit.Definition.Size.Area;
         if (corpse.Ruin < 1.0)
             return false;
         _game.Dungeon.Take(corpse);
