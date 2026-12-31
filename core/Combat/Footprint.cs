@@ -15,7 +15,8 @@ internal static class Footprint
         switch (skill.Area)
         {
             case SkillArea.Target:
-                return target is null ? [] : [.. AimedBody(target).Cells()];
+                // 움직이는 상대는 곧 들어설 칸을 노린다.
+                return target is null ? [] : [.. target.BodyAt(target.Footing).Cells()];
             case SkillArea.Front:
                 return [.. body.Cells().Select(c => c + toward.Step()).Where(c => !body.Contains(c)).Distinct()];
             case SkillArea.Around:
@@ -31,10 +32,6 @@ internal static class Footprint
                 throw new ArgumentOutOfRangeException(nameof(skill));
         }
     }
-
-    /// <summary>움직이는 상대는 곧 들어설 칸을 노린다.</summary>
-    private static CellRect AimedBody(Unit target) =>
-        target.Walk.IsStepping ? new CellRect(target.Walk.Next, target.Definition.Size) : target.Body;
 
     /// <summary>상대 쪽으로 곧게 뻗은 칸들. 벽에 닿으면 거기서 끊긴다.</summary>
     private static List<Cell> Line(Dungeon dungeon, Unit unit, Unit? target, int reach)

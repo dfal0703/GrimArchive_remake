@@ -284,7 +284,7 @@ public sealed class Construction
                 continue;
             _game.Movement.Go(unit, PathGoal.Exactly(aside));
             // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
-            if (unit.Home is { } home && new CellRect(home.Cell, unit.Definition.Size).Overlaps(plan.Area))
+            if (unit.Home is { } home && unit.BodyAt(home.Cell).Overlaps(plan.Area))
                 unit.Home = home with { Cell = aside };
         }
         return clear;

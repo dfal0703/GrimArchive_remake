@@ -8,6 +8,9 @@ namespace Grim.Core.Units;
 /// <summary>던전 안을 돌아다니는 몸 하나.</summary>
 public sealed class Unit
 {
+    /// <summary>마지막으로 때리거나 맞은 지 이만큼까지는 싸우는 중으로 본다(초).</summary>
+    private const double FightSeconds = 3.0;
+
     private readonly List<Status> _statuses = [];
 
     internal Unit(int id, UnitDefinition definition, Side side, Cell at, Facing facing, Room room)
@@ -36,7 +39,13 @@ public sealed class Unit
     /// <summary>몸의 왼쪽 위 칸.</summary>
     public Cell At { get; internal set; }
 
-    public CellRect Body => new(At, Definition.Size);
+    public CellRect Body => BodyAt(At);
+
+    /// <summary>몸의 왼쪽 위가 그 칸에 오면 차지할 칸들.</summary>
+    public CellRect BodyAt(Cell cell) => new(cell, Definition.Size);
+
+    /// <summary>걸음을 떼는 중이면 곧 디딜 칸, 아니면 선 칸.</summary>
+    internal Cell Footing => Walk.IsStepping ? Walk.Next : At;
 
     /// <summary>둘러보는 눈이 있는 칸.</summary>
     public Cell Eye => new(At.X + Definition.Size.Width / 2, At.Y + Definition.Size.Height / 2);
@@ -63,8 +72,8 @@ public sealed class Unit
                 return Vector2.Lerp(start, here, (float)Math.Clamp(Walk.SlideElapsed / Walk.SlideSeconds, 0.0, 1.0));
             if (Walk.From is not { } from)
                 return here;
-            var behind = new CellRect(from, Definition.Size).Center;
-            var ahead = new CellRect(Walk.Next, Definition.Size).Center;
+            var behind = BodyAt(from).Center;
+            var ahead = BodyAt(Walk.Next).Center;
             return Vector2.Lerp(behind, ahead, (float)Walk.Progress);
         }
     }
@@ -142,6 +151,9 @@ public sealed class Unit
 
     /// <summary>마지막으로 때리거나 맞은 때.</summary>
     public double LastFought { get; internal set; } = double.NegativeInfinity;
+
+    /// <summary>방금 때리거나 맞아, 아직 싸우는 중인지.</summary>
+    internal bool IsFighting(double time) => time - LastFought < FightSeconds;
 
     /// <summary>그 상대에게 기술을 썼다. 적에게 썼으면 그쪽도 싸우는 중이 된다.</summary>
     internal void NoteFight(Unit? target, double time)

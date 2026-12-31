@@ -134,10 +134,10 @@ internal sealed class Strikes(Game game)
         Cell? best = null;
         double bestScore = double.MaxValue;
         var room = game.Dungeon.RoomAt(target.At);
-        for (var side = Facing.North; side <= Facing.NorthWest; side++)
+        foreach (var side in Facings.All)
         {
             var cell = target.At + side.Step();
-            var body = new CellRect(cell, target.Definition.Size);
+            var body = target.BodyAt(cell);
             if (!game.Dungeon.IsFree(body, target) || (room is not null && game.Dungeon.RoomAt(cell) != room)
                 || cast.Cells.Any(body.Contains) || game.Traps.IsKnownAt(target, body))
                 continue;

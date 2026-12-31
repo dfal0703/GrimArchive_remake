@@ -97,7 +97,7 @@ internal sealed class MonsterBrain(Game game)
         int bestGap = int.MaxValue;
         foreach (var cell in unit.Room.Area.Cells())
         {
-            var body = new CellRect(cell, unit.Definition.Size);
+            var body = unit.BodyAt(cell);
             int gap = body.GapTo(unit.Body);
             if (gap < bestGap && unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body) && IsHidden(body))
                 (best, bestGap) = (cell, gap);
@@ -233,7 +233,7 @@ internal sealed class MonsterBrain(Game game)
     {
         if (door is not { IsStanding: true, Owner: not Side.Dungeon })
         {
-            Settle(unit, new Post(unit.Walk.IsStepping ? unit.Walk.Next : unit.At, unit.Facing));
+            Settle(unit, new Post(unit.Footing, unit.Facing));
             return false;
         }
         unit.Intent = Intent.Breach;
@@ -404,7 +404,7 @@ internal sealed class MonsterBrain(Game game)
         if (unit.At == home.Cell && !unit.Walk.IsStepping)
             return false;
         // 지킬 자리를 누가 차지했으면 바로 곁에 선다.
-        if (unit.Body.GapTo(home.Cell) <= 1 && !game.Dungeon.IsFree(new CellRect(home.Cell, unit.Definition.Size), unit))
+        if (unit.Body.GapTo(home.Cell) <= 1 && !game.Dungeon.IsFree(unit.BodyAt(home.Cell), unit))
             return false;
         if (home != unit.Post && IsCrowdedOut(unit, home.Cell))
         {
@@ -437,7 +437,7 @@ internal sealed class MonsterBrain(Game game)
     {
         var cell = new Cell(
             lair.Cell.X + game.Dice.Below(StrollRange * 2 + 1) - StrollRange, lair.Cell.Y + game.Dice.Below(StrollRange * 2 + 1) - StrollRange);
-        var body = new CellRect(cell, unit.Definition.Size);
+        var body = unit.BodyAt(cell);
         if (unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body))
             game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(unit.Room));
         // 서성인 자리에 절반쯤 머물다가, 나머지는 제자리로 돌아와 쉰다.

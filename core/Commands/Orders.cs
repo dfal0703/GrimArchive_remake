@@ -1,3 +1,4 @@
+using Grim.Core.Combat;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -76,7 +77,7 @@ internal sealed class Orders(Game game)
             if (refusal is not null)
                 return refusal;
             places.Add((unit, cell));
-            taken.Add(new CellRect(cell, unit.Definition.Size));
+            taken.Add(unit.BodyAt(cell));
         }
         foreach (var (unit, cell) in places)
             Give(unit, new MoveOrder(cell, room, PlaceFirst: unit.Room == room));
@@ -105,7 +106,7 @@ internal sealed class Orders(Game game)
         }
 
         var candidates = room.Area.Cells()
-            .Select(c => new CellRect(c, unit.Definition.Size))
+            .Select(unit.BodyAt)
             .Where(IsOpen)
             .OrderBy(b => System.Numerics.Vector2.DistanceSquared(b.Center, near.Center))
             .Take(6)
@@ -151,7 +152,7 @@ internal sealed class Orders(Game game)
         var units = Hands(command.Units);
         if (units.Count == 0 || game.Units.Find(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
             return Refusal.NotAvailable;
-        var able = units.Where(u => CanGo(u, Combat.Tactics.StanceAgainst(u, target.Body), Way)).ToList();
+        var able = units.Where(u => CanGo(u, Stance.Against(u, target.Body), Way)).ToList();
         if (able.Count == 0)
             return WhyNoWay(units, PathGoal.Within(target.Body, 1));
         foreach (var unit in able)
@@ -168,7 +169,7 @@ internal sealed class Orders(Game game)
         foreach (var unit in units)
         {
             Give(unit, null);
-            unit.Home = new Post(unit.Walk.IsStepping ? unit.Walk.Next : unit.At, unit.Facing);
+            unit.Home = new Post(unit.Footing, unit.Facing);
         }
         return units.Count == 0 ? Refusal.NotAvailable : null;
     }
@@ -307,11 +308,11 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;
-        var body = new CellRect(command.Cell, unit.Definition.Size);
+        var body = unit.BodyAt(command.Cell);
         if (game.Dungeon.RoomAt(command.Cell) is not { IsCleared: true } room || !room.Area.Contains(body))
             return Refusal.NotOurRoom;
         if (game.Dungeon.IsBlocked(body) || body.Cells().Any(c => game.Dungeon.StructureAt(c) is not null)
-            || game.Units.Any(u => u != unit && u.Post is { } post && new CellRect(post.Cell, u.Definition.Size).Overlaps(body)))
+            || game.Units.Any(u => u != unit && u.Post is { } post && u.BodyAt(post.Cell).Overlaps(body)))
             return Refusal.NoSpace;
         unit.Post = new Post(command.Cell, command.Facing);
         return null;

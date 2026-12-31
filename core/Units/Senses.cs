@@ -245,7 +245,7 @@ public sealed class Senses
             int next = _distance[_game.Dungeon.Index(cell)] + 1;
             if (next > range)
                 continue;
-            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            foreach (var side in Facings.All)
             {
                 var beside = cell + side.Step();
                 if (_game.Dungeon.Contains(beside) && _stamp[_game.Dungeon.Index(beside)] != _flood && !_game.Dungeon.BlocksSight(beside))

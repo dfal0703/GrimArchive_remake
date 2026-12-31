@@ -6,6 +6,9 @@ namespace Grim.Core.Units;
 /// <summary>칸에서 칸으로 걷는 상태. 걷는 동안에는 떠나는 칸과 들어서는 칸을 함께 차지한다.</summary>
 public sealed class Walk
 {
+    /// <summary>아군에게 막혀 이만큼 서 있었으면 다른 적을 찾거나 다른 길을 뚫는다(초).</summary>
+    private const double StuckSeconds = 1.0;
+
     /// <summary>앞으로 밟을 칸들.</summary>
     internal List<Cell> Path { get; } = [];
 
@@ -41,6 +44,8 @@ public sealed class Walk
 
     /// <summary>앞이 막혀 서 있는 시간(초).</summary>
     public double Blocked { get; internal set; }
+
+    internal bool IsStuck => Blocked > StuckSeconds;
 
     /// <summary>길을 찾지 못한 목표들과, 다시 찾아볼 때.</summary>
     internal List<(PathGoal Goal, Movement.Rules Rules, int Version, double Until)> DeadEnds { get; } = [];

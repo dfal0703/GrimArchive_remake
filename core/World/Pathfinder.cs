@@ -84,7 +84,7 @@ public sealed class Pathfinder(Dungeon dungeon)
             if (end.IsReached(here) && (end.IsExact || rules.CanStop(here)))
                 return Trace(current, start);
 
-            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            foreach (var side in Facings.All)
             {
                 double extra = Step(here, side, rules);
                 if (extra < 0.0)
@@ -116,7 +116,7 @@ public sealed class Pathfinder(Dungeon dungeon)
             int distance = away.X * away.X + away.Y * away.Y;
             if (distance < bestDistance && fits(here))
                 (best, bestDistance) = (cell, distance);
-            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            foreach (var side in Facings.All)
             {
                 var next = cell + side.Step();
                 if (!dungeon.Contains(next) || _seen[dungeon.Index(next)] == _search || Step(here, side, rules) < 0.0)

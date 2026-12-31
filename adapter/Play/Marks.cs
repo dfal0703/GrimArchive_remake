@@ -44,7 +44,7 @@ internal sealed class Marks(Desk desk, Theme theme)
                 continue;
             var (goal, color) = unit.Order switch
             {
-                MoveOrder move => (new CellRect(move.Cell, unit.Definition.Size).Center, Canvas.Rgb(0x8fe0ff)),
+                MoveOrder move => (unit.BodyAt(move.Cell).Center, Canvas.Rgb(0x8fe0ff)),
                 AttackOrder attack => (attack.Target.Position, Canvas.Rgb(0xff7a6a)),
                 BreakOrder smash => (smash.Door.Area.Center, Canvas.Rgb(0xff7a6a)),
                 BuildOrder build => (build.Site.Area.Center, Canvas.Rgb(0xffd27a)),

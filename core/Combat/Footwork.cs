@@ -43,7 +43,7 @@ internal sealed class Footwork(Game game)
         Unit? bumped = null;
         for (int i = 0; i < cells; i++)
         {
-            var body = new CellRect(cell + away.Step(), target.Definition.Size);
+            var body = target.BodyAt(cell + away.Step());
             if (!game.Dungeon.IsFree(body, target))
             {
                 bumped = body.Cells().Select(game.Dungeon.UnitAt).FirstOrDefault(u => u is not null && u != target);
@@ -63,7 +63,7 @@ internal sealed class Footwork(Game game)
     internal Cell? CellBehind(Unit unit, Unit target)
     {
         var cell = target.At + target.Facing.Turn(4).Step();
-        var body = new CellRect(cell, unit.Definition.Size);
+        var body = unit.BodyAt(cell);
         return game.Dungeon.IsFree(body, unit) && game.Dungeon.RoomAt(cell) == game.Dungeon.RoomAt(unit.At)
             && !game.Traps.IsKnownAt(unit, body) ? cell : null;
     }
@@ -89,7 +89,7 @@ internal sealed class Footwork(Game game)
             var cell = unit.At;
             for (int i = 0; i < cells; i++)
             {
-                var body = new CellRect(cell + side.Step(), unit.Definition.Size);
+                var body = unit.BodyAt(cell + side.Step());
                 if (!game.Dungeon.IsFree(body, unit) || game.Dungeon.RoomAt(body.Corner) != game.Dungeon.RoomAt(unit.At)
                     || game.Traps.IsKnownAt(unit, body))
                     break;
@@ -110,7 +110,7 @@ internal sealed class Footwork(Game game)
         for (int i = cells + 1; i >= 2; i--)
         {
             var cell = unit.At + ahead.Step() * i;
-            var body = new CellRect(cell, unit.Definition.Size);
+            var body = unit.BodyAt(cell);
             if (!game.Dungeon.IsFree(body, unit) || game.Dungeon.RoomAt(cell) != game.Dungeon.RoomAt(unit.At)
                 || !game.Dungeon.HasSight(unit.At, cell))
                 continue;

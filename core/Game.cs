@@ -107,7 +107,6 @@ public sealed class Game
     public Movement Movement { get; }
     public Senses Senses { get; }
     public Fighting Fighting { get; }
-    public Tactics Tactics { get; }
     public Demolition Demolition { get; }
     public Treasury Treasury { get; }
     public Industry Industry { get; }
@@ -121,6 +120,7 @@ public sealed class Game
     public Expeditions Expeditions { get; }
     public Invasions Invasions { get; }
     public DebugTools Debug { get; }
+    internal Tactics Tactics { get; }
     internal Wounds Wounds { get; }
     internal Footwork Footwork { get; }
     internal Nerve Nerve { get; }

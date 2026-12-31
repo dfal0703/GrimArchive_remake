@@ -148,6 +148,9 @@ public sealed record UnitDefinition(
 
     public bool IsRanged => Role is UnitRole.RangedAttacker or UnitRole.RangedSupport;
 
+    /// <summary>평소에 서서 싸우는 거리(칸). 떨어져 싸우는데 평타가 짧으면 쏘는 기술의 사거리에 맞춘다.</summary>
+    public int FightingRange { get; } = RangeOf(Role, Skills);
+
     public TraitDefinition? Trait(TraitKind kind)
     {
         foreach (var trait in Traits)
@@ -156,5 +159,14 @@ public sealed record UnitDefinition(
                 return trait;
         }
         return null;
+    }
+
+    private static int RangeOf(UnitRole role, IReadOnlyList<SkillDefinition> skills)
+    {
+        int basic = skills.First(s => s.Kind == SkillKind.Basic).Range;
+        if (basic > 1 || role is not (UnitRole.RangedAttacker or UnitRole.RangedSupport))
+            return basic;
+        return skills.Where(s => s is { Aim: SkillAim.Enemy, Damage: not null, Projectile: true })
+            .Select(s => s.Range).DefaultIfEmpty(1).Max();
     }
 }

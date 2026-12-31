@@ -1,4 +1,5 @@
 using System.Numerics;
+using Grim.Core.Combat;
 using Grim.Core.Units;
 
 namespace Grim.Core.World;
@@ -104,9 +105,8 @@ public sealed class Movement
             if (end.Goal == goal && end.Rules == rules)
                 return null;
         }
-        var start = unit.Walk.IsStepping ? unit.Walk.Next : unit.At;
         Shun(unit, rules.Quarry);
-        var path = _pathfinder.Find(new CellRect(start, unit.Definition.Size), goal, new UnitPath(_game, unit, rules), limit);
+        var path = _pathfinder.Find(unit.BodyAt(unit.Footing), goal, new UnitPath(_game, unit, rules), limit);
         if (path is null && limit == double.MaxValue)
         {
             if (dead.Count == DeadEndMemory)
@@ -136,7 +136,7 @@ public sealed class Movement
         foreach (var (enemy, sighting) in unit.Awareness.Enemies)
         {
             if (enemy != quarry && enemy.IsTargetable && !enemy.Definition.IsRanged)
-                _shunned.Add(new CellRect(sighting.Cell, enemy.Definition.Size).Center);
+                _shunned.Add(enemy.BodyAt(sighting.Cell).Center);
         }
     }
 
@@ -154,9 +154,8 @@ public sealed class Movement
     /// <summary>그 방에서 닿을 수 있는 빈자리 가운데 <paramref name="near"/>에 가장 가까운 칸.</summary>
     internal Cell? NearestOpen(Unit unit, Cell near, Room room)
     {
-        var start = unit.Walk.IsStepping ? unit.Walk.Next : unit.At;
         Shun(unit, null);
-        return _pathfinder.Nearest(new CellRect(start, unit.Definition.Size), near, new UnitPath(_game, unit, default),
+        return _pathfinder.Nearest(unit.BodyAt(unit.Footing), near, new UnitPath(_game, unit, default),
             body => room.Area.Contains(body) && _game.Dungeon.IsFree(body, unit));
     }
 
@@ -248,7 +247,7 @@ public sealed class Movement
 
     /// <summary>계단에서 바로 보이는 빈자리 가운데 가장 가까운 곳. 아는 함정은 다른 자리가 없을 때만 밟는다.</summary>
     private Cell? LandingAt(Unit unit, StairEnd end) => end.Area.Grow(FarthestLanding).Cells()
-        .Select(c => new CellRect(c, unit.Definition.Size))
+        .Select(unit.BodyAt)
         .Where(b => end.Room.Area.Contains(b) && _game.Dungeon.IsFree(b, unit) && _game.Dungeon.HasSight(b, end.Area))
         .OrderBy(b => _game.Traps.IsKnownAt(unit, b)).ThenBy(b => Vector2.DistanceSquared(b.Center, end.Area.Center))
         .Select(b => (Cell?)b.Corner)
@@ -284,8 +283,8 @@ public sealed class Movement
         _game.Dungeon.Release(unit.Body, unit);
         if (unit.Walk.From is { } from)
         {
-            _game.Dungeon.Release(new CellRect(from, unit.Definition.Size), unit);
-            _game.Dungeon.Release(new CellRect(unit.Walk.Next, unit.Definition.Size), unit);
+            _game.Dungeon.Release(unit.BodyAt(from), unit);
+            _game.Dungeon.Release(unit.BodyAt(unit.Walk.Next), unit);
         }
         unit.Walk.From = null;
     }
@@ -338,7 +337,7 @@ public sealed class Movement
         }
 
         unit.At = walk.Next;
-        _game.Dungeon.Release(new CellRect(walk.From!.Value, unit.Definition.Size), unit, unit.Body);
+        _game.Dungeon.Release(unit.BodyAt(walk.From!.Value), unit, unit.Body);
         walk.From = null;
         walk.Progress = 0.0;
         Arrive(unit);
@@ -353,7 +352,7 @@ public sealed class Movement
             return false;
 
         var next = walk.Path[0];
-        var body = new CellRect(next, unit.Definition.Size);
+        var body = unit.BodyAt(next);
         if (dungeon.IsBlocked(body))
         {
             walk.Halt();
@@ -422,7 +421,7 @@ public sealed class Movement
         else if (other is { Target: { } prey, Cast: null, CanMove: true, Recovery: <= 0.0, Walk.IsMoving: false })
         {
             // 싸우는 아군을 붙들지는 않는다. 상대를 놓치지 않고 비킬 자리가 있을 때만 한 걸음 비켜선다.
-            if (AsideFrom(other, unit, body => _game.Tactics.CanHitFrom(other, body, prey.Body)) is { } aside)
+            if (AsideFrom(other, unit, body => Stance.CanHitFrom(_game.Dungeon, other, body, prey.Body)) is { } aside)
                 Withdraw(other, aside);
         }
         else if (walk.Blocked > JamSeconds && other.Walk is { IsStepping: false, Blocked: > JamSeconds } && YieldRank(other).CompareTo(YieldRank(unit)) > 0)
@@ -486,7 +485,7 @@ public sealed class Movement
         var walk = unit.Walk;
         if (walk.From == from && walk.Next == to)
             return 0;
-        var previous = walk.IsStepping ? walk.Next : unit.At;
+        var previous = unit.Footing;
         for (int i = 0; i < Math.Min(walk.Path.Count, LongestStrait); i++)
         {
             if (previous == from && walk.Path[i] == to)
@@ -498,7 +497,7 @@ public sealed class Movement
 
     /// <summary>멈춰 선 유닛이 상대가 있는 칸으로 가려던 참인지.</summary>
     private static bool IsFacing(Unit unit, Unit other) =>
-        unit.Walk is { IsStepping: false, Path.Count: > 0 } walk && new CellRect(walk.Path[0], unit.Definition.Size).Overlaps(other.Body);
+        unit.Walk is { IsStepping: false, Path.Count: > 0 } walk && unit.BodyAt(walk.Path[0]).Overlaps(other.Body);
 
     /// <summary>
     /// 클수록 먼저 양보한다. 달아나거나 물러나는 쪽이 먼저 지나고, 문턱이나 한 줄로만 지나는 길에 선 쪽, 앞에서 싸우는 쪽, 먼저 있던 쪽 순이다.
@@ -527,7 +526,7 @@ public sealed class Movement
         // 한 번 거절한 유닛에게 다시 묻지 않는다. 붐비는 곳에서 서로 되물으면 끝이 없다.
         if (!_asked.Add(unit) || !unit.CanMove || unit.Cast is not null || line >= LongestRetreat)
             return false;
-        if (_game.Time < walk.YieldUntil && walk.Path.Count > 0 && _game.Dungeon.IsFree(new CellRect(walk.Path[0], unit.Definition.Size), unit))
+        if (_game.Time < walk.YieldUntil && walk.Path.Count > 0 && _game.Dungeon.IsFree(unit.BodyAt(walk.Path[0]), unit))
             return true;
         if (AsideFrom(unit, passer) is { } aside)
         {
@@ -536,7 +535,7 @@ public sealed class Movement
         }
 
         var room = _game.Dungeon.RoomAt(unit.At);
-        for (var side = Facing.North; side <= Facing.NorthWest; side++)
+        foreach (var side in Facings.All)
         {
             var cell = unit.At + side.Step();
             if (_game.Dungeon.UnitAt(cell) is not { } behind || behind == passer || behind.IsEnemyOf(unit) || behind.Target is not null
@@ -562,17 +561,17 @@ public sealed class Movement
     private List<Cell>? AsideFrom(Unit idle, Unit passer, Func<CellRect, bool>? fits = null)
     {
         var room = _game.Dungeon.RoomAt(idle.At);
-        var way = passer.Walk.Path.Take(ClearedSteps).Select(c => new CellRect(c, passer.Definition.Size)).ToList();
+        var way = passer.Walk.Path.Take(ClearedSteps).Select(passer.BodyAt).ToList();
         var free = new FreePath(_game, idle, room);
         if (_pathfinder.FindAny(idle.Body, IsClear, free, fits is null ? FarthestAside : Diagonal) is { } path)
             return path;
 
         Cell? best = null;
         double bestScore = double.MaxValue;
-        for (var side = Facing.North; side <= Facing.NorthWest; side++)
+        foreach (var side in Facings.All)
         {
             var cell = idle.At + side.Step();
-            var body = new CellRect(cell, idle.Definition.Size);
+            var body = idle.BodyAt(cell);
             if (!CanStep(idle, side) || (room is not null && _game.Dungeon.RoomAt(cell) != room) || fits?.Invoke(body) == false
                 || StepsUntil(body) <= StepsUntil(idle.Body))
                 continue;
@@ -593,11 +592,11 @@ public sealed class Movement
     private bool CanStep(Unit unit, Facing side)
     {
         var step = side.Step();
-        if (!_game.Dungeon.IsFree(new CellRect(unit.At + step, unit.Definition.Size), unit))
+        if (!_game.Dungeon.IsFree(unit.BodyAt(unit.At + step), unit))
             return false;
         return !side.IsDiagonal()
-            || !(_game.Dungeon.IsSolid(new CellRect(unit.At + new Cell(step.X, 0), unit.Definition.Size))
-                || _game.Dungeon.IsSolid(new CellRect(unit.At + new Cell(0, step.Y), unit.Definition.Size)));
+            || !(_game.Dungeon.IsSolid(unit.BodyAt(unit.At + new Cell(step.X, 0)))
+                || _game.Dungeon.IsSolid(unit.BodyAt(unit.At + new Cell(0, step.Y))));
     }
 
     private bool Reroute(Unit unit)
