@@ -11,7 +11,7 @@
   "interval": 90,
 
   "opening": [
-    { "name": "도망자", "mission": "hide", "members": [ "fugitive" ], "hasLeader": false },
+    { "name": "도망자", "mission": "hide", "members": [ "fugitive" ], "hasLeader": false, "skipsHall": true },
     { "name": "지방 호송대", "mission": "explore", "members": [ "escort", "escort" ] },
     { "name": "초보 모험가 파티", "mission": "explore", "members": [ "shieldbearer", "novice_swordsman", "novice_swordsman", "novice_archer" ] },
     { "name": "산적단", "mission": "salvage", "members": [ "axe_boss", "clubman", "hunting_bandit", "hunting_bandit", "herbalist" ] },

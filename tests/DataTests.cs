@@ -47,8 +47,8 @@ public class DataTests
     public void 처음_다섯_번의_침공은_한_명_두_명_네_명_다섯_명_다섯_명이다()
     {
         Assert.Equal([1, 2, 4, 5, 5], Data.Invasions.Opening.Select(p => p.Members.Count));
-        Assert.False(Data.Invasions.Opening[0].HasLeader);
-        Assert.All(Data.Invasions.Opening.Skip(1), p => Assert.True(p.HasLeader));
+        Assert.True(Data.Invasions.Opening[0] is { HasLeader: false, SkipsHall: true });
+        Assert.All(Data.Invasions.Opening.Skip(1), p => Assert.True(p is { HasLeader: true, SkipsHall: false }));
     }
 
     [Fact]

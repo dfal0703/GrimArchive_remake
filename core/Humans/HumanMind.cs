@@ -40,7 +40,7 @@ public sealed class HumanMind
     private readonly Dictionary<int, (double Time, HashSet<Unit> Monsters)> _rooms = [];
     private readonly HashSet<Experience> _experiences = [];
 
-    internal HumanMind(Dungeon dungeon, Party party, Briefing briefing, double now)
+    internal HumanMind(Dungeon dungeon, Party party, Briefing briefing)
     {
         _dungeon = dungeon;
         Party = party;
@@ -50,7 +50,6 @@ public sealed class HumanMind
             _traps[cell] = (trap, double.NegativeInfinity);
         foreach (var (corner, structure) in briefing.Buildings)
             _buildings[corner] = (structure, double.NegativeInfinity);
-        StartedAt = now;
     }
 
     public Party Party { get; }
@@ -60,8 +59,6 @@ public sealed class HumanMind
 
     /// <summary>떠날 때 받은 기록.</summary>
     public Briefing Briefing { get; }
-
-    public double StartedAt { get; }
 
     /// <summary>지형을 아는 칸.</summary>
     internal BitArray Seen { get; }

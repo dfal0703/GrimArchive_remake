@@ -33,20 +33,9 @@ public class SightTests
         var viewer = game.Put("tumbler", 12, 41, facing: Facing.North);
         var target = game.Put("tumbler", 12, 37, Side.Wild);
         Assert.False(game.Senses.CanSee(viewer, target));
-        game.Do(new Core.Commands.DoorCommand(game.Dungeon.Doors.First(d => !d.IsPassage).Id, true));
+        game.Do(new Core.Commands.DoorCommand(game.Dungeon.Doors[0].Id, true));
         Assert.True(game.Senses.CanSee(viewer, target));
         game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(12, 38), Facing.South, game.Room("workyard"), Side.Dungeon);
         Assert.False(game.Senses.CanSee(viewer, target));
-    }
-
-    [Fact]
-    public void 던전_입구의_안팎은_서로_보이지_않는다()
-    {
-        var game = Stage.Empty();
-        var guard = game.Put("signalman", 10, 43, facing: Facing.West).Freeze();
-        var intruder = game.Send(MissionKind.Explore, hasLeader: false, ("novice_archer", 6, 43))[0].Freeze();
-        intruder.Facing = Facing.East;
-        Assert.False(game.Senses.CanSee(guard, intruder));
-        Assert.False(game.Senses.CanSee(intruder, guard));
     }
 }

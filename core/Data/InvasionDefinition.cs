@@ -45,7 +45,8 @@ public sealed record ConceptDefinition(
 /// <summary>누가 올지 미리 정해 둔 침공.</summary>
 /// <param name="Members">유닛 id. 맨 앞이 리더다</param>
 /// <param name="HasLeader">거짓이면 리더 없이 저마다 움직인다</param>
-public sealed record FixedParty(string Name, MissionKind Mission, IReadOnlyList<string> Members, bool HasLeader = true);
+/// <param name="SkipsHall">던전 입구에서 줄을 서지 않고, 때가 되면 계단 앞에 나타나 바로 내려온다. 시작하자마자 오는 첫 침입자가 그렇다</param>
+public sealed record FixedParty(string Name, MissionKind Mission, IReadOnlyList<string> Members, bool HasLeader = true, bool SkipsHall = false);
 
 /// <summary>위험도가 이만큼일 때 한 번에 오는 파티 수의 비중. 맨 앞이 한 파티다.</summary>
 public sealed record PartyCountRow(double Danger, IReadOnlyList<double> Weights);

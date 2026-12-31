@@ -17,7 +17,7 @@ public sealed class Territory
     internal Territory(Game game) => _game = game;
 
     /// <summary>던전이 다룰 수 있는 문인지. 확보한 방에 붙은 문이다.</summary>
-    public bool Owns(Door door) => !door.IsPassage && (door.A.IsCleared || door.B.IsCleared);
+    public bool Owns(Door door) => door.A.IsCleared || door.B.IsCleared;
 
     /// <summary>문 앞뒤 두 줄에 누군가의 몸이 있는지. 그러면 문을 닫지 못한다.</summary>
     public bool HasBodiesNear(Door door)
@@ -33,18 +33,18 @@ public sealed class Territory
     /// <summary>보스가 살아 있는 보스방에는 인류가 들어가지 않는다.</summary>
     public bool IsClosedToHumans(Room room) => room == _sealed;
 
-    /// <summary>지금 화면에 보이는 방. 아군이 있는 방과 문으로 이어진 방, 그리고 확보한 방이다.</summary>
+    /// <summary>지금 화면에 보이는 방. 아군이 있는 방과 문으로 이어진 방, 확보한 방, 그리고 던전 입구다.</summary>
     public bool IsLit(Room room) => _lit.Contains(room);
 
     /// <summary>한 번이라도 보아 지형을 아는 방.</summary>
     public bool IsKnown(Room room) => _known.Contains(room);
 
-    /// <summary>플레이어의 화면에 그 유닛이 보이는지.</summary>
+    /// <summary>플레이어의 화면에 그 유닛이 보이는지. 던전 밖의 어둠 속에 있는 인류는 보이지 않는다.</summary>
     public bool CanSee(Unit unit)
     {
         if (unit.Side == Side.Dungeon)
             return true;
-        if (!unit.IsPresent)
+        if (!unit.IsPresent || _game.Dungeon.Definition.Hall.Outside.Contains(unit.At))
             return false;
         bool lit = _game.Dungeon.DoorAt(unit.At) is { } door ? IsLit(door.A) || IsLit(door.B) : IsLit(unit.Room);
         return lit && (unit.Stats.Stealth < 50.0 || _game.Units.Any(u => u.Side == Side.Dungeon && u.Awareness.Sees(unit)));
@@ -75,7 +75,7 @@ public sealed class Territory
         _sealed = _game.Units.FirstOrDefault(u => u.IsAlive && u.Side == Side.Wild && u.Definition.Boss)?.Room;
         foreach (var room in _game.Dungeon.Rooms)
         {
-            if (!room.IsHall && !room.IsCleared && room.Entered && IsEmptyOfEnemies(room))
+            if (!room.IsCleared && room.Entered && IsEmptyOfEnemies(room))
                 Clear(room);
         }
         Light();

@@ -104,6 +104,17 @@ public sealed class Fighting
             unit.Cooldowns[cast.Slot] = CombatMath.Cooldown(cast.Skill, unit.Stats);
     }
 
+    /// <summary>그 유닛이 다른 층으로 사라졌다. 노리던 기술은 끊기고, 날아가던 것은 사라진다.</summary>
+    internal void LoseAim(Unit gone)
+    {
+        _projectiles.RemoveAll(p => p.Target == gone);
+        foreach (var unit in _game.Units)
+        {
+            if (unit != gone && unit.Cast?.Target == gone)
+                Cancel(unit);
+        }
+    }
+
     // 시간의 흐름
 
     private void StepStatuses(Unit unit, double dt)
@@ -183,13 +194,11 @@ public sealed class Fighting
     /// <summary>벽에 막혔는지. 모서리를 스친 것뿐이면, 곧 마지막으로 지난 트인 칸에서 겨눈 곳이 보이면 그대로 지나간다.</summary>
     private bool IsStopped(Projectile projectile, Vector2 aim)
     {
-        var cell = CellAt(projectile.Position);
-        if (_game.Dungeon.StopsShots(cell))
-            return !_game.Dungeon.HasSight(projectile.Clear, CellAt(aim));
+        var cell = Cell.At(projectile.Position);
+        if (_game.Dungeon.BlocksSight(cell))
+            return !_game.Dungeon.HasSight(projectile.Clear, Cell.At(aim));
         projectile.Clear = cell;
         return false;
-
-        static Cell CellAt(Vector2 point) => new((int)MathF.Floor(point.X), (int)MathF.Floor(point.Y));
     }
 
     private void Launch(Cast cast, Unit target)
@@ -798,11 +807,10 @@ public sealed class Fighting
             return cells;
         for (int i = 1; cells.Count < reach && i < reach + 4; i++)
         {
-            var at = unit.Body.Center + to / longest * i;
-            var cell = new Cell((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y));
+            var cell = Cell.At(unit.Body.Center + to / longest * i);
             if (unit.Body.Contains(cell))
                 continue;
-            if (_game.Dungeon.StopsShots(cell))
+            if (_game.Dungeon.BlocksSight(cell))
                 break;
             cells.Add(cell);
         }

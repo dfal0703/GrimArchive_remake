@@ -192,7 +192,7 @@ internal sealed class Marks(Desk desk, Theme theme)
         float width = MathF.Round(84f * Zoom);
         if (door.Job is { } job)
             DrawJob(job, door, at, width);
-        if (door.IsStanding && !door.IsPassage && (isMarked || door.Health < door.MaxHealth - 0.5))
+        if (door.IsStanding && (isMarked || door.Health < door.MaxHealth - 0.5))
             DrawBar(new Rectangle(MathF.Round(at.X - width / 2f), MathF.Round(at.Y - 34f * Zoom), width, MathF.Round(7f * Zoom)), (float)(door.Health / door.MaxHealth), HealthOf(Side.Dungeon));
     }
 
@@ -240,14 +240,14 @@ internal sealed class Marks(Desk desk, Theme theme)
     // 보스
 
     /// <summary>싸우고 있는 보스의 체력을 화면 위쪽에 크게 띄운다.</summary>
-    public void DrawBoss()
+    /// <param name="top">이 아래에 그린다</param>
+    public void DrawBoss(float top)
     {
         var boss = Game.Units.FirstOrDefault(u => u is { Definition.Boss: true, Side: not Side.Dungeon } && desk.Stage.IsVisible(u) && (u.Target is not null || Game.Time - u.LastHurt < 6.0));
         if (boss is null)
             return;
         const float Width = 620f;
-        // 그 위에는 침공 게이지와 들어와 있는 파티가 있다.
-        var bar = new Rectangle(Canvas.Width / 2f - Width / 2f, 164f, Width, 22f);
+        var bar = new Rectangle(Canvas.Width / 2f - Width / 2f, top + 40f, Width, 22f);
         Canvas.OutlinedText(boss.Name, new Vector2(Canvas.Width / 2f, bar.Y - 32f), 27f, Canvas.Rgb(0xf0d0f5), Color.Black, TextAlign.Center);
         theme.Draw(Slice.BarTrack, bar);
         float ratio = (float)boss.HealthRatio;

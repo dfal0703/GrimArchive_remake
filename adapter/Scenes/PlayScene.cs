@@ -90,10 +90,10 @@ public sealed class PlayScene : Scene
     {
         GameSounds.Register(Host.Sounds);
         Host.Sprites.LoadAll();
-        _stage = new StageView(Game, Host.Sprites, Host.Sounds);
         var focus = Game.Units.Where(u => u is { Side: Side.Dungeon, Definition.Structure: false }).Select(u => u.Position)
             .DefaultIfEmpty(Game.Dungeon.Room("start").Area.Center).First();
-        _rig = new CameraRig(_stage.Camera, Game.Dungeon, focus);
+        _rig = new CameraRig(Game.Dungeon, focus);
+        _stage = new StageView(Game, _rig, Host.Sprites, Host.Sounds);
         _desk = new Desk(_context, _session, Host, _stage, _rig) { IsPaused = _isResumed };
         _ui = new Ui(Host);
         _map = new MapInput(_desk);
@@ -114,7 +114,7 @@ public sealed class PlayScene : Scene
         var works = new WorksWindow(_desk, _ui);
         _layers =
         [
-            RoomLabels, () => _lesson?.Run(), _hud.Resources, _hud.Raid, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
+            RoomLabels, () => _lesson?.Run(), _hud.Resources, _hud.Raid, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
             () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
         ];
         Save();
@@ -346,9 +346,9 @@ public sealed class PlayScene : Scene
         _marks.DrawAbove(_map.Pointed);
         _stage.DrawSpeech();
         _marks.DrawBox(_map.Box);
-        _marks.DrawBoss();
+        _marks.DrawBoss(_hud.TopEnd);
         if (_desk.IsPaused && _menu == MenuPage.None && _desk is { Window: WindowKind.None, Tool: not ToolKind.Placement })
-            Canvas.OutlinedText("일시정지", new Vector2(Canvas.Width / 2f, 204f), 38f, Palette.BronzeLight.WithAlpha(0.75f + 0.25f * MathF.Sin(Host.Elapsed * 3f)), Color.Black, TextAlign.Center);
+            Canvas.OutlinedText("일시정지", new Vector2(Canvas.Width / 2f, _hud.TopEnd + 80f), 38f, Palette.BronzeLight.WithAlpha(0.75f + 0.25f * MathF.Sin(Host.Elapsed * 3f)), Color.Black, TextAlign.Center);
         _ui.Draw(_layers);
         _desk.DrawComplaint(_ui.Theme);
     }
@@ -376,7 +376,7 @@ public sealed class PlayScene : Scene
             _context.Save.Keep(_session.Record());
         else
             _context.Save.DropGame();
-        _context.Save.Codex.Write(Game, _session.Codex);
+        _context.Save.Codex.Run = _session.Codex.Run;
         _context.Save.KeepCodex();
     }
 

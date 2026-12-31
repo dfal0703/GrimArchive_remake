@@ -9,7 +9,7 @@ using Raylib_cs;
 
 namespace Grim.Adapter.UI;
 
-/// <summary>늘 떠 있는 것들. 자원, 침공 게이지, 배속, 알림, 아래쪽 메뉴.</summary>
+/// <summary>늘 떠 있는 것들. 자원, 침공 게이지, 층 단추, 배속, 알림, 아래쪽 메뉴.</summary>
 internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
 {
     /// <summary>화면 가장자리에서 띄우는 거리.</summary>
@@ -23,6 +23,9 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
     private double _shownShards = desk.Game.Treasury.Available.Shards;
 
     private Game Game => desk.Game;
+
+    /// <summary>위쪽 가운데에 모인 것들의 아래 끝. 보스의 체력과 일시정지 표시가 이 아래에 놓인다.</summary>
+    public float TopEnd { get; private set; }
 
     public void Update(float dt)
     {
@@ -123,18 +126,22 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         return note;
     }
 
-    /// <summary>던전 안에 있는 파티들. 누르면 보이는 대원에게 화면이 옮겨 간다.</summary>
+    /// <summary>와 있는 파티들. 누르면 보이는 대원에게 화면이 옮겨 간다.</summary>
     private void Intruders(float y)
     {
-        var parties = Game.Expeditions.Parties.Where(p => p.Present.Any()).ToList();
-        if (parties.Count == 0)
-            return;
         const float Width = 252f;
-        float x = Canvas.Width / 2f - (Width + 8f) * parties.Count / 2f + 4f;
-        foreach (var party in parties)
+        const float Height = 34f;
+        const float Gap = 8f;
+        const int Most = 4;
+        // 던전 밖의 어둠 속에 있는 파티는 아직 온 줄 모른다.
+        var parties = Game.Expeditions.Parties.Where(p => p.Present.Any(u => !u.Room.IsHall || Game.Territory.CanSee(u))).ToList();
+        TopEnd = y + Height + (Height + Gap) * ((Math.Max(1, parties.Count) - 1) / Most);
+        for (int i = 0; i < parties.Count; i++)
         {
-            var chip = new Rectangle(x, y, Width, 34f);
-            x += Width + 8f;
+            var party = parties[i];
+            int inRow = Math.Min(Most, parties.Count - i / Most * Most);
+            float x = (Canvas.Width + Gap - (Width + Gap) * inRow) / 2f;
+            var chip = new Rectangle(x + (Width + Gap) * (i % Most), y + (Height + Gap) * (i / Most), Width, Height);
             ui.Panel($"party{party.Id}", chip);
             var seen = party.Present.FirstOrDefault(Game.Territory.CanSee);
             ui.Frame(Slice.Tooltip, chip);
@@ -154,6 +161,27 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         if (Game.Laboratory.Has(HumanInsight.Dispatch))
             note.Add(Words.Of(party.Mission, party.Quarry), Palette.Warning);
         return note.Add($"남은 인원 {party.Present.Count()}명", Palette.Dim);
+    }
+
+    // 층
+
+    /// <summary>화면 왼쪽 가운데에 세로로 늘어선 층 단추. 누르면 곧바로 그 층이 보인다.</summary>
+    public void Floors()
+    {
+        const float Width = 132f;
+        const float Height = 46f;
+        const float Gap = 6f;
+        var floors = Game.Dungeon.Floors;
+        float tall = floors.Count * (Height + Gap) - Gap + 16f;
+        var area = new Rectangle(Margin, (Canvas.Height - tall) / 2f, Width + 16f, tall);
+        ui.Panel("floors", area);
+        ui.Frame(Slice.Panel, area);
+        for (int i = 0; i < floors.Count; i++)
+        {
+            var button = new Rectangle(area.X + 8f, area.Y + 8f + i * (Height + Gap), Width, Height);
+            if (ui.Button(button, floors[i].Name, active: floors[i] == desk.Rig.Floor, size: 23f))
+                desk.Rig.Show(floors[i]);
+        }
     }
 
     // 배속

@@ -6,6 +6,7 @@ public sealed class Invasions
     private readonly Game _game;
     private readonly Muster _muster;
     private List<PartyPlan>? _next;
+    private List<Party>? _waiting;
     private int? _occupyWave;
 
     internal Invasions(Game game)
@@ -21,7 +22,7 @@ public sealed class Invasions
     /// <summary>지금까지 온 침공의 수.</summary>
     public int Arrived { get; private set; }
 
-    /// <summary>다음 침공까지 남은 시간(초).</summary>
+    /// <summary>다음 침공이 1층으로 내려오기 시작할 때까지 남은 시간(초).</summary>
     public double Countdown { get; private set; }
 
     /// <summary>이번에 기다리는 시간 전체(초). 화면의 게이지에 쓴다.</summary>
@@ -38,6 +39,8 @@ public sealed class Invasions
         Countdown -= dt;
         if (_next is null && Countdown <= _game.Tuning.Humans.MusterSeconds)
             _next = Prepare(Arrived + 1);
+        if (_waiting is null && Countdown <= _game.Tuning.Humans.HallSeconds)
+            Assemble();
         if (Countdown <= 0.0)
             Launch();
     }
@@ -58,15 +61,25 @@ public sealed class Invasions
         return plans;
     }
 
+    /// <summary>파티들이 던전 입구에 모여 침공할 때를 기다린다.</summary>
+    private void Assemble()
+    {
+        _waiting = [.. _next!.Select((plan, i) => _game.Expeditions.Send(plan, Arrived + 1, i))];
+        if (_waiting.Any(p => !p.Plan.SkipsHall))
+            _game.Emit(new InvasionGathered(Arrived + 1, _waiting));
+    }
+
+    /// <summary>기다리던 파티들을 차례로 내려보낸다. 걸어 둔 방해는 이때 듣는다.</summary>
     private void Launch()
     {
         var tuning = _game.Tuning.Humans;
         Arrived++;
         double health = Disruption == HumanInsight.WeakenRaid ? 1.0 - tuning.WeakenRatio : 1.0;
         double morale = Disruption == HumanInsight.UnsettleRaid ? tuning.Morale - 200.0 * tuning.WeakenRatio : tuning.Morale;
-        var parties = _next!
-            .Select((plan, i) => _game.Expeditions.Send(plan, Arrived, _game.Time + i * tuning.PartyGap, health, Math.Max(-60.0, morale)))
-            .ToList();
+        var parties = _waiting!;
+        for (int i = 0; i < parties.Count; i++)
+            _game.Expeditions.Launch(parties[i], _game.Time + i * tuning.PartyGap, health, Math.Max(-60.0, morale));
+        _waiting = null;
         _next = null;
         Disruption = null;
         Countdown += Plan.Interval;

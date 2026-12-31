@@ -49,8 +49,9 @@ public class ConstructionTests
     [Theory]
     [InlineData(12, 40, Refusal.BlocksDoor)]
     [InlineData(13, 33, Refusal.NoSpace)]
-    [InlineData(3, 41, Refusal.NotOurRoom)]
-    public void 문_앞이나_다른_시설_위나_입구에는_지을_수_없다(int x, int y, Refusal expected)
+    [InlineData(9, 43, Refusal.BlocksDoor)]
+    [InlineData(20, 80, Refusal.NotOurRoom)]
+    public void 문과_계단_앞이나_다른_시설_위나_던전_입구에는_지을_수_없다(int x, int y, Refusal expected)
     {
         var game = Ready();
         Assert.Equal(expected, game.Construction.Check(game.Data.Structure("clock_tower"), new Cell(x, y), Facing.South));
@@ -121,7 +122,7 @@ public class ConstructionTests
     public void 두_칸짜리_문은_양쪽으로_넓혀_네_칸이_되고_체력도_는다()
     {
         var game = Ready();
-        var door = game.Dungeon.Doors.First(d => !d.IsPassage);
+        var door = game.Dungeon.Doors[0];
         double health = door.MaxHealth;
         game.Put("tumbler", 11, 37);
         Assert.Null(game.Do(new JobCommand(SiteId.Of(door), JobKind.WidenDoor, [])));
@@ -137,7 +138,7 @@ public class ConstructionTests
     public void 문_앞뒤로_두_줄_안에_누가_있으면_닫지_못한다()
     {
         var game = Ready();
-        var door = game.Dungeon.Doors.First(d => !d.IsPassage);
+        var door = game.Dungeon.Doors[0];
         Assert.Null(game.Do(new DoorCommand(door.Id, true)));
         var unit = game.Put("tumbler", 12, 37);
         Assert.Equal(Refusal.UnitsNearDoor, game.Do(new DoorCommand(door.Id, false)));
@@ -150,11 +151,11 @@ public class ConstructionTests
     public void 확보하지_않은_방의_문은_까닭을_알리고_여닫지_않는다()
     {
         var game = new Game(Stage.Data, 1);
-        var far = game.Dungeon.Doors.First(d => !d.IsPassage && !game.Territory.Owns(d));
+        var far = game.Dungeon.Doors.First(d => !game.Territory.Owns(d));
         Assert.Equal(Refusal.NotOurDoor, game.Do(new DoorCommand(far.Id, true)));
         Assert.True(far.IsShut);
         // 확보한 방에 붙은 문이면 건너편이 남의 방이어도 연다.
-        var near = game.Dungeon.Doors.First(d => !d.IsPassage && game.Territory.Owns(d));
+        var near = game.Dungeon.Doors.First(d => game.Territory.Owns(d));
         Assert.Null(game.Do(new DoorCommand(near.Id, true)));
     }
 

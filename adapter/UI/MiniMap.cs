@@ -8,7 +8,7 @@ using Raylib_cs;
 
 namespace Grim.Adapter.UI;
 
-/// <summary>화면 오른쪽의 작은 지도. 지금 보이는 곳은 밝게, 알지만 보이지 않는 곳은 어둡게, 모르는 곳은 비워 둔다.</summary>
+/// <summary>화면 오른쪽의 작은 지도. 비추는 층만 그린다. 지금 보이는 곳은 밝게, 알지만 보이지 않는 곳은 어둡게, 모르는 곳은 비워 둔다.</summary>
 internal sealed class MiniMap(Desk desk, Ui ui)
 {
     public const float Size = 268f;
@@ -16,6 +16,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
     public static readonly Rectangle Area = new(Canvas.Width - Hud.Margin - Size - 24f, 84f, Size + 24f, Size + 24f);
 
     private Game Game => desk.Game;
+    private Floor Floor => desk.Rig.Floor;
 
     public void Run()
     {
@@ -29,17 +30,12 @@ internal sealed class MiniMap(Desk desk, Ui ui)
             Draw(origin, scale);
     }
 
-    /// <summary>방들이 칸에 꽉 차게 맞춘 자리와 배율.</summary>
+    /// <summary>층이 칸에 꽉 차게 맞춘 자리와 배율.</summary>
     private (Vector2 Origin, float Scale) Fit()
     {
-        var rooms = Game.Dungeon.Rooms;
-        float left = rooms.Min(r => r.Area.X);
-        float top = rooms.Min(r => r.Area.Y);
-        float width = rooms.Max(r => r.Area.Right) - left;
-        float height = rooms.Max(r => r.Area.Bottom) - top;
-        float scale = MathF.Min(Size / width, Size / height);
+        float scale = MathF.Min(Size / Floor.Area.Width, Size / Floor.Area.Height);
         var center = new Vector2(Area.X + Area.Width / 2f, Area.Y + Area.Height / 2f);
-        return (center - new Vector2(left + width / 2f, top + height / 2f) * scale, scale);
+        return (center - Floor.Area.Center * scale, scale);
     }
 
     private void Draw(Vector2 origin, float scale)
@@ -47,32 +43,39 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         Rectangle Box(CellRect area) => new(origin.X + area.X * scale, origin.Y + area.Y * scale, area.Width * scale, area.Height * scale);
 
         var territory = Game.Territory;
-        foreach (var room in Game.Dungeon.Rooms)
+        foreach (var room in Floor.Rooms)
         {
             if (!territory.IsKnown(room))
                 continue;
             bool isLit = territory.IsLit(room);
-            var floor = Canvas.Mix(Tints.FloorOf(room.Definition.Id).A, Color.Black, isLit ? 0.15f : 0.62f);
-            Canvas.Rect(Box(room.Area), floor);
-            Canvas.Frame(Box(room.Area), 1.5f, isLit ? Canvas.Rgb(0x9a90a8) : Canvas.Rgb(0x4c4656));
+            // 던전 입구의 늘 어두운 바깥은 넣지 않는다.
+            var box = Box(room.IsHall ? Floor.Area : room.Area);
+            Canvas.Rect(box, Canvas.Mix(Tints.FloorOf(room.Definition.Id).A, Color.Black, isLit ? 0.15f : 0.62f));
+            Canvas.Frame(box, 1.5f, isLit ? Canvas.Rgb(0x9a90a8) : Canvas.Rgb(0x4c4656));
         }
         foreach (var structure in Game.Dungeon.Structures)
         {
             // 지형인 벽과 이정표만 그린다. 다른 시설과 함정은 넣지 않는다.
-            if (structure.Definition.Kind == Core.Data.StructureKind.Wall && territory.IsKnown(structure.Room) && structure.IsBuilt)
+            if (structure.Definition.Kind == Core.Data.StructureKind.Wall && IsShown(structure.Room) && structure.IsBuilt)
                 Canvas.Rect(Box(structure.Area), Canvas.Rgb(territory.IsLit(structure.Room) ? 0x8a8098u : 0x4c4656u));
         }
         foreach (var door in Game.Dungeon.Doors)
         {
-            if (territory.IsKnown(door.A) || territory.IsKnown(door.B))
+            if (IsShown(door.A) || IsShown(door.B))
                 Canvas.Rect(Box(door.Area), Canvas.Rgb(!door.IsStanding ? 0x4a3a30u : door.IsOpen ? 0xb08850u : 0xf0c070u));
         }
-        var hall = Game.Dungeon.Hall;
-        if (territory.IsKnown(hall))
-            DrawArrow(new Vector2(origin.X + (hall.Area.X + 1.2f) * scale, origin.Y + hall.Area.Center.Y * scale), 6f);
+        foreach (var room in Floor.Rooms)
+        {
+            if (room.Stairs is not { } stairs || !territory.IsKnown(room))
+                continue;
+            if (room.IsHall)
+                DrawStairs(origin + stairs.Center * scale, 6.5f);
+            else
+                DrawArrow(origin + stairs.Center * scale, 6f);
+        }
         foreach (var structure in Game.Dungeon.Structures)
         {
-            if (!territory.IsKnown(structure.Room))
+            if (!IsShown(structure.Room))
                 continue;
             var center = origin + structure.Area.Center * scale;
             if (structure.Definition.Kind == Core.Data.StructureKind.Stairs)
@@ -82,7 +85,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         }
         foreach (var unit in Game.Units)
         {
-            if (!unit.IsPresent || !territory.CanSee(unit) || unit.Definition.Structure)
+            if (!desk.Stage.IsVisible(unit) || unit.Definition.Structure)
                 continue;
             float r = desk.Selection.Contains(unit) ? 4.5f : 3.4f;
             var at = origin + unit.Position * scale;
@@ -91,6 +94,8 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         }
         DrawSight(origin, scale);
     }
+
+    private bool IsShown(Room room) => room.Floor == Floor && Game.Territory.IsKnown(room);
 
     /// <summary>지금 화면에 보이는 범위.</summary>
     private void DrawSight(Vector2 origin, float scale)

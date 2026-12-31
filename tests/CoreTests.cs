@@ -88,7 +88,7 @@ public class CoreTests
     {
         var game = Broken();
         var unit = game.Put("tumbler", 12, 43);
-        var door = game.Dungeon.Doors.First(d => !d.IsPassage);
+        var door = game.Dungeon.Doors[0];
         Assert.Equal(Refusal.CoreBroken, game.Do(new DoorCommand(door.Id, true)));
         Assert.Equal(Refusal.CoreBroken, game.Do(new SetPostCommand(unit.Id, new Cell(12, 44), Facing.South)));
         Assert.Null(game.Do(new PlanCommand("block_wall", new Cell(13, 44), Facing.South, [])));

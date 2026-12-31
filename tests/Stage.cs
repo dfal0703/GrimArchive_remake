@@ -57,7 +57,7 @@ internal static class Stage
     public static List<Unit> Send(this Game game, MissionKind mission, bool hasLeader, params (string Unit, int X, int Y)[] members)
     {
         var plan = new PartyPlan("시험 파티", mission, null, [.. members.Select(m => game.Data.Unit(m.Unit))], hasLeader);
-        var party = game.Expeditions.Send(plan, 1, game.Time, 1.0, game.Tuning.Humans.Morale);
+        var party = game.Expeditions.Send(plan, wave: 1, line: 0);
         while (party.Coming.Count > 0)
             game.Step();
         for (int i = 0; i < members.Length; i++)
@@ -67,7 +67,7 @@ internal static class Stage
             unit.Mind!.Squad.Room = unit.Room;
             unit.Mind.Squad.Stage = SquadStage.Act;
             unit.Mind.Squad.Elapsed = 0.0;
-            unit.Mind.EnterAt = null;
+            unit.Mind.Slot = null;
         }
         return party.Members;
     }

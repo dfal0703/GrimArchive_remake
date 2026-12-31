@@ -171,7 +171,7 @@ public sealed class Industry
     private Cell? Outlet(Structure structure, UnitDefinition unit)
     {
         var front = structure.Area.Center + structure.Facing.Step().ToVector() * (Math.Max(structure.Area.Width, structure.Area.Height) / 2f + 0.5f);
-        var cell = new Cell((int)MathF.Floor(front.X), (int)MathF.Floor(front.Y));
+        var cell = Cell.At(front);
         return _game.NearestFree(cell, unit.Size, structure.Room);
     }
 
