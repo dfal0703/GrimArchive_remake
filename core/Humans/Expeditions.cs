@@ -87,6 +87,7 @@ public sealed class Expeditions
         for (int i = 0; i < _parties.Count; i++)
         {
             var party = _parties[i];
+            MoveUp(party);
             Admit(party);
             NoticeFlight(party);
             FindSuccessor(party);
@@ -133,6 +134,20 @@ public sealed class Expeditions
                 party.Squads.Add(new Squad(party, party.Leader, hall) { Stage = SquadStage.Gather });
             Join(party.Squads[^1], unit);
         }
+    }
+
+    /// <summary>앞에 섰던 파티가 계단으로 떠나면 그 자리로 나와 선다.</summary>
+    private void MoveUp(Party party)
+    {
+        if (party.Line == 0 || !party.IsInLine)
+            return;
+        int line = _parties.TakeWhile(p => p != party).Count(p => p.Wave == party.Wave && p.IsInLine);
+        if (line >= party.Line)
+            return;
+        party.Line = line;
+        var places = PlacesOf(party.Plan.Members, line);
+        for (int i = 0; i < party.Members.Count; i++)
+            party.Members[i].Mind!.Slot = places[i];
     }
 
     /// <summary>맨 앞 파티의 앞줄이 서는 세로줄. 던전 입구를 볼 때 화면의 한가운데다.</summary>
@@ -335,7 +350,7 @@ public sealed class Expeditions
     }
 
     /// <summary>리더를 잃은 무리는 흩어져, 다음 리더가 나설 때까지 저마다 판단한다.</summary>
-    private static void Disband(Party party)
+    private void Disband(Party party)
     {
         foreach (var squad in party.Squads.ToList())
         {
@@ -353,8 +368,9 @@ public sealed class Expeditions
         }
     }
 
-    /// <summary>일하던 방. 문이나 계단을 지나던 중이면 들어서려던 방이다.</summary>
-    private static Room HeadingOf(Unit unit) => unit.Mind is { EnterAt: not null } mind ? mind.Squad.Room : unit.Room;
+    /// <summary>일하던 방. 문이나 계단을 지나던 중이거나 야생의 방으로 떠밀렸으면, 무리가 들어서려거나 머물던 방이다.</summary>
+    private Room HeadingOf(Unit unit) =>
+        unit.Mind!.EnterAt is not null || _game.Territory.IsClosedToHumans(unit.Room) ? unit.Mind.Squad.Room : unit.Room;
 
     private void FindSuccessor(Party party)
     {
@@ -600,7 +616,7 @@ public sealed class Expeditions
     // 다음 방으로
 
     /// <summary>
-    /// 아는 문만 지나 갈 수 있는 방들 가운데 임무에 쓸모 있으면서 가까운 방을 고르고, 그리로 가는 첫 문을 돌려준다.
+    /// 아는 문만 지나 갈 수 있는 방들 가운데 임무에 쓸모 있으면서 가까운 방을 고르고, 그리로 가는 첫 문을 돌려준다. 야생의 방은 고르지 않는다.
     /// </summary>
     private Door? ChooseWay(Squad squad)
     {
@@ -652,7 +668,11 @@ public sealed class Expeditions
         if (squad.Visited.Contains(room))
             return 0.0;
         if (mission is MissionKind.Explore or MissionKind.Hide)
-            return room.Area.Cells().Count(c => !HumanBrain.IsSeen(squad, _game.Dungeon.Index(c))) * UnseenInterest;
+        {
+            // 지도에 다 그려진 방도 탐색하러 왔으면 한 번은 들러 본다. 못 본 칸이 있는 방이 언제나 먼저다.
+            return room.Area.Cells().Count(c => !HumanBrain.IsSeen(squad, _game.Dungeon.Index(c))) * UnseenInterest
+                + (mission == MissionKind.Explore ? KnownInterest : 0.0);
+        }
         double danger = mind.MonstersIn(room).Sum(mind.Briefing.DangerOf);
         return mission switch
         {
@@ -665,6 +685,9 @@ public sealed class Expeditions
 
     /// <summary>못 본 칸 하나의 흥미도. 기획 문서의 값이다.</summary>
     private const double UnseenInterest = 5.0;
+
+    /// <summary>지도에 다 그려진 방에 들러 볼 만큼의 흥미도. 못 본 칸 하나보다 작다.</summary>
+    private const double KnownInterest = 1.0;
 
     private const double RoomInterest = 100.0;
     private const double QuarryInterest = 400.0;

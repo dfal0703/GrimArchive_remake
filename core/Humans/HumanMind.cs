@@ -114,6 +114,9 @@ public sealed class HumanMind
     /// <summary>나간 뒤에는 파티와 함께 움직이지 않는다.</summary>
     public bool IsAlone => IsFleeing || IsWithdrawing;
 
+    /// <summary>던전 밖으로 나가는 길인지.</summary>
+    internal bool IsHomebound => IsAlone || Squad.Stage is SquadStage.Leave or SquadStage.Withdraw;
+
     /// <summary>문을 지나갈 차례가 된 때. 차례가 오지 않았으면 null이다.</summary>
     internal double? EnterAt { get; set; }
 

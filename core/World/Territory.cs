@@ -11,7 +11,6 @@ public sealed class Territory
     private readonly Game _game;
     private readonly HashSet<Room> _lit = [];
     private readonly HashSet<Room> _known = [];
-    private Room? _sealed;
     private double _next;
 
     internal Territory(Game game) => _game = game;
@@ -27,8 +26,8 @@ public sealed class Territory
         return false;
     }
 
-    /// <summary>보스가 살아 있는 보스방에는 인류가 들어가지 않는다.</summary>
-    public bool IsClosedToHumans(Room room) => room == _sealed;
+    /// <summary>인류가 들어가지 않는 방인지. 플레이어가 아직 확보하지 않은 야생의 방에는 발을 들이지 않는다.</summary>
+    public bool IsClosedToHumans(Room room) => room is { IsHall: false, IsCleared: false };
 
     /// <summary>지금 화면에 보이는 방. 아군이 있는 방과 문으로 이어진 방, 확보한 방, 그리고 던전 입구다.</summary>
     public bool IsLit(Room room) => _lit.Contains(room);
@@ -69,7 +68,6 @@ public sealed class Territory
         if (_next > 0.0)
             return;
         _next = Interval;
-        _sealed = _game.Units.FirstOrDefault(u => u.IsAlive && u.Side == Side.Wild && u.Definition.Boss)?.Room;
         foreach (var room in _game.Dungeon.Rooms)
         {
             if (!room.IsCleared && room.Entered && IsEmptyOfEnemies(room))
@@ -112,7 +110,7 @@ public sealed class Territory
         }
         foreach (string id in room.Definition.Unlocks ?? [])
             _game.Industry.Unlock(_game.Data.Structure(id));
-        // 인류가 먼저 쓰러뜨린 야생 유닛도 있을 수 있다. 그 방에 살던 종류는 확보할 때 함께 풀어 준다.
+        // 문 너머에서 인류가 먼저 쓰러뜨린 야생 유닛도 있을 수 있다. 그 방에 살던 종류는 확보할 때 함께 풀어 준다.
         foreach (var placement in floor.Units)
         {
             if (placement.Side == Side.Wild && room.Area.Contains(placement.At))

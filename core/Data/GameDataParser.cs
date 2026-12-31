@@ -229,7 +229,7 @@ public static class GameDataParser
 
     private static void Check(string file, InvasionPlan plan, IReadOnlyDictionary<string, UnitDefinition> units)
     {
-        Require(plan is { FirstDelay: >= 0.0, Interval: > 0.0 }, file, "firstDelay는 0 이상, interval은 0보다 커야 한다.");
+        Require(plan is { FirstDelay: >= 0.0, Interval: > 0.0, Longest: > 0.0 }, file, "firstDelay는 0 이상, interval과 longest는 0보다 커야 한다.");
         void CheckHuman(string id, string where) =>
             Require(Find(units, id, file, where).Side == Side.Human, file, $"{where}: '{id}'은(는) 인류가 아니다.");
         foreach (var party in plan.Opening.Append(plan.Occupiers))

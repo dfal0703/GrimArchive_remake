@@ -132,6 +132,9 @@ public sealed record InvasionGathered(int Number, IReadOnlyList<Party> Parties) 
 /// <summary>기다리던 파티들이 1층으로 내려가기 시작했다.</summary>
 public sealed record InvasionArrived(int Number, IReadOnlyList<Party> Parties) : GameEvent;
 
+/// <summary>침공해 온 파티들이 모두 쓰러지거나 떠나, 다음 침공까지의 시간이 흐르기 시작했다.</summary>
+public sealed record InvasionEnded(int Number) : GameEvent;
+
 /// <summary>파티의 마지막 사람까지 죽거나 던전을 나갔다.</summary>
 public sealed record PartyGone(Party Party) : GameEvent;
 

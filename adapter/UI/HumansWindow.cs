@@ -84,7 +84,7 @@ internal sealed class HumansWindow(Desk desk, Ui ui)
     {
         ui.Frame(Slice.Inset, area);
         var invasions = Game.Invasions;
-        ui.Label(new Rectangle(area.X + 24f, area.Y + 16f, area.Width - 48f, 36f), $"{invasions.Arrived + 1}차 침공 · 도착까지 {Words.Clock(invasions.Countdown)}", 27f, Palette.BronzeLight, bold: true);
+        ui.Label(new Rectangle(area.X + 24f, area.Y + 16f, area.Width - 48f, 36f), $"{invasions.Arrived + 1}차 침공 · {Words.WhenNext(invasions)}", 27f, Palette.BronzeLight, bold: true);
         if (invasions.Next.Count == 0)
         {
             ui.Label(area, "아직 출정할 파티가 정해지지 않았습니다.", 25f, Palette.Dim, TextAlign.Center);
@@ -116,7 +116,7 @@ internal sealed class HumansWindow(Desk desk, Ui ui)
         ui.Frame(Slice.Inset, area);
         var invasions = Game.Invasions;
         var tuning = Game.Tuning.Humans;
-        ui.Label(new Rectangle(area.X + 24f, area.Y + 16f, area.Width - 48f, 36f), $"{invasions.Arrived + 1}차 침공 · 도착까지 {Words.Clock(invasions.Countdown)}", 27f, Palette.BronzeLight, bold: true);
+        ui.Label(new Rectangle(area.X + 24f, area.Y + 16f, area.Width - 48f, 36f), $"{invasions.Arrived + 1}차 침공 · {Words.WhenNext(invasions)}", 27f, Palette.BronzeLight, bold: true);
         ui.Label(new Rectangle(area.X + 24f, area.Y + 54f, area.Width - 48f, 28f), "침공마다 한 가지만 걸 수 있습니다.", 22f, Palette.Dim);
         (HumanInsight Way, string Effect)[] ways =
         [

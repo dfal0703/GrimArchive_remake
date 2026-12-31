@@ -1,7 +1,9 @@
 using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
+using Grim.Core.Geometry;
 using Grim.Core.Humans;
+using Grim.Core.World;
 
 namespace Grim.Tests;
 
@@ -132,15 +134,112 @@ public class InvasionTests
     }
 
     [Fact]
-    public void 보스가_살아_있는_방에는_인류가_들어가지_않는다()
+    public void 침공한_파티가_모두_쓰러지거나_떠난_뒤에야_다음_침공까지의_시간이_흐른다()
+    {
+        var game = Stage.Empty(3, interval: 60.0, longest: 1e9);
+        Assert.True(game.RunUntil(() => game.Invasions.Arrived == 1, 61.0));
+        game.Run(90.0);
+        Assert.True(game.Invasions.IsUnderWay);
+        Assert.Equal(60.0, game.Invasions.Countdown, 1);
+
+        game.TakeEvents();
+        game.Fighting.HurtBy(game.Units.Single(u => u.IsHuman), 1e9);
+        Assert.Contains(game.Run(0.5), e => e is InvasionEnded { Number: 1 });
+        Assert.False(game.Invasions.IsUnderWay);
+        game.Run(59.0);
+        Assert.Equal(1, game.Invasions.Arrived);
+        game.Run(1.0);
+        Assert.Equal(2, game.Invasions.Arrived);
+    }
+
+    [Fact]
+    public void 끝없이_길어지는_침공은_다음_침공을_붙들지_못한다()
+    {
+        var game = Stage.Empty(3, interval: 20.0, longest: 50.0);
+        Assert.True(game.RunUntil(() => game.Invasions.Arrived == 1, 21.0));
+        game.Run(49.0);
+        Assert.True(game.Invasions.IsUnderWay);
+        game.Run(21.5);
+        Assert.Equal(2, game.Invasions.Arrived);
+        Assert.Contains(game.Units, u => u is { IsHuman: true, IsAlive: true, Mind.Party.Wave: 1 });
+    }
+
+    [Fact]
+    public void 점령_파티는_모두_내려오고_나면_다음_침공을_붙들지_않는다()
+    {
+        var game = Stage.Empty();
+        var plan = new PartyPlan("점령 파티", MissionKind.Occupy, null, [game.Data.Unit("squire"), game.Data.Unit("escort")], HasLeader: true);
+        var party = game.Expeditions.Send(plan, wave: 1, line: 0);
+        game.Expeditions.Launch(party, game.Time, 1.0, game.Tuning.Humans.Morale);
+        Assert.True(party.IsRaiding);
+        Assert.True(game.RunUntil(() => party.Members.Count == 2 && party.Members.All(m => !m.Room.IsHall), 40.0));
+        Assert.False(party.IsRaiding);
+        Assert.All(party.Members, m => Assert.True(m.IsAlive));
+    }
+
+    [Fact]
+    public void 함께_온_파티는_앞_파티가_내려간_뒤_앞으로_나와_섰다가_내려간다()
+    {
+        var game = Stage.Empty();
+        PartyPlan Plan(string name) => new(name, MissionKind.Explore, null, [game.Data.Unit("squire"), game.Data.Unit("escort")], HasLeader: true);
+        var first = game.Expeditions.Send(Plan("앞"), 1, 0);
+        var second = game.Expeditions.Send(Plan("뒤"), 1, 1);
+        game.Run(12.0);
+        int front = first.Members[0].At.X;
+        Assert.True(second.Members.All(m => m.At.X < front));
+
+        game.Expeditions.Launch(first, game.Time, 1.0, game.Tuning.Humans.Morale);
+        game.Expeditions.Launch(second, game.Time + game.Tuning.Humans.PartyGap, 1.0, game.Tuning.Humans.Morale);
+        game.Run(game.Tuning.Humans.PartyGap - 1.0);
+        Assert.All(first.Members, m => Assert.False(m.Room.IsHall));
+        Assert.All(second.Members, m => Assert.True(m.Room.IsHall && m.At.X == front && !m.Walk.IsMoving));
+        Assert.True(game.RunUntil(() => second.Members.All(m => !m.Room.IsHall), 20.0));
+    }
+
+    [Fact]
+    public void 야생의_방에는_인류가_들어가지_않는다()
     {
         var game = new Game(Stage.Data, 1);
         game.Step();
-        Assert.True(game.Territory.IsClosedToHumans(game.Room("palace")));
-        var king = game.Units.Single(u => u.Definition.Boss);
-        game.Fighting.HurtBy(king, 1e9);
-        Assert.False(king.IsAlive);
-        game.Run(0.5);
-        Assert.False(game.Territory.IsClosedToHumans(game.Room("palace")));
+        Assert.False(game.Territory.IsClosedToHumans(game.Room("start")));
+        Assert.False(game.Territory.IsClosedToHumans(game.Dungeon.Hall));
+        Assert.All(game.Dungeon.Rooms.Skip(2), r => Assert.True(game.Territory.IsClosedToHumans(r)));
+        game.Territory.Clear(game.Room("workyard"));
+        Assert.False(game.Territory.IsClosedToHumans(game.Room("workyard")));
+        Assert.True(game.Territory.IsClosedToHumans(game.Room("mending")));
+    }
+
+    [Fact]
+    public void 문이_뚫려_있어도_야생의_방은_지나쳐_확보된_방만_둘러보고_돌아간다()
+    {
+        var game = Stage.Empty(5);
+        foreach (var door in game.Dungeon.Doors)
+            door.IsOpen = true;
+        var closed = new[] { "mending", "gate", "treasure", "palace" }.Select(game.Room).ToHashSet();
+        foreach (var room in closed)
+            room.IsCleared = room.Entered = false;
+        var party = game.Send(MissionKind.Explore, ("squire", 10, 42), ("escort", 11, 43), ("novice_archer", 11, 41));
+        var walked = new HashSet<Room>();
+        Assert.True(game.RunUntil(
+            () =>
+            {
+                walked.UnionWith(party.Where(u => u.IsAlive).Select(u => u.Room));
+                return party.All(u => u.IsGone);
+            },
+            150.0));
+        Assert.Equal([game.Dungeon.Hall, game.Room("start"), game.Room("workyard")], walked.OrderBy(r => r.Index));
+    }
+
+    [Fact]
+    public void 야생의_방으로_떠밀린_사람은_무리에게_걸어_돌아온다()
+    {
+        var game = Stage.Empty(5);
+        var workyard = game.Room("workyard");
+        game.Dungeon.Doors[0].IsOpen = true;
+        workyard.IsCleared = workyard.Entered = false;
+        var party = game.Send(MissionKind.Explore, ("squire", 12, 42), ("escort", 13, 41));
+        game.Movement.Shift(party[1], new Cell(12, 37), 0.1);
+        Assert.Equal(workyard, party[1].Room);
+        Assert.True(game.RunUntil(() => party[1].Room == game.Room("start"), 8.0));
     }
 }

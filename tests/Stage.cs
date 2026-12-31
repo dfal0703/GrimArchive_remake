@@ -14,9 +14,10 @@ internal static class Stage
 
     /// <summary>모든 방을 확보하고 문도 모두 새로 세운, 아무도 없는 던전. 따로 정하지 않으면 침공도 오지 않는다.</summary>
     /// <param name="interval">침공이 오는 간격(초)</param>
-    public static Game Empty(ulong seed = 1, double interval = 1e9)
+    /// <param name="longest">앞선 침공이 끝나지 않아도 다음을 세기 시작하는 때(초). 따로 정하지 않으면 기다리지 않는다</param>
+    public static Game Empty(ulong seed = 1, double interval = 1e9, double longest = 0.1)
     {
-        var plan = Data.Invasions with { FirstDelay = interval, Interval = interval };
+        var plan = Data.Invasions with { FirstDelay = interval, Interval = interval, Longest = longest };
         var game = new Game(Data with { Invasions = plan }, seed);
         foreach (var unit in game.Units.Where(u => !u.Definition.Structure).ToList())
             game.Vanish(unit);

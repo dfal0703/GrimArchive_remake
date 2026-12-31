@@ -67,7 +67,10 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
 
     // 침공
 
-    /// <summary>왼쪽 왕국의 문에서 오른쪽 던전의 문까지 파티가 걸어온다.</summary>
+    /// <summary>던전 입구에 선 파티가 내려오기 직전이라고 알리기 시작하는 때(초).</summary>
+    private const double ReadySeconds = 6.0;
+
+    /// <summary>왼쪽 왕국의 문에서 오른쪽 던전의 문까지 파티가 걸어온다. 침공이 끝날 때까지는 던전의 문 앞에 머문다.</summary>
     public void Raid()
     {
         const float Width = 720f;
@@ -75,27 +78,36 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         var frame = new Rectangle((Canvas.Width - Width) / 2f, 8f, Width, 23f * scale);
         ui.Panel("raid", frame);
         var invasions = Game.Invasions;
-        float progress = (float)Math.Clamp(1.0 - invasions.Countdown / Math.Max(1.0, invasions.Span), 0.0, 1.0);
-        bool isClose = invasions.Countdown < 15.0;
+        float progress = invasions.IsUnderWay ? 1f : (float)Math.Clamp(1.0 - invasions.Countdown / Math.Max(1.0, invasions.Span), 0.0, 1.0);
+        bool isReady = invasions is { IsUnderWay: false, IsAtTheGate: true, Countdown: < ReadySeconds };
         var track = new Rectangle(frame.X + 21f * scale, frame.Y + 7f * scale, 304f * scale, 9f * scale);
         if (ui.IsDrawing)
         {
             _gauge.Draw(new Rectangle(0f, 0f, 346f, 23f), frame);
             // 다 와 갈 때는 노랗게 깜박인다.
             float blink = 0.6f + 0.4f * MathF.Sin(ui.Time * 6f);
-            _gauge.Draw(new Rectangle(22f, 22f, 304f * progress, 8f), track with { Width = track.Width * progress }, isClose ? Palette.Warning.WithAlpha(blink) : Color.White);
+            _gauge.Draw(new Rectangle(22f, 22f, 304f * progress, 8f), track with { Width = track.Width * progress }, isReady ? Palette.Warning.WithAlpha(blink) : Color.White);
             DrawTravelers(new Vector2(track.X + track.Width * progress, track.Y + track.Height / 2f));
-            Canvas.OutlinedText($"{invasions.Arrived + 1}차 침공까지 {Words.Clock(invasions.Countdown)}", new Vector2(Canvas.Width / 2f, frame.Y + frame.Height + 4f), 23f, isClose ? Palette.Warning : Palette.Text, Color.Black, TextAlign.Center);
+            var (text, color) = invasions switch
+            {
+                { IsUnderWay: true } => ($"{invasions.Arrived}차 침공", Palette.Danger),
+                { IsAtTheGate: true } => ($"{(isReady ? "인류가 진입을 준비하는 중" : "인류가 던전 입구로 이동 중")} · {Words.Clock(invasions.Countdown)}", Palette.Warning),
+                _ => ($"{invasions.Arrived + 1}차 침공까지 {Words.Clock(invasions.Countdown)}", Palette.Text),
+            };
+            Canvas.OutlinedText(text, new Vector2(Canvas.Width / 2f, frame.Y + frame.Height + 4f), 23f, color, Color.Black, TextAlign.Center);
         }
         ui.Hint(frame, () => DescribeNext());
         Intruders(frame.Y + frame.Height + 34f);
     }
 
-    /// <summary>오는 사람들. 누가 오는지는 연구해야 알 수 있어, 그 전에는 검은 그림자로만 보인다.</summary>
+    /// <summary>오는 사람들. 누가 오는지는 연구해야 미리 알 수 있어, 던전 입구에 모습을 드러내기 전에는 검은 그림자로만 보인다.</summary>
     private void DrawTravelers(Vector2 at)
     {
-        var members = Game.Invasions.Next.SelectMany(p => p.Members).Take(3).ToList();
-        bool isKnown = Game.Laboratory.Has(HumanInsight.Dispatch);
+        var invasions = Game.Invasions;
+        var coming = invasions.IsUnderWay ? invasions.Raiding.SelectMany(p => p.Present).Select(u => u.Definition) : invasions.Next.SelectMany(p => p.Members);
+        var members = coming.Take(3).ToList();
+        bool isKnown = invasions.IsUnderWay || Game.Laboratory.Has(HumanInsight.Dispatch)
+            || Game.Expeditions.Parties.Any(p => p.Wave > invasions.Arrived && p.Present.Any(Game.Territory.CanSee));
         Vector2[] offsets = [new(0f, 0f), new(-24f, 0f), new(24f, 0f)];
         for (int i = Math.Min(members.Count, 3) - 1; i >= 0; i--)
         {
@@ -115,7 +127,7 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         var invasions = Game.Invasions;
         var note = new Note($"{invasions.Arrived + 1}차 침공");
         if (!Game.Laboratory.Has(HumanInsight.Dispatch))
-            return note.Add($"도착까지 {Words.Clock(invasions.Countdown)}", Palette.Dim);
+            return note.Add(Words.WhenNext(invasions), Palette.Dim);
         foreach (var plan in invasions.Next)
         {
             note.Add($"{plan.Name} · {Words.Of(plan.Mission, plan.Quarry)}", Palette.Warning);
