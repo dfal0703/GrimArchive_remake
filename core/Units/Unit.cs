@@ -47,6 +47,9 @@ public sealed class Unit
     /// <summary>있는 방. 문턱을 지나는 동안에는 방금 나온 방이다.</summary>
     public Room Room { get; internal set; }
 
+    /// <summary>옮겨 가라는 명령을 받았으면 그 방, 아니면 지금 있는 방.</summary>
+    public Room Heading => (Order as MoveOrder)?.Room ?? Room;
+
     /// <summary>시설 안에 들어가 일하고 있으면 그 시설. 모습이 보이지 않고 맞지도 않는다.</summary>
     public Structure? Inside { get; internal set; }
 
@@ -211,6 +214,9 @@ public sealed class Unit
     /// <summary>플레이어의 명령을 따르는지. 불러낸 인형과 방어 건물은 스스로 움직인다.</summary>
     public bool IsCommandable => this is { Side: Side.Dungeon, IsAlive: true, Summoner: null, Definition.Structure: false };
 
+    /// <summary>맡은 일도 싸우는 상대도 없어, 불러서 일을 맡길 수 있는지.</summary>
+    public bool IsSpare => this is { IsCommandable: true, Order: null, Target: null, Inside: null };
+
     /// <summary>지금 하는 일.</summary>
     public Intent Intent { get; internal set; }
 
@@ -234,6 +240,12 @@ public sealed class Unit
 
     /// <summary>지금 바라보고 있는 소리의 종류.</summary>
     internal NoiseKind ListensTo { get; set; }
+
+    /// <summary>그 방향으로 돌아선다. 방향이랄 것이 없으면 보던 쪽을 그대로 본다.</summary>
+    internal void Turn(Vector2 way) => Facing = Facings.Of(way) ?? Facing;
+
+    /// <summary>그곳을 바라본다.</summary>
+    internal void Face(Vector2 point) => Turn(point - Position);
 
     public Status? Status(StatusKind kind)
     {

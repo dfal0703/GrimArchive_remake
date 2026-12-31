@@ -484,7 +484,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         if (coming.Count >= workplace.Capacity)
             return;
         var idle = Game.Units
-            .Where(u => u.IsCommandable && u.IsPresent && u.Order is null && u.Target is null)
+            .Where(u => u.IsSpare)
             .OrderByDescending(u => u.Room == structure.Room).ThenBy(u => u.Room.Index).ThenBy(u => u.Id)
             .ToList();
         const float Row = 46f;
@@ -625,7 +625,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         if (Buttons((item.Kind == ItemKind.Corpse ? "정제 시설로 나르기" : "거두기", true, () => new Note("나르기").Add("쉬고 있는 가장 가까운 유닛이 갑니다."))) == 0)
         {
             var hand = Game.Units
-                .Where(u => u.IsCommandable && u.IsPresent && u.Order is null && u.Target is null)
+                .Where(u => u.IsSpare)
                 .MinBy(u => Vector2.Distance(u.Position, item.At?.Center ?? u.Position));
             if (hand is null)
                 desk.Complain(Words.Of(Core.Commands.Refusal.NoWorker));

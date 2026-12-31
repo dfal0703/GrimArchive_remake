@@ -65,8 +65,8 @@ public sealed class Industry
         if (IsUnique(unit) && (count > 1 || CountOwned(unit) > 0))
             return Refusal.AlreadyExists;
         var each = CostOf(unit);
-        if (!_game.Treasury.CanAfford(each * count))
-            return each.Energy * count > _game.Treasury.Available.Energy ? Refusal.NotEnoughEnergy : Refusal.NotEnoughShards;
+        if (_game.Treasury.Check(each * count) is { } shortage)
+            return shortage;
         _game.Treasury.Hold(each * count);
         if (line.Waiting.LastOrDefault() is { } last && last.Unit == unit && last.Each == each)
             last.Left += count;

@@ -236,7 +236,7 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
     private void SendWorker(Structure studio)
     {
         var hand = Game.Units
-            .Where(u => u.IsCommandable && u.IsPresent && u.Order is null && u.Target is null)
+            .Where(u => u.IsSpare)
             .MinBy(u => Vector2.Distance(u.Position, studio.Area.Center));
         if (hand is null)
             desk.Complain(Words.Of(Refusal.NoWorker));

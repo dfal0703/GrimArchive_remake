@@ -70,9 +70,8 @@ public sealed class HumanArchive
     private readonly Dungeon _dungeon;
     private readonly double _learningScale;
     private readonly BitArray _seen;
-    // 없다고 확인한 자리도 본 때와 함께 남긴다. 지워 버리면 그보다 먼저 본 말이 뒤늦게 도착해 되살린다.
-    private readonly Dictionary<Cell, (string? Trap, double Time)> _traps = [];
-    private readonly Dictionary<Cell, (string? Structure, double Time)> _buildings = [];
+    private readonly SiteNotes _traps = new();
+    private readonly SiteNotes _buildings = new();
     private readonly Dictionary<string, double> _understanding = [];
     private readonly Dictionary<string, double> _danger = [];
     private readonly HashSet<string> _investigated = [];
@@ -107,10 +106,10 @@ public sealed class HumanArchive
 
     public bool HasSeen(int cell) => _seen[cell];
 
-    public IEnumerable<KeyValuePair<Cell, string>> Traps => Standing(_traps);
+    public IEnumerable<KeyValuePair<Cell, string>> Traps => _traps.Standing;
 
     /// <summary>보고된 시설. 왼쪽 위 칸과 시설의 id다. 지금 그 자리에 정말 있는지는 알 수 없다.</summary>
-    public IEnumerable<KeyValuePair<Cell, string>> Buildings => Standing(_buildings);
+    public IEnumerable<KeyValuePair<Cell, string>> Buildings => _buildings.Standing;
 
     public double UnderstandingOf(string subject) => _understanding.GetValueOrDefault(subject);
 
@@ -182,9 +181,9 @@ public sealed class HumanArchive
     internal void Receive(HumanMind mind)
     {
         _seen.Or(mind.Seen);
-        Merge(_traps, mind.TrapNotes);
-        Merge(_buildings, mind.BuildingNotes);
-        _registered.UnionWith(mind.TrapNotes.Values.Select(note => note.Trap).OfType<string>());
+        _traps.Merge(mind.Traps);
+        _buildings.Merge(mind.Buildings);
+        _registered.UnionWith(mind.Traps.Standing.Select(trap => trap.Value));
         foreach (var (room, sighting) in mind.RoomNotes)
         {
             if (!_sightings.TryGetValue(room, out var known) || known.Time < sighting.Time)
@@ -194,26 +193,6 @@ public sealed class HumanArchive
         }
         foreach (var experience in mind.Experiences)
             Receive(experience);
-    }
-
-    /// <summary>같은 자리를 두고 말이 다르면 나중에 본 쪽을 믿는다.</summary>
-    private static void Merge(Dictionary<Cell, (string? Name, double Time)> known, IReadOnlyDictionary<Cell, (string? Name, double Time)> told)
-    {
-        foreach (var (cell, note) in told)
-        {
-            if (!known.TryGetValue(cell, out var before) || before.Time < note.Time)
-                known[cell] = note;
-        }
-    }
-
-    /// <summary>지금도 있다고 아는 것만.</summary>
-    private static IEnumerable<KeyValuePair<Cell, string>> Standing(Dictionary<Cell, (string? Name, double Time)> known)
-    {
-        foreach (var (cell, note) in known)
-        {
-            if (note.Name is { } name)
-                yield return KeyValuePair.Create(cell, name);
-        }
     }
 
     private void Receive(Experience experience)

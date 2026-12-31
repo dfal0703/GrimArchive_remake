@@ -32,7 +32,7 @@ public sealed class Demolition
     /// <summary>한 번 내려칠 때가 되었는지. 되었으면 소리를 낸다.</summary>
     private bool Swing(Unit unit, Vector2 at, double dt)
     {
-        unit.Facing = Facings.Of(at - unit.Position) ?? unit.Facing;
+        unit.Face(at);
         unit.Swing += dt;
         if (unit.Swing < SwingSeconds)
             return false;

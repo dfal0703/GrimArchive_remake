@@ -182,9 +182,9 @@ public class CodexTests
         var scouts = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43), ("squire", 12, 43), ("squire", 13, 43));
         foreach (var scout in scouts)
             scout.Freeze();
-        scouts[0].Mind!.NoteBuilding(corner, "carousel", 10.0);
-        scouts[1].Mind!.NoteBuilding(corner, null, 20.0);
-        scouts[2].Mind!.NoteBuilding(corner, "carousel", 15.0);
+        scouts[0].Mind!.Buildings.Note(corner, "carousel", 10.0);
+        scouts[1].Mind!.Buildings.Note(corner, null, 20.0);
+        scouts[2].Mind!.Buildings.Note(corner, "carousel", 15.0);
         game.Expeditions.Leave(scouts[0]);
         Assert.Contains(KeyValuePair.Create(corner, "carousel"), game.Archive.Buildings);
         game.Expeditions.Leave(scouts[1]);

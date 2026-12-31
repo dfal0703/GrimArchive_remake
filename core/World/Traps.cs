@@ -58,7 +58,7 @@ public sealed class Traps
     /// <summary>그 유닛이 거기 함정이 있다는 것을 아는지. 던전의 유닛들은 아는 것을 함께 나눈다.</summary>
     public bool Knows(Unit unit, Structure trap) => unit.Side switch
     {
-        Side.Human => unit.Mind!.KnowsTrapAt(trap.Area.Corner),
+        Side.Human => unit.Mind!.Traps.Has(trap.Area.Corner),
         Side.Dungeon => IsFound(trap),
         _ => true,
     };
@@ -138,7 +138,7 @@ public sealed class Traps
     private void Note(HumanMind mind, Structure trap)
     {
         foreach (var cell in trap.Area.Cells())
-            mind.NoteTrap(cell, trap.Definition.Id, _game.Time);
+            mind.Traps.Note(cell, trap.Definition.Id, _game.Time);
     }
 
     /// <summary>한 걸음 내디뎠다. 밟은 칸에 함정이 있으면 움직인다.</summary>

@@ -237,7 +237,7 @@ public sealed class Movement
         unit.Walk.Slide = null;
         unit.Walk.Speed = 0.0;
         unit.At = cell;
-        unit.Facing = Facings.Of(end.Room.Area.Center - end.Area.Center) ?? unit.Facing;
+        unit.Turn(end.Room.Area.Center - end.Area.Center);
         _game.Dungeon.Occupy(unit.Body, unit);
         _game.Fighting.LoseAim(unit);
         _game.Senses.LoseTrack(unit);
@@ -350,7 +350,7 @@ public sealed class Movement
         // 막혀 서 있는 동안에도 가려던 쪽을 본다. 그래야 앞을 막아선 적을 알아챈다. 싸우다 물러나거나 비켜설 때는 상대를 보며 걷는다.
         var step = next - unit.At;
         bool facesFoe = unit.Target is not null && (unit.Intent == Intent.KeepDistance || _game.Time < walk.YieldUntil);
-        unit.Facing = Facings.Of(facesFoe ? unit.Target!.Position - unit.Position : new Vector2(step.X, step.Y)) ?? unit.Facing;
+        unit.Turn(facesFoe ? unit.Target!.Position - unit.Position : step.ToVector());
         if (Occupant(body, unit) is { } other)
         {
             WaitFor(unit, other, dt);

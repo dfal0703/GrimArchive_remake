@@ -50,9 +50,7 @@ public sealed class Construction
         }
         if (LimitOf(definition) is { } limit && CountOf(definition) >= limit)
             return Refusal.LimitReached;
-        if (!_game.Treasury.CanAfford(new Cost(definition.Cost)))
-            return Refusal.NotEnoughEnergy;
-        return null;
+        return _game.Treasury.Check(new Cost(definition.Cost));
     }
 
     internal Structure Plan(StructureDefinition definition, Cell at, Facing facing)
@@ -72,35 +70,28 @@ public sealed class Construction
     {
         if (site.Job is not null)
             return Refusal.AlreadyWorking;
-        var (check, job) = site switch
-        {
-            Structure structure => JobFor(structure, kind),
-            Door door => JobFor(door, kind),
-            _ => (Refusal.NotAvailable, null),
-        };
-        if (check is not null)
-            return check;
-        if (!_game.Treasury.CanAfford(job!.Cost))
-            return job.Cost.Energy > _game.Treasury.Available.Energy ? Refusal.NotEnoughEnergy : Refusal.NotEnoughShards;
+        var (refusal, job) = JobFor(site, kind);
+        if (job is null)
+            return refusal;
+        if (_game.Treasury.Check(job.Cost) is { } shortage)
+            return shortage;
         _game.Treasury.Hold(job.Cost);
         site.Job = job;
         return null;
     }
 
     /// <summary>작업에 드는 값. 화면에서 누르기 전에 보여 준다.</summary>
-    public Cost CostOf(IWorkSite site, JobKind kind) => site switch
-    {
-        Structure structure => JobFor(structure, kind).Job?.Cost ?? Cost.Free,
-        Door door => JobFor(door, kind).Job?.Cost ?? Cost.Free,
-        _ => Cost.Free,
-    };
+    public Cost CostOf(IWorkSite site, JobKind kind) => JobFor(site, kind).Job?.Cost ?? Cost.Free;
 
     /// <summary>지금 그 작업을 걸 수 있는지.</summary>
-    public Refusal? Check(IWorkSite site, JobKind kind) => site.Job is not null ? Refusal.AlreadyWorking : site switch
+    public Refusal? Check(IWorkSite site, JobKind kind) => site.Job is not null ? Refusal.AlreadyWorking : JobFor(site, kind).Refusal;
+
+    /// <summary>그곳에 걸 작업. 걸 수 없으면 그 까닭이다.</summary>
+    private (Refusal? Refusal, Job? Job) JobFor(IWorkSite site, JobKind kind) => site switch
     {
-        Structure structure => JobFor(structure, kind).Refusal,
-        Door door => JobFor(door, kind).Refusal,
-        _ => Refusal.NotAvailable,
+        Structure structure => JobFor(structure, kind),
+        Door door => JobFor(door, kind),
+        _ => (Refusal.NotAvailable, null),
     };
 
     private (Refusal? Refusal, Job? Job) JobFor(Structure structure, JobKind kind)
@@ -218,7 +209,7 @@ public sealed class Construction
         double speed = Workplace.TeamSpeed(crew.Select(WorkSpeed)) * (1.0 + _game.Laboratory.Bonus(OperationKind.BuildSpeed));
         job.Done += dt * speed;
         foreach (var worker in crew)
-            worker.Facing = Facings.Of(site.Area.Center - worker.Position) ?? worker.Facing;
+            worker.Face(site.Area.Center);
         if (job.Done >= job.Work)
             Finish(site, job);
     }

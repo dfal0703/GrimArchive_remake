@@ -124,7 +124,7 @@ public sealed class AutoPilot
 
     /// <summary>쉬고 있어 일을 맡길 수 있는 유닛. 지키는 무리는 자기가 있는 방의 일만 한다.</summary>
     private Unit? Spare(CellRect near) => Mine()
-        .Where(u => u is { Order: null, Target: null, Inside: null } && _game.Territory.IsEmptyOfEnemies(u.Room)
+        .Where(u => u.IsSpare && _game.Territory.IsEmptyOfEnemies(u.Room)
             && (!_guards.Contains(u) || u.Room.Area.Overlaps(near)))
         .OrderBy(u => _guards.Contains(u)).ThenBy(u => u.Definition.Id switch { "signalman" => 0, "tumbler" => 1, _ => 2 })
         .ThenBy(u => u.Body.GapTo(near)).ThenBy(u => u.Id)
@@ -132,8 +132,6 @@ public sealed class AutoPilot
 
     private static double Power(Unit unit) =>
         Math.Sqrt(unit.Health * unit.Shells * Math.Max(unit.Stats.Attack, unit.Stats.Magic) * (1.0 + unit.Stats.Defense / 100.0));
-
-    private static Room Heading(Unit unit) => (unit.Order as MoveOrder)?.Room ?? unit.Room;
 
     /// <summary>
     /// 그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 친다. 보스는 앞으로 불러낼 부하까지 쳐서 보되, 이미 나와 있는 부하가 더 세면 보이는 대로 친다.
@@ -160,7 +158,7 @@ public sealed class AutoPilot
     /// <summary>정원이 허락하는 만큼 가까운 유닛부터 그 방으로 보낸다. 앞에서 싸우는 유닛이 먼저 간다.</summary>
     private void Send(IEnumerable<Unit> units, Room room)
     {
-        foreach (var unit in units.Where(u => Heading(u) != room)
+        foreach (var unit in units.Where(u => u.Heading != room)
             .OrderBy(u => u.Definition.IsRanged).ThenBy(u => u.Body.GapTo(room.Area)).ThenBy(u => u.Id).ToList())
         {
             if (_give(new MoveCommand([unit.Id], Middle(room))) == Refusal.RoomFull)
@@ -360,7 +358,7 @@ public sealed class AutoPilot
         int wanted = Math.Min(Entry.Definition.Capacity, _game.Invasions.Arrived + 1);
         if (IsOpening)
             wanted = Math.Min(wanted, Mine().Count() / 4);
-        foreach (var unit in Mine().Where(u => !IsBusy(u) && !_guards.Contains(u) && Heading(u).IsCleared)
+        foreach (var unit in Mine().Where(u => !IsBusy(u) && !_guards.Contains(u) && u.Heading.IsCleared)
             .OrderBy(u => u.Body.GapTo(Entry.Area)).ThenBy(u => u.Id).ToList())
         {
             int population = _guards.Sum(u => u.Definition.Population);
@@ -383,7 +381,7 @@ public sealed class AutoPilot
         var behind = _game.Dungeon.Rooms.Where(r => r.IsCleared && r.Index > front.Index).MinBy(r => r.Index) ?? front;
         if (ours >= theirs * 0.7 || hands.Any(u => u.Room == front))
             Send(hands.Where(u => u.HealthRatio > 0.35), front);
-        Send(hands.Where(u => Heading(u) != front), behind);
+        Send(hands.Where(u => u.Heading != front), behind);
     }
 
     // 나아가기
@@ -393,11 +391,11 @@ public sealed class AutoPilot
         var army = Army();
         if (army.Count == 0)
             return;
-        var home = army.Where(u => Heading(u).IsCleared).ToList();
+        var home = army.Where(u => u.Heading.IsCleared).ToList();
         if (_target is { IsCleared: false } front)
         {
             // 한번 쳐들어가면 끝을 본다. 가는 길에 있는 유닛까지 쳐도 이기지 못할 싸움이면 모두 물러난다.
-            var force = army.Where(u => Heading(u) == front).ToList();
+            var force = army.Where(u => u.Heading == front).ToList();
             if (force.Sum(Power) >= Strength(front) * RetreatMargin)
             {
                 Send(home.Where(u => u.HealthRatio > 0.6), front);
@@ -413,7 +411,7 @@ public sealed class AutoPilot
         bool isGathered = army.Count(u => u.Room == staging) >= Math.Min(army.Count, staging.Definition.Capacity) * 0.7;
         if (door is null || target is null || army.Average(u => u.HealthRatio) < ReadyHealth || !isGathered)
         {
-            foreach (var unit in home.Where(u => u is { Order: null, Target: null } && u.Room != staging).ToList())
+            foreach (var unit in home.Where(u => u.IsSpare && u.Room != staging).ToList())
                 _give(new MoveCommand([unit.Id], Middle(staging)));
             return;
         }

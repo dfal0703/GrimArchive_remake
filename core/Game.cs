@@ -371,7 +371,7 @@ public sealed class Game
         if (target.Awareness.Note(attacker, attacker.At, Time, seen))
             OnSpotted(target, attacker);
         if (!seen && target is { Cast: null, Target: null } && !target.Walk.IsMoving)
-            target.Facing = Facings.Of(attacker.Position - target.Position) ?? target.Facing;
+            target.Face(attacker.Position);
     }
 
     internal void OnHumanHurt(Unit target, double damage, bool critical, Unit? attacker) => Nerve.OnHurt(target, damage, critical, attacker);

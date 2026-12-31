@@ -117,7 +117,7 @@ public class FloorTests
         var game = Stage.Empty();
         var party = Gather(game, "novice_swordsman");
         var trap = game.CreateStructure(game.Data.Structure("trap_box"), Stage.At(9, 43), Facing.South, game.Room("start"), Side.Dungeon);
-        party.Members[0].Mind!.NoteTrap(trap.Area.Corner, trap.Definition.Id, game.Time);
+        party.Members[0].Mind!.Traps.Note(trap.Area.Corner, trap.Definition.Id, game.Time);
         game.Expeditions.Launch(party, game.Time, 1.0, game.Tuning.Humans.Morale);
         Assert.True(game.RunUntil(() => !party.Members[0].Room.IsHall, 10.0));
         Assert.NotEqual(trap.Area.Corner, party.Members[0].At);

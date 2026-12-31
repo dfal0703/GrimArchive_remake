@@ -197,7 +197,7 @@ public sealed class Senses
         if (unit.Walk.IsStepping)
             return true;
         unit.Awareness.Heard = null;
-        unit.Facing = Facings.Of(heard.Cell.Center - unit.Position) ?? unit.Facing;
+        unit.Face(heard.Cell.Center);
         unit.ListensUntil = unit.NextStroll = _game.Time + ListenSeconds;
         unit.ListensTo = heard.Kind;
         return true;

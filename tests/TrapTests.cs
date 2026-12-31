@@ -80,7 +80,7 @@ public class TrapTests
         var game = Stage.Empty();
         Set(game, "trap_box", 12, 43, Facing.West);
         var first = Step(game, new Cell(12, 43));
-        Assert.True(first.Mind!.KnowsTrapAt(new Cell(12, 43)));
+        Assert.True(first.Mind!.Traps.Has(new Cell(12, 43)));
         game.Expeditions.Leave(first);
         Assert.Contains(new Cell(12, 43), game.Archive.Traps.Select(t => t.Key));
 

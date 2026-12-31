@@ -33,6 +33,9 @@ public sealed class Tactics
     /// <summary>상대를 고르며 길을 따져 보는 적의 수.</summary>
     private const int MostTries = 4;
 
+    /// <summary>마지막으로 때리거나 맞은 지 이만큼까지는 싸우는 중으로 본다(초).</summary>
+    private const double FightSeconds = 3.0;
+
     private readonly Game _game;
     private readonly List<Candidate> _candidates = [];
 
@@ -60,6 +63,23 @@ public sealed class Tactics
         if (!unit.IsHelpless && unit.Recovery <= 0.0)
             Engage(unit, target, within, forced is not null);
         return true;
+    }
+
+    /// <summary>싸울 적이 있으면 싸우고, 방금 싸움이 끝났으면 멈춰 서서 그만큼 경계하게 한다.</summary>
+    internal bool FightOrWatch(Unit unit, Room? within, double alertSeconds)
+    {
+        bool wasFighting = unit.Target is not null;
+        if (Fight(unit, within))
+        {
+            unit.Alert = 0.0;
+            return true;
+        }
+        if (wasFighting)
+        {
+            unit.Alert = alertSeconds;
+            _game.Movement.Stop(unit);
+        }
+        return false;
     }
 
     /// <summary>움직이지 못하는 방어 건물이 사거리 안의 적을 쏜다.</summary>
@@ -226,7 +246,9 @@ public sealed class Tactics
     }
 
     private bool IsAttacking(Unit enemy, Side side) =>
-        enemy.Target is { IsAlive: true } prey && prey.Side == side && _game.Time - enemy.LastFought < 3.0;
+        enemy.Target is { IsAlive: true } prey && prey.Side == side && IsInFight(enemy);
+
+    private bool IsInFight(Unit unit) => _game.Time - unit.LastFought < FightSeconds;
 
     /// <param name="body">그 적이 있는 것으로 아는 자리</param>
     /// <param name="isTracked">그 자리가 확실한지</param>
@@ -289,7 +311,7 @@ public sealed class Tactics
             unit.Intent = Intent.Fight;
             _game.Movement.Stop(unit);
             if (!unit.Walk.IsStepping)
-                unit.Facing = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
+                unit.Face(target.Position);
             return;
         }
 
@@ -380,7 +402,8 @@ public sealed class Tactics
             return;
         unit.Intent = Intent.Search;
         var goal = new PathGoal(new CellRect(sighting.Cell, target.Definition.Size), 0, PreferredRange(unit), Opening.Sight);
-        unit.Facing = unit.Walk.IsMoving ? unit.Facing : Facings.Of(sighting.Cell.Center - unit.Position) ?? unit.Facing;
+        if (!unit.Walk.IsMoving)
+            unit.Face(sighting.Cell.Center);
         if (_game.Movement.IsAt(unit, goal) && _game.Time - sighting.Time > 1.0)
             unit.Awareness.Forget(target);
         else if (!_game.Movement.Go(unit, goal, new Movement.Rules(within)))
@@ -549,19 +572,11 @@ public sealed class Tactics
     }
 
     /// <summary>누군가 그 유닛을 노리고 때리는 중인지.</summary>
-    private bool IsThreatened(Unit unit)
-    {
-        foreach (var enemy in _game.Units)
-        {
-            if (enemy.IsEnemyOf(unit) && enemy.IsPresent && enemy.Target == unit && _game.Time - enemy.LastFought < 3.0
-                && _game.Time - unit.LastFought < 3.0)
-                return true;
-        }
-        return false;
-    }
+    private bool IsThreatened(Unit unit) =>
+        IsInFight(unit) && _game.Units.Any(u => u.IsEnemyOf(unit) && u.IsPresent && u.Target == unit && IsInFight(u));
 
-    private bool IsFightNear(Unit unit) => _game.Time - unit.LastFought < 3.0 || _game.Units.Any(u =>
-        u.Side == unit.Side && u.IsPresent && u.Target is not null && _game.Time - u.LastFought < 3.0 && u.Body.GapTo(unit.Body) <= 8);
+    private bool IsFightNear(Unit unit) => IsInFight(unit) || _game.Units.Any(u =>
+        u.Side == unit.Side && u.IsPresent && u.Target is not null && IsInFight(u) && u.Body.GapTo(unit.Body) <= 8);
 
     // 어디에 설까
 

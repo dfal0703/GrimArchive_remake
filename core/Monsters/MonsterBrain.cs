@@ -14,6 +14,9 @@ internal sealed class MonsterBrain(Game game)
 
     private const int StrollRange = 1;
 
+    /// <summary>경계하며 이쪽저쪽을 번갈아 보는 간격(초).</summary>
+    private const double GlanceInterval = 1.6;
+
     /// <summary>길이 막혀 이만큼 서 있었으면 그 자리에서라도 싸운다(초).</summary>
     private const double StuckSeconds = 0.6;
 
@@ -65,20 +68,9 @@ internal sealed class MonsterBrain(Game game)
 
     private bool Fight(Unit unit)
     {
-        bool wasFighting = unit.Target is not null;
-        if (unit.Load.Count > 0 && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && e.Room == unit.Room))
+        if (unit.Load.Count > 0 && unit.Awareness.HasEnemy(unit.Room))
             game.PutDownLoad(unit);
-        if (game.Tactics.Fight(unit, unit.Room))
-        {
-            unit.Alert = 0.0;
-            return true;
-        }
-        if (wasFighting)
-        {
-            unit.Alert = game.Tuning.Monsters.AlertSeconds;
-            game.Movement.Stop(unit);
-        }
-        return false;
+        return game.Tactics.FightOrWatch(unit, unit.Room, game.Tuning.Monsters.AlertSeconds);
     }
 
     /// <summary>방 밖의 적에게 방금까지 맞고 있었는지.</summary>
@@ -124,7 +116,10 @@ internal sealed class MonsterBrain(Game game)
         if (game.Senses.Listen(unit, stays: IsShotFromOutside(unit)))
             return;
         unit.Intent = Intent.Alert;
-        Glance(unit, 1.6);
+        if (unit.Walk.IsMoving || game.Time < unit.NextStroll)
+            return;
+        unit.NextStroll = game.Time + GlanceInterval;
+        unit.Facing = unit.Facing.Turn(game.Dice.Chance(50.0) ? 2 : -2);
     }
 
     // 플레이어의 명령
@@ -167,7 +162,7 @@ internal sealed class MonsterBrain(Game game)
         if (game.Movement.Go(unit, goal, new Movement.Rules(PastEnemies: true)))
             return true;
         // 길이 막혔다고 명령을 거두지는 않는다. 길이 열릴 때까지 기다리되, 아는 적이 있으면 싸우거나 몸을 숨긴다.
-        return !unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable);
+        return !unit.Awareness.HasEnemy();
     }
 
     private bool IsCrowdedOut(Unit unit, Cell cell) =>
@@ -319,7 +314,7 @@ internal sealed class MonsterBrain(Game game)
         unit.Inside = null;
         unit.At = cell;
         unit.Room = place.Room;
-        unit.Facing = Facings.Of(cell.Center - place.Area.Center) ?? unit.Facing;
+        unit.Turn(cell.Center - place.Area.Center);
         game.Dungeon.Occupy(unit.Body, unit);
         return true;
     }
@@ -356,7 +351,7 @@ internal sealed class MonsterBrain(Game game)
             return true;
         }
         game.Movement.Stop(unit);
-        unit.Facing = Facings.Of(at.Center - unit.Position) ?? unit.Facing;
+        unit.Face(at.Center);
         unit.Effort += dt;
         if (unit.Effort < game.Tuning.Monsters.PickUpSeconds)
             return true;
@@ -391,15 +386,9 @@ internal sealed class MonsterBrain(Game game)
     /// <summary>그 시체를 받아 줄 정제 시설. 이미 오고 있는 시체의 자리는 비워 둔다.</summary>
     private Structure? FreeRefinery(Item corpse)
     {
-        foreach (var structure in game.Dungeon.Structures)
-        {
-            if (structure is not { Refinery: { } refinery, Owner: Side.Dungeon, IsBuilt: true })
-                continue;
-            double coming = game.Units.Where(u => u.Order is CollectOrder).SelectMany(u => u.Load).Where(i => i != corpse).Sum(i => i.Share);
-            if (refinery.Used + coming + corpse.Share <= refinery.Capacity + 1e-6)
-                return structure;
-        }
-        return null;
+        double coming = game.Units.Where(u => u.Order is CollectOrder).SelectMany(u => u.Load).Where(i => i != corpse).Sum(i => i.Share);
+        return game.Dungeon.Structures.FirstOrDefault(s => s is { Refinery: { } refinery, Owner: Side.Dungeon, IsBuilt: true }
+            && refinery.Used + coming + corpse.Share <= refinery.Capacity + 1e-6);
     }
 
     private bool Deliver(Unit unit, CollectOrder collect)
@@ -490,14 +479,5 @@ internal sealed class MonsterBrain(Game game)
             game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(unit.Room));
         // 서성인 자리에 절반쯤 머물다가, 나머지는 제자리로 돌아와 쉰다.
         unit.AsideUntil = (game.Time + unit.NextStroll) / 2.0;
-    }
-
-    /// <summary>이쪽저쪽을 번갈아 본다.</summary>
-    private void Glance(Unit unit, double interval)
-    {
-        if (unit.Walk.IsMoving || game.Time < unit.NextStroll)
-            return;
-        unit.NextStroll = game.Time + interval;
-        unit.Facing = unit.Facing.Turn(game.Dice.Chance(50.0) ? 2 : -2);
     }
 }

@@ -45,7 +45,7 @@ public sealed class Fighting
         unit.Walk.Halt();
         unit.Mana -= skill.Mana;
         if (target is not null && target != unit)
-            unit.Facing = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
+            unit.Face(target.Position);
         bool critical = skill is { Critical: true, Damage: not null } && _game.Dice.Chance(unit.Stats.Critical);
         double windup = CombatMath.Windup(skill, unit.Stats, unit.IsHuman ? Morale.WindupScale(StageOf(unit)) : 1.0);
         var cast = new Cast(unit, slot, target, unit.Facing, CellsOf(unit, skill, target), windup, critical);
@@ -697,7 +697,7 @@ public sealed class Fighting
         if (CellBehind(unit, target) is not { } cell)
             return;
         Shift(unit, cell, 0.12, null);
-        unit.Facing = Facings.Of(target.Position - unit.Body.Center) ?? unit.Facing;
+        unit.Turn(target.Position - unit.Body.Center);
     }
 
     private void LeapBack(Unit unit, Unit from, int cells)
@@ -737,7 +737,7 @@ public sealed class Fighting
                 || !_game.Dungeon.HasSight(unit.At, cell))
                 continue;
             Shift(unit, cell, 0.2, null);
-            unit.Facing = Facings.Of(target.Position - unit.Body.Center) ?? unit.Facing;
+            unit.Turn(target.Position - unit.Body.Center);
             return;
         }
     }

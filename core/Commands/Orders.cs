@@ -114,12 +114,17 @@ internal sealed class Orders(Game game)
             return (default, Refusal.NoSpace);
         foreach (var body in candidates)
         {
-            if (game.Movement.Plan(unit, PathGoal.Exactly(body.Corner), Way) is not null)
+            if (CanGo(unit, PathGoal.Exactly(body.Corner), Way))
                 return (body.Corner, null);
         }
-        bool doorShut = game.Movement.Plan(unit, PathGoal.Exactly(candidates[0].Corner), WayThroughDoors) is not null;
-        return (default, doorShut ? Refusal.DoorShut : Refusal.NoWay);
+        return (default, WhyNoWay([unit], PathGoal.Exactly(candidates[0].Corner)));
     }
+
+    private bool CanGo(Unit unit, PathGoal goal, Movement.Rules rules) => game.Movement.Plan(unit, goal, rules) is not null;
+
+    /// <summary>아무도 갈 수 없는 까닭. 문만 열리면 갈 수 있는지, 아예 길이 없는지.</summary>
+    private Refusal WhyNoWay(IEnumerable<Unit> units, PathGoal goal) =>
+        units.Any(u => CanGo(u, goal, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
 
     /// <summary>새 명령을 맡긴다. 시설 안에 있었으면 나오고, 들고 있던 것은 내려놓는다.</summary>
     private void Give(Unit unit, Order? order)
@@ -148,7 +153,7 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         var able = units.Where(u => CanGo(u, Combat.Tactics.StanceAgainst(u, target.Body), Way)).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanGo(u, PathGoal.Within(target.Body, 1), WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
+            return WhyNoWay(units, PathGoal.Within(target.Body, 1));
         foreach (var unit in able)
         {
             Give(unit, new AttackOrder(target));
@@ -156,8 +161,6 @@ internal sealed class Orders(Game game)
         }
         return null;
     }
-
-    private bool CanGo(Unit unit, PathGoal goal, Movement.Rules rules) => game.Movement.Plan(unit, goal, rules) is not null;
 
     private Refusal? Stop(StopCommand command)
     {
@@ -195,7 +198,7 @@ internal sealed class Orders(Game game)
         var beside = PathGoal.Within(area, 1);
         var able = units.Where(u => CanGo(u, beside, Way)).OrderBy(u => u.Body.GapTo(area)).ThenBy(u => u.Id).Take(most).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanGo(u, beside, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
+            return WhyNoWay(units, beside);
         foreach (var unit in able)
             Give(unit, order());
         return null;
@@ -211,14 +214,11 @@ internal sealed class Orders(Game game)
         {
             if (busy > 0)
                 return null;
-            units = [.. Resting().OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
+            units = [.. game.Units.Where(u => u.IsSpare).OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
                 .ThenBy(u => u.Body.GapTo(site.Area)).ThenBy(u => u.Id).Where(u => CanGo(u, PathGoal.Within(site.Area, 1), default)).Take(1)];
         }
         return units.Count == 0 ? Refusal.NoWorker : Send(units, site.Area, MostHands - busy, () => new BuildOrder(site));
     }
-
-    /// <summary>맡은 일이 없어 불러 쓸 수 있는 유닛들.</summary>
-    private IEnumerable<Unit> Resting() => game.Units.Where(u => u is { IsCommandable: true, Order: null, Target: null, Inside: null });
 
     private Refusal? Plan(PlanCommand command)
     {
@@ -339,12 +339,9 @@ internal sealed class Orders(Game game)
         }
         foreach (var unit in units)
         {
-            if (game.Movement.Plan(unit, PathGoal.Exactly(unit.Post!.Value.Cell), Way) is null)
-            {
-                return game.Movement.Plan(unit, PathGoal.Exactly(unit.Post.Value.Cell), WayThroughDoors) is null
-                    ? Refusal.NoWay
-                    : Refusal.DoorShut;
-            }
+            var place = PathGoal.Exactly(unit.Post!.Value.Cell);
+            if (!CanGo(unit, place, Way))
+                return WhyNoWay([unit], place);
         }
         foreach (var unit in units)
         {

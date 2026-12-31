@@ -70,25 +70,17 @@ internal sealed class HumanBrain(Game game)
     private bool Fight(Unit unit, HumanMind mind, Room? within)
     {
         bool wasFighting = unit.Target is not null;
-        if (unit.Load.Count > 0 && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && (within is null || e.Room == within)))
+        if (unit.Load.Count > 0 && unit.Awareness.HasEnemy(within))
         {
             // 두 손을 비우고 싸운다. 싸움이 끝나면 다시 들고 나서 하던 일을 잇는다.
             mind.Dropped.UnionWith(unit.Load);
             game.PutDownLoad(unit);
         }
-        if (game.Tactics.Fight(unit, within))
-        {
-            unit.Alert = 0.0;
-            if (!wasFighting && mind.Chore is InvestigateChore investigation)
-                investigation.Done *= InterruptLoss;
-            return true;
-        }
-        if (wasFighting)
-        {
-            unit.Alert = game.Tuning.Humans.AlertSeconds;
-            game.Movement.Stop(unit);
-        }
-        return false;
+        if (!game.Tactics.FightOrWatch(unit, within, game.Tuning.Humans.AlertSeconds))
+            return false;
+        if (!wasFighting && mind.Chore is InvestigateChore investigation)
+            investigation.Done *= InterruptLoss;
+        return true;
     }
 
     /// <summary>싸움이 끝난 뒤 잠시 둘러본다. 들려온 소리가 있으면 그쪽을 본다.</summary>
@@ -208,7 +200,7 @@ internal sealed class HumanBrain(Game game)
         var walk = new Movement.Rules(Blind: true);
         if (unit.Room == room && game.Dungeon.DoorAt(unit.At) is null)
         {
-            bool mustFight = !unit.Definition.IsRanged && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && e.Room == room);
+            bool mustFight = !unit.Definition.IsRanged && unit.Awareness.HasEnemy(room);
             if (!mustFight && mind.Slot is { } inner && unit.At != inner && game.Movement.Go(unit, PathGoal.Exactly(inner), walk))
             {
                 unit.Intent = Intent.Enter;
@@ -256,7 +248,7 @@ internal sealed class HumanBrain(Game game)
         if (unit.Walk.IsMoving)
             return;
         if ((squad.Door?.Area ?? squad.Room.Stairs) is { } ahead)
-            unit.Facing = Facings.Of(ahead.Center - unit.Position) ?? unit.Facing;
+            unit.Face(ahead.Center);
     }
 
     private void Breach(Unit unit, HumanMind mind, double dt)
@@ -331,7 +323,7 @@ internal sealed class HumanBrain(Game game)
             return false;
         }
         game.Movement.Stop(unit);
-        unit.Facing = Facings.Of(look.From.Center - unit.Position) ?? unit.Facing;
+        unit.Face(look.From.Center);
         mind.Peering += dt;
         if (mind.Peering < PeerSeconds)
             return true;
@@ -345,7 +337,7 @@ internal sealed class HumanBrain(Game game)
         if (!unit.Walk.IsStepping && game.Dungeon.Reaches(unit.Body, area, 1))
         {
             game.Movement.Stop(unit);
-            unit.Facing = Facings.Of(area.Center - unit.Position) ?? unit.Facing;
+            unit.Face(area.Center);
             return true;
         }
         var room = mind.Squad.Stage == SquadStage.Leave ? null : unit.Room;
@@ -479,19 +471,15 @@ internal sealed class HumanBrain(Game game)
     private double RoomLeft(Unit unit) => game.Tuning.Humans.Capacity - unit.Load.Sum(i => i.Load);
 
     /// <summary>싸우느라 내려놓은 물건 가운데 같은 방에 아직 있는 것.</summary>
-    private Item? FindDropped(Unit unit, HumanMind mind) => mind.Dropped.Count == 0 ? null : mind.Dropped
-        .Where(i => IsPickable(unit, mind, i, unit.Room))
-        .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id)
-        .FirstOrDefault();
+    private Item? FindDropped(Unit unit, HumanMind mind) => Nearest(unit, mind, mind.Dropped);
 
-    private Item? FindItem(Unit unit, HumanMind mind) => mind.Items
-        .Where(i => IsWanted(mind.Party.Mission, i) && IsPickable(unit, mind, i, unit.Room))
-        .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id)
-        .FirstOrDefault();
+    private Item? FindItem(Unit unit, HumanMind mind) => Nearest(unit, mind, mind.Items.Where(i => IsWanted(mind.Party.Mission, i)));
 
-    private bool IsPickable(Unit unit, HumanMind mind, Item item, Room room) =>
-        item.At is { } at && game.Dungeon.RoomAt(at) == room && (item.ClaimedBy is null || item.ClaimedBy == unit)
-        && item.Load <= RoomLeft(unit) + 1e-6 && !mind.GivenUp.Contains(item);
+    /// <summary>그 가운데 같은 방에서 집을 수 있는 가장 가까운 것.</summary>
+    private Item? Nearest(Unit unit, HumanMind mind, IEnumerable<Item> items) => items
+        .Where(i => i.At is { } at && game.Dungeon.RoomAt(at) == unit.Room && (i.ClaimedBy is null || i.ClaimedBy == unit)
+            && i.Load <= RoomLeft(unit) + 1e-6 && !mind.GivenUp.Contains(i))
+        .MinBy(i => (unit.Body.GapTo(i.At!.Value), i.Id));
 
     /// <summary>맡은 임무에서 챙길 물건인지. 코어의 잔해는 누구나 챙긴다.</summary>
     private static bool IsWanted(MissionKind mission, Item item) => item.Kind switch
@@ -502,14 +490,12 @@ internal sealed class HumanBrain(Game game)
     };
 
     private static bool IsNovel(HumanMind mind, Structure structure) =>
-        structure.Definition.Kind is StructureKind.Production or StructureKind.Resource or StructureKind.Refinery or StructureKind.Research
-            or StructureKind.Relic
+        (structure.Definition.IsFacility || structure.Definition.Kind == StructureKind.Relic)
         && structure.IsSolid && !mind.Party.Investigated.Contains(structure.Definition.Id);
 
     /// <summary>부수면 조각이 나오는, 이미 조사해 본 종류의 시설.</summary>
     private Structure? FindPrey(Unit unit, HumanMind mind) => RoomLeft(unit) < 1.0 ? null : Nearest(unit, mind, s =>
-        s.Definition.Kind is StructureKind.Production or StructureKind.Resource or StructureKind.Refinery or StructureKind.Research
-        && s.IsSolid && mind.Party.Investigated.Contains(s.Definition.Id));
+        s is { IsSolid: true, Definition.IsFacility: true } && mind.Party.Investigated.Contains(s.Definition.Id));
 
     /// <summary>같은 방에서 본 시설 가운데 가장 가까운 것. 같은 종류를 이미 조사하는 동료가 있으면 고르지 않는다.</summary>
     private Structure? Nearest(Unit unit, HumanMind mind, Func<Structure, bool> wanted)
@@ -625,11 +611,11 @@ internal sealed class HumanBrain(Game game)
                 mind.Items.UnionWith(game.Dungeon.ItemsAt(cell));
             if (game.Dungeon.StructureAt(cell) is { IsSolid: true, Definition.IsTrap: false } structure && mind.Structures.Add(structure))
                 OnFound(unit, mind, structure);
-            if (mind.KnowsTrapAt(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }
+            if (mind.Traps.Has(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }
                 && game.Senses.CanSee(unit, cell, recognition))
-                mind.NoteTrap(cell, null, game.Time);
-            if (mind.KnowsBuildingAt(cell) && game.Dungeon.StructureAt(cell)?.Area.Corner != cell)
-                mind.NoteBuilding(cell, null, game.Time);
+                mind.Traps.Note(cell, null, game.Time);
+            if (mind.Buildings.Has(cell) && game.Dungeon.StructureAt(cell)?.Area.Corner != cell)
+                mind.Buildings.Note(cell, null, game.Time);
         }
     }
 
@@ -648,7 +634,7 @@ internal sealed class HumanBrain(Game game)
     {
         foreach (var cell in structure.Area.Cells())
             See(mind, cell);
-        mind.NoteBuilding(structure.Area.Corner, structure.Definition.Id, game.Time);
+        mind.Buildings.Note(structure.Area.Corner, structure.Definition.Id, game.Time);
         if (structure == game.Core.Heart && game.Core.IsVulnerable && mind.Squad.Leader is not null && !mind.Squad.KnowsCore)
             game.Say(unit, SpeechTopic.CoreFound);
         else if (structure.Definition.Kind == StructureKind.Relic && mind.Party.Mission == MissionKind.Salvage)
