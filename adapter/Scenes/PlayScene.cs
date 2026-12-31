@@ -45,6 +45,7 @@ public sealed class PlayScene : Scene
     private Marks _marks = null!;
     private Herald _herald = null!;
     private Hud _hud = null!;
+    private Lesson? _lesson;
     private Action[] _layers = null!;
     private double _pending;
     private float _untilSave = SaveInterval;
@@ -101,6 +102,9 @@ public sealed class PlayScene : Scene
         _marks = new Marks(_desk, _ui.Theme);
         _herald = new Herald(_desk);
         _hud = new Hud(_desk, _ui, _placement);
+        // 처음 여는 판에서만 조작을 알려 준다.
+        if (!_isResumed && _pilot is null)
+            _lesson = new Lesson(_desk, _ui);
         var miniMap = new MiniMap(_desk, _ui);
         var selection = new SelectionPanel(_desk, _ui, _placement);
         var trays = new Trays(_desk, _ui, _build, _placement);
@@ -110,7 +114,7 @@ public sealed class PlayScene : Scene
         var works = new WorksWindow(_desk, _ui);
         _layers =
         [
-            RoomLabels, _hud.Resources, _hud.Raid, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
+            RoomLabels, () => _lesson?.Run(), _hud.Resources, _hud.Raid, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
             () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
         ];
         Save();
@@ -130,6 +134,7 @@ public sealed class PlayScene : Scene
         float gameDt = Advance(dt);
         _desk.Update(dt);
         _hud.Update(dt);
+        _lesson?.Update(dt);
         _marks.Update(dt);
         _stage.Update(dt, gameDt, (float)(_pending / Game.StepSeconds));
 
