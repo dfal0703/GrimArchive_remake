@@ -42,10 +42,7 @@ internal sealed class Orders(Game game)
     };
 
     /// <summary>명령을 따를 수 있는 던전의 유닛들.</summary>
-    private List<Unit> Hands(IReadOnlyList<int> ids) => [.. ids.Distinct().Select(game.FindUnit).OfType<Unit>().Where(IsCommandable)];
-
-    public static bool IsCommandable(Unit unit) =>
-        unit is { Side: Side.Dungeon, IsAlive: true, Summoner: null, Definition.Structure: false };
+    private List<Unit> Hands(IReadOnlyList<int> ids) => [.. ids.Distinct().Select(game.FindUnit).OfType<Unit>().Where(u => u.IsCommandable)];
 
     private IWorkSite? Site(SiteId id) => id.IsDoor ? game.Dungeon.Doors.ElementAtOrDefault(id.Id) : game.FindStructure(id.Id);
 
@@ -204,7 +201,7 @@ internal sealed class Orders(Game game)
     }
 
     /// <summary>맡은 일이 없어 불러 쓸 수 있는 유닛들.</summary>
-    private IEnumerable<Unit> Resting() => game.Units.Where(u => IsCommandable(u) && u is { Order: null, Target: null, Inside: null });
+    private IEnumerable<Unit> Resting() => game.Units.Where(u => u is { IsCommandable: true, Order: null, Target: null, Inside: null });
 
     private Refusal? Plan(PlanCommand command)
     {
@@ -281,7 +278,7 @@ internal sealed class Orders(Game game)
 
     private Refusal? SetPost(SetPostCommand command)
     {
-        if (game.FindUnit(command.Unit) is not { } unit || !IsCommandable(unit))
+        if (game.FindUnit(command.Unit) is not { IsCommandable: true } unit)
             return Refusal.NotAvailable;
         if (!game.Core.LetsFacilitiesRun)
             return Refusal.CoreBroken;

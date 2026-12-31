@@ -605,6 +605,8 @@ internal sealed class HumanBrain(Game game)
                 if (mind.KnowsTrapAt(cell) && game.Dungeon.StructureAt(cell) is not { Definition.IsTrap: true }
                     && game.Senses.CanSee(unit, cell, recognition))
                     mind.NoteTrap(cell, null, game.Time);
+                if (mind.KnowsBuildingAt(cell) && game.Dungeon.StructureAt(cell)?.Area.Corner != cell)
+                    mind.NoteBuilding(cell, null, game.Time);
             }
         }
     }
@@ -624,6 +626,7 @@ internal sealed class HumanBrain(Game game)
     {
         foreach (var cell in structure.Area.Cells())
             See(mind, cell);
+        mind.NoteBuilding(structure.Area.Corner, structure.Definition.Id, game.Time);
         if (structure == game.Core.Heart && game.Core.IsVulnerable && mind.Squad.Leader is not null && !mind.Squad.KnowsCore)
             game.Say(unit, SpeechTopic.CoreFound);
         else if (structure.Definition.Kind == StructureKind.Relic && mind.Party.Mission == MissionKind.Salvage)

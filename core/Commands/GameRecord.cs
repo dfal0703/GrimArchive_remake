@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Grim.Core.Codex;
 using Grim.Core.Data;
 
 namespace Grim.Core.Commands;
@@ -33,11 +34,34 @@ public sealed record GameRecord(string Rules, string Stamp, ulong Seed, int Step
 /// <remarks>
 /// 거절당한 명령도 적는다. 길을 찾아본 것이 유닛의 기억에 남아, 빼놓으면 다시 돌린 판이 조금씩 달라진다.
 /// </remarks>
-public sealed class Session(GameData data, ulong seed)
+public sealed class Session
 {
     private readonly List<GivenCommand> _given = [];
 
-    public Game Game { get; } = new(data, seed);
+    /// <param name="past">지난 판들에서 겪은 인류. 도감이 이어서 센다</param>
+    public Session(GameData data, ulong seed, HumanTally? past = null)
+    {
+        Game = new Game(data, seed);
+        Codex = new HumanCodex(Game, past ?? new HumanTally());
+    }
+
+    public Game Game { get; }
+
+    /// <summary>플레이어가 직접 확인한 인류의 도감.</summary>
+    public HumanCodex Codex { get; }
+
+    /// <summary>이번 판에서 일어난 일의 셈.</summary>
+    public Chronicle Chronicle { get; } = new();
+
+    /// <summary>한 스텝 나아가고, 그동안 일어난 일을 돌려준다.</summary>
+    public IReadOnlyList<GameEvent> Step()
+    {
+        Game.Step();
+        var events = Game.TakeEvents();
+        Codex.Observe(events);
+        Chronicle.Observe(events);
+        return events;
+    }
 
     public Refusal? Do(Command command)
     {
@@ -49,11 +73,11 @@ public sealed class Session(GameData data, ulong seed)
 }
 
 /// <summary>저장한 게임을 처음부터 다시 돌린다. 오래 걸릴 수 있어 화면이 멈추지 않게 나눠 부른다.</summary>
-public sealed class Replay(GameData data, GameRecord record)
+public sealed class Replay(GameData data, GameRecord record, HumanTally? past = null)
 {
     private int _next;
 
-    public Session Session { get; } = new(data, record.Seed);
+    public Session Session { get; } = new(data, record.Seed, past);
 
     /// <summary>다시 돌린 정도(0~1).</summary>
     public double Progress => record.Steps == 0 ? 1.0 : (double)Session.Game.Steps / record.Steps;
@@ -74,8 +98,7 @@ public sealed class Replay(GameData data, GameRecord record)
             if (steps-- <= 0)
                 return false;
             int before = game.Steps;
-            game.Step();
-            game.TakeEvents();
+            Session.Step();
             // 진 뒤에는 시간이 흐르지 않는다.
             if (game.Steps == before)
                 return true;

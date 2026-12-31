@@ -27,6 +27,7 @@ public enum Insight
 public sealed class Briefing(
     BitArray seen,
     IReadOnlyDictionary<Cell, string> traps,
+    IReadOnlyDictionary<Cell, string> buildings,
     IReadOnlyDictionary<int, IReadOnlyList<UnitDefinition>> monsters,
     IReadOnlyDictionary<string, double> understanding,
     IReadOnlyDictionary<string, double> danger,
@@ -38,6 +39,9 @@ public sealed class Briefing(
 
     /// <summary>함정이 있다고 알려진 칸과 그 종류.</summary>
     public IReadOnlyDictionary<Cell, string> Traps { get; } = traps;
+
+    /// <summary>시설이 있다고 알려진 자리(왼쪽 위 칸)와 그 종류.</summary>
+    public IReadOnlyDictionary<Cell, string> Buildings { get; } = buildings;
 
     /// <summary>이미 조사한 시설의 종류.</summary>
     public IReadOnlySet<string> Investigated { get; } = investigated;
@@ -64,20 +68,29 @@ public sealed class HumanArchive
 {
     private const double MostUnderstanding = 100.0;
 
+    /// <summary>야전도감의 기본 설명, 2단계, 3단계 글이 열리는 이해도.</summary>
+    private static readonly double[] PageThresholds = [20.0, 40.0, 60.0];
+
     private readonly Dungeon _dungeon;
+    private readonly double _learningScale;
     private readonly BitArray _seen;
     private readonly Dictionary<Cell, (string Trap, double Time)> _traps = [];
+    private readonly Dictionary<Cell, (string Structure, double Time)> _buildings = [];
     private readonly Dictionary<string, double> _understanding = [];
     private readonly Dictionary<string, double> _danger = [];
     private readonly HashSet<string> _investigated = [];
+    private readonly HashSet<string> _registered = [];
+    private readonly HashSet<string> _named = [];
+    private readonly Dictionary<string, int> _pages = [];
     private readonly Dictionary<int, (double Time, IReadOnlyList<UnitDefinition> Monsters)> _sightings = [];
     private readonly Dictionary<(long, ExperienceKind, string), Reported> _reported = [];
     private readonly Dictionary<MissionKind, int> _successes = [];
     private readonly Dictionary<Unit, double> _corpses = [];
 
-    internal HumanArchive(Dungeon dungeon)
+    internal HumanArchive(Dungeon dungeon, double learningScale)
     {
         _dungeon = dungeon;
+        _learningScale = learningScale;
         _seen = new BitArray(dungeon.Width * dungeon.Height);
     }
 
@@ -96,6 +109,9 @@ public sealed class HumanArchive
 
     public IEnumerable<KeyValuePair<Cell, string>> Traps => _traps.Select(t => KeyValuePair.Create(t.Key, t.Value.Trap));
 
+    /// <summary>보고된 시설. 왼쪽 위 칸과 시설의 id다. 지금 그 자리에 정말 있는지는 알 수 없다.</summary>
+    public IEnumerable<KeyValuePair<Cell, string>> Buildings => _buildings.Select(b => KeyValuePair.Create(b.Key, b.Value.Structure));
+
     public double UnderstandingOf(string subject) => _understanding.GetValueOrDefault(subject);
 
     public bool Knows(UnitDefinition unit, Insight insight) => UnderstandingOf(unit.Id) >= (double)insight;
@@ -104,6 +120,16 @@ public sealed class HumanArchive
 
     /// <summary>그 방에서 마지막으로 보고된 몬스터.</summary>
     public IReadOnlyList<UnitDefinition> SeenIn(Room room) => _sightings.GetValueOrDefault(room.Index).Monsters ?? [];
+
+    /// <summary>야전도감에 생김새가 실렸는지. 본 사람이 살아서 돌아와야 한다.</summary>
+    /// <param name="subject">유닛이나 시설의 id</param>
+    public bool IsRegistered(string subject) => _registered.Contains(subject);
+
+    /// <summary>야전도감에 이름이 실렸는지. 쓰러뜨리거나 부수거나 걸려 본 일이 전해져야 한다.</summary>
+    public bool IsNamed(string subject) => _named.Contains(subject);
+
+    /// <summary>야전도감의 글이 열린 단계(0~3). 이해도가 내려가도 한 번 연 글은 다시 잠기지 않는다.</summary>
+    public int PagesOf(string subject) => _registered.Contains(subject) ? _pages.GetValueOrDefault(subject) : 0;
 
     /// <summary>그 방의 지형이 알려진 비율(0~1).</summary>
     public double KnownRatio(Room room)
@@ -145,6 +171,7 @@ public sealed class HumanArchive
     public Briefing Brief() => new(
         new BitArray(_seen),
         _traps.ToDictionary(t => t.Key, t => t.Value.Trap),
+        _buildings.ToDictionary(b => b.Key, b => b.Value.Structure),
         _sightings.ToDictionary(s => s.Key, s => s.Value.Monsters),
         new Dictionary<string, double>(_understanding),
         new Dictionary<string, double>(_danger),
@@ -161,14 +188,30 @@ public sealed class HumanArchive
             if (_traps.TryGetValue(cell, out var known) && known.Time >= note.Time)
                 continue;
             if (note.Trap is { } trap)
+            {
                 _traps[cell] = (trap, note.Time);
+                _registered.Add(trap);
+            }
             else
+            {
                 _traps.Remove(cell);
+            }
+        }
+        foreach (var (corner, note) in mind.BuildingNotes)
+        {
+            if (_buildings.TryGetValue(corner, out var known) && known.Time >= note.Time)
+                continue;
+            if (note.Structure is { } structure)
+                _buildings[corner] = (structure, note.Time);
+            else
+                _buildings.Remove(corner);
         }
         foreach (var (room, sighting) in mind.RoomNotes)
         {
             if (!_sightings.TryGetValue(room, out var known) || known.Time < sighting.Time)
                 _sightings[room] = (sighting.Time, [.. sighting.Monsters.Select(m => m.Definition)]);
+            foreach (var monster in sighting.Monsters)
+                _registered.Add(monster.Definition.Id);
         }
         foreach (var experience in mind.Experiences)
             Receive(experience);
@@ -181,22 +224,31 @@ public sealed class HumanArchive
             if (!_investigated.Add(experience.Subject))
                 return;
         }
+        if (experience.Kind is not ExperienceKind.HumanKilled)
+            _registered.Add(experience.Subject);
+        if (experience.Kind is ExperienceKind.MonsterKilled or ExperienceKind.TowerBroken or ExperienceKind.TrapHit or ExperienceKind.Investigated)
+            _named.Add(experience.Subject);
         var key = (experience.Incident, experience.Kind, experience.Subject);
         if (!_reported.TryGetValue(key, out var reported))
             _reported[key] = reported = new Reported();
         if (!reported.Witnesses.Add(experience.Witness))
             return;
         var (understanding, danger) = ExperienceMath.Combine(experience.Kind, reported.Witnesses);
-        _understanding[experience.Subject] = Math.Clamp(
-            UnderstandingOf(experience.Subject) + understanding - reported.Understanding, 0.0, MostUnderstanding);
+        double scale = experience.Kind == ExperienceKind.Investigated ? 1.0 : _learningScale;
+        Learn(experience.Subject, (understanding - reported.Understanding) * scale);
         _danger[experience.Subject] = _danger.GetValueOrDefault(experience.Subject) + danger - reported.Danger;
         reported.Understanding = understanding;
         reported.Danger = danger;
     }
 
-    /// <summary>임무를 마치고 돌아온 파티가 정리해 전한 만큼 더 알게 된다.</summary>
-    internal void Learn(string subject, double understanding) =>
-        _understanding[subject] = Math.Clamp(UnderstandingOf(subject) + understanding, 0.0, MostUnderstanding);
+    /// <summary>그만큼 더 알게 된다.</summary>
+    internal void Learn(string subject, double understanding)
+    {
+        double now = Math.Clamp(UnderstandingOf(subject) + understanding, 0.0, MostUnderstanding);
+        _understanding[subject] = now;
+        int page = PageThresholds.Count(threshold => now >= threshold);
+        _pages[subject] = Math.Max(_pages.GetValueOrDefault(subject), page);
+    }
 
     /// <summary>
     /// 몬스터의 시체를 가져와 살펴본다. 한 구의 일부만 가져오면 절반, 다 모으면 온전히 알게 된다.
@@ -209,7 +261,7 @@ public sealed class HumanArchive
         double after = Math.Min(1.0, before + corpse.Share);
         _corpses[body] = after;
         static double Worth(double share) => share <= 0.0 ? 0.0 : share >= 1.0 - 1e-6 ? 1.0 : 0.5;
-        Learn(kind.Id, Worth(after) - Worth(before));
+        Learn(kind.Id, (Worth(after) - Worth(before)) * _learningScale);
     }
 
     /// <summary>한 사람도 돌아오지 못했다. 무엇이 있는지는 몰라도 위험하다는 것은 안다.</summary>

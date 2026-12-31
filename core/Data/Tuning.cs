@@ -92,6 +92,7 @@ public sealed record Tuning(
     /// <param name="Capacity">한 명이 드는 짐의 몫</param>
     /// <param name="InvestigateSeconds">처음 보는 시설을 살피는 시간(초)</param>
     /// <param name="PickUpSeconds">물건을 집는 시간(초)</param>
+    /// <param name="LearningScale">싸우고 시체를 살펴 얻는 이해도의 배율. 1이면 문서의 표 그대로다</param>
     /// <param name="WipeDanger">한 명도 돌아오지 못한 파티마다 오르는 던전의 위험도</param>
     /// <param name="MusterSeconds">침공 이만큼 전에 누가 떠날지 정해진다(초)</param>
     /// <param name="PartyGap">한 침공의 파티들이 들어오는 간격(초)</param>
@@ -102,6 +103,6 @@ public sealed record Tuning(
         double GatherSeconds, double GatherGrace, double EntryInterval, double SuccessionSeconds,
         double RetreatHealth, double RetreatMorale, double OccupierHealth, double OccupierMorale, double WithdrawHealth,
         double RestHealth, double RestMorale, double RestSeconds, double FleeHaste,
-        double Capacity, double InvestigateSeconds, double PickUpSeconds, double WipeDanger,
+        double Capacity, double InvestigateSeconds, double PickUpSeconds, double LearningScale, double WipeDanger,
         double MusterSeconds, double PartyGap, double DelaySeconds, double WeakenRatio);
 }

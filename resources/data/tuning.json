@@ -74,6 +74,7 @@
     "capacity": 3,                                       // 문서: 파티 임무 달성 결과, 한 명이 세 몫까지 든다
     "investigateSeconds": 3,                             // 원본
     "pickUpSeconds": 1,                                  // 원본
+    "learningScale": 1,                                  // 문서: 1이면 가중치 v0.7의 표 그대로. 20분쯤 한 판에서는 이해도가 10~25에 머문다
     "wipeDanger": 30,                                    // 문서: 가중치 v0.7, 전멸하면 위험도 +30
     "musterSeconds": 20,                                 // 임시
     "partyGap": 6,                                       // 임시

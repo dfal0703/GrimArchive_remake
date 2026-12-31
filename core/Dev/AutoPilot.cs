@@ -112,7 +112,7 @@ public sealed class AutoPilot
 
     // 유닛
 
-    private IEnumerable<Unit> Mine() => _game.Units.Where(Orders.IsCommandable);
+    private IEnumerable<Unit> Mine() => _game.Units.Where(u => u.IsCommandable);
 
     private static bool IsBusy(Unit unit) => unit.Order is WorkOrder or BuildOrder or CollectOrder || unit.Inside is not null;
 

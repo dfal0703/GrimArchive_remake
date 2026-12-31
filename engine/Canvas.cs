@@ -56,6 +56,10 @@ public static class Canvas
     public static void Gradient(Rectangle area, Color top, Color bottom) =>
         Raylib.DrawRectangleGradientEx(area, top, bottom, bottom, top);
 
+    /// <summary>왼쪽에서 오른쪽으로 변하는 사각형.</summary>
+    public static void GradientAcross(Rectangle area, Color left, Color right) =>
+        Raylib.DrawRectangleGradientEx(area, left, left, right, right);
+
     public static void Circle(Vector2 center, float radius, Color color) =>
         Raylib.DrawCircleSector(center, radius, 0f, 360f, 48, color);
 
@@ -108,6 +112,19 @@ public static class Canvas
 
     public static Vector2 Direction(float radians) => new(MathF.Cos(radians), MathF.Sin(radians));
 
+    // --- 가림 ---
+
+    /// <summary>EndClip까지 이 네모 밖에는 그리지 않는다. 겹쳐 쓸 수 없다.</summary>
+    public static void BeginClip(Rectangle area)
+    {
+        var corner = new Vector2(area.X, area.Y) * View.Zoom + View.Offset;
+        Raylib.BeginScissorMode(
+            (int)MathF.Round(corner.X), (int)MathF.Round(corner.Y),
+            (int)MathF.Round(area.Width * View.Zoom), (int)MathF.Round(area.Height * View.Zoom));
+    }
+
+    public static void EndClip() => Raylib.EndScissorMode();
+
     // --- 글자 ---
 
     internal static void LoadFonts(string directory)
@@ -144,13 +161,12 @@ public static class Canvas
         // 테두리는 여러 번 겹쳐 그리므로, 반투명할 때 겹친 만큼 진해지지 않게 한 겹을 더 옅게 한다.
         var layer = new Color(outline.R, outline.G, outline.B, (byte)255)
             .WithAlpha(1f - MathF.Pow(1f - outline.A / 255f, 1f / 4f));
-        for (int y = -1; y <= 1; y++)
+        // 큰 글자는 테두리가 두꺼워 여덟 방향만으로는 모서리가 층진다.
+        int directions = step * View.Zoom > 4f ? 24 : 8;
+        for (int i = 0; i < directions; i++)
         {
-            for (int x = -1; x <= 1; x++)
-            {
-                if (x != 0 || y != 0)
-                    font.Draw(text, origin + new Vector2(x, y) * step, pixels, unit, layer);
-            }
+            var way = Direction(MathF.Tau * i / directions);
+            font.Draw(text, origin + (directions == 8 ? new Vector2(MathF.Round(way.X), MathF.Round(way.Y)) : way) * step, pixels, unit, layer);
         }
         font.Draw(text, origin, pixels, unit, color);
     }

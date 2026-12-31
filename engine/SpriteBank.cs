@@ -112,9 +112,12 @@ public sealed class SpriteImage : IDisposable
 
     /// <summary>가운데를 축으로 돌려서 그린다.</summary>
     public void DrawTurned(Vector2 center, Vector2 size, float degrees, Color? color = null) =>
+        DrawTurned(new Rectangle(0, 0, Texture.Width, Texture.Height), center, size, degrees, color);
+
+    /// <summary>그림의 한 부분을, 그 가운데를 축으로 돌려서 그린다.</summary>
+    public void DrawTurned(Rectangle source, Vector2 center, Vector2 size, float degrees, Color? color = null) =>
         Raylib.DrawTexturePro(
-            Texture, new Rectangle(0, 0, Texture.Width, Texture.Height), new Rectangle(center.X, center.Y, size.X, size.Y),
-            size / 2f, degrees, color ?? Color.White);
+            Texture, source, new Rectangle(center.X, center.Y, size.X, size.Y), size / 2f, degrees, color ?? Color.White);
 
     /// <summary>모양만 단색으로 그린다.</summary>
     public void DrawShape(Rectangle target, Color color, bool mirrored = false)

@@ -174,6 +174,9 @@ public sealed class Unit
 
     public bool IsHuman => Side == Side.Human;
 
+    /// <summary>플레이어의 명령을 따르는지. 불러낸 인형과 방어 건물은 스스로 움직인다.</summary>
+    public bool IsCommandable => this is { Side: Side.Dungeon, IsAlive: true, Summoner: null, Definition.Structure: false };
+
     /// <summary>지금 무엇을 왜 하는지. 화면 표시와 확인에 쓴다.</summary>
     public Intent Intent { get; internal set; } = Intent.Idle;
 

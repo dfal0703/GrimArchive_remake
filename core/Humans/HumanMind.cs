@@ -36,6 +36,7 @@ public sealed class HumanMind
 {
     private readonly Dungeon _dungeon;
     private readonly Dictionary<Cell, (string? Trap, double Time)> _traps = [];
+    private readonly Dictionary<Cell, (string? Structure, double Time)> _buildings = [];
     private readonly Dictionary<int, (double Time, HashSet<Unit> Monsters)> _rooms = [];
     private readonly HashSet<Experience> _experiences = [];
 
@@ -47,6 +48,8 @@ public sealed class HumanMind
         Seen = new BitArray(briefing.Seen);
         foreach (var (cell, trap) in briefing.Traps)
             _traps[cell] = (trap, double.NegativeInfinity);
+        foreach (var (corner, structure) in briefing.Buildings)
+            _buildings[corner] = (structure, double.NegativeInfinity);
         StartedAt = now;
     }
 
@@ -64,6 +67,9 @@ public sealed class HumanMind
     internal BitArray Seen { get; }
 
     internal IReadOnlyDictionary<Cell, (string? Trap, double Time)> TrapNotes => _traps;
+
+    /// <summary>시설이 있는 자리. 시설의 왼쪽 위 칸으로 적는다.</summary>
+    internal IReadOnlyDictionary<Cell, (string? Structure, double Time)> BuildingNotes => _buildings;
 
     internal IReadOnlyDictionary<int, (double Time, HashSet<Unit> Monsters)> RoomNotes => _rooms;
 
@@ -143,6 +149,12 @@ public sealed class HumanMind
     /// <summary>그 칸에 함정이 있거나(이름) 없다는(null) 것을 확인했다.</summary>
     internal void NoteTrap(Cell cell, string? trap, double time) => _traps[cell] = (trap, time);
 
+    /// <summary>시설이 있다고 아는 자리인지.</summary>
+    internal bool KnowsBuildingAt(Cell corner) => _buildings.TryGetValue(corner, out var note) && note.Structure is not null;
+
+    /// <summary>그 자리에 시설이 있거나(이름) 없다는(null) 것을 확인했다.</summary>
+    internal void NoteBuilding(Cell corner, string? structure, double time) => _buildings[corner] = (structure, time);
+
     internal void NoteMonster(Room room, Unit monster, double time)
     {
         if (!_rooms.TryGetValue(room.Index, out var note))
@@ -179,6 +191,11 @@ public sealed class HumanMind
         {
             if (!_traps.TryGetValue(cell, out var known) || known.Time < note.Time)
                 _traps[cell] = note;
+        }
+        foreach (var (corner, note) in other._buildings)
+        {
+            if (!_buildings.TryGetValue(corner, out var known) || known.Time < note.Time)
+                _buildings[corner] = note;
         }
         foreach (var (room, note) in other._rooms)
         {

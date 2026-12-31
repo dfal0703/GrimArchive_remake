@@ -11,6 +11,7 @@ public sealed class InputState(InputScript? script)
 {
     private readonly HashSet<KeyboardKey> _scriptKeys = [];
     private bool _scriptLeft;
+    private bool _scriptDragging;
     private bool _scriptRight;
 
     /// <summary>Canvas 좌표로 바꾼 마우스 위치.</summary>
@@ -61,12 +62,15 @@ public sealed class InputState(InputScript? script)
         foreach (var step in script.Between(now - dt, now))
         {
             Mouse = step.At ?? Mouse;
+            if (step.Kind is InputStepKind.LeftDown or InputStepKind.LeftUp)
+                _scriptDragging = step.Kind == InputStepKind.LeftDown;
             _scriptLeft |= step.Kind == InputStepKind.LeftClick;
             _scriptRight |= step.Kind == InputStepKind.RightClick;
             Wheel += step.Kind == InputStepKind.Wheel ? step.Amount : 0f;
             if (step.Kind == InputStepKind.Key)
                 _scriptKeys.Add(step.Key);
         }
+        _scriptLeft |= _scriptDragging;
         Left = new ButtonState(_scriptLeft && !left, _scriptLeft, left && !_scriptLeft);
         Right = new ButtonState(_scriptRight && !right, _scriptRight, right && !_scriptRight);
         Middle = default;
@@ -80,6 +84,10 @@ public enum InputStepKind
     RightClick,
     Wheel,
     Key,
+
+    /// <summary>왼쪽 단추를 누른 채 있는다. 다음 LeftUp까지 이어진다</summary>
+    LeftDown,
+    LeftUp,
 }
 
 /// <param name="Time">창을 연 뒤의 시각(초)</param>
@@ -95,7 +103,7 @@ public sealed class InputScript(IEnumerable<InputStep> steps)
         _steps.Where(step => step.Time > after && step.Time <= until);
 
     /// <summary>
-    /// 한 줄에 하나씩 적은 대본을 읽는다. 예: <c>2.5 click 960 540</c>, <c>3 rclick 700 400</c>, <c>4 key Space</c>, <c>5 wheel -2</c>, <c>6 move 10 10</c>
+    /// 한 줄에 하나씩 적은 대본을 읽는다. 예: <c>2.5 click 960 540</c>, <c>3 rclick 700 400</c>, <c>4 key Space</c>, <c>5 wheel -2</c>, <c>6 move 10 10</c>, <c>7 drag 100 100 400 300</c>
     /// </summary>
     public static InputScript Parse(string text)
     {
@@ -107,6 +115,16 @@ public sealed class InputScript(IEnumerable<InputStep> steps)
                 continue;
             string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             float time = float.Parse(parts[0]);
+            if (parts[1] == "drag")
+            {
+                // 누르고, 옮기고, 떼는 것이 저마다 다른 프레임이어야 끄는 것으로 읽힌다.
+                var to = new Vector2(float.Parse(parts[4]), float.Parse(parts[5]));
+                steps.Add(new InputStep(time, InputStepKind.LeftDown, Point(parts)));
+                steps.Add(new InputStep(time + 0.1f, InputStepKind.Move, (Point(parts) + to) / 2f));
+                steps.Add(new InputStep(time + 0.2f, InputStepKind.Move, to));
+                steps.Add(new InputStep(time + 0.3f, InputStepKind.LeftUp, to));
+                continue;
+            }
             steps.Add(parts[1] switch
             {
                 "move" => new InputStep(time, InputStepKind.Move, Point(parts)),

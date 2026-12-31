@@ -1,0 +1,276 @@
+using System.Numerics;
+using Grim.Adapter.Play;
+using Grim.Adapter.View;
+using Grim.Core;
+using Grim.Core.Data;
+using Grim.Core.Humans;
+using Grim.Core.World;
+using Grim.Engine;
+using Raylib_cs;
+
+namespace Grim.Adapter.UI;
+
+/// <summary>늘 떠 있는 것들. 자원, 침공 게이지, 배속, 알림, 아래쪽 메뉴.</summary>
+internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
+{
+    /// <summary>화면 가장자리에서 띄우는 거리.</summary>
+    public const float Margin = 16f;
+
+    /// <summary>아래쪽 메뉴의 위 끝. 카드 줄이 이 위에 놓인다.</summary>
+    public const float MenuTop = Canvas.Height - Margin - 54f;
+
+    private readonly SpriteImage _gauge = ui.Sprites.Image("ui/wave_gauge").Crisp();
+    private double _shownEnergy = desk.Game.Treasury.Available.Energy;
+    private double _shownShards = desk.Game.Treasury.Available.Shards;
+
+    private Game Game => desk.Game;
+
+    public void Update(float dt)
+    {
+        // 자원의 숫자는 부드럽게 따라 오르내린다.
+        var have = Game.Treasury.Available;
+        _shownEnergy = Settle(_shownEnergy, have.Energy, dt);
+        _shownShards = Settle(_shownShards, have.Shards, dt);
+
+        static double Settle(double shown, double now, float dt) =>
+            Math.Abs(now - shown) < 0.6 ? now : now + (shown - now) * Math.Exp(-10.0 * dt);
+    }
+
+    // 자원
+
+    public void Resources()
+    {
+        var area = new Rectangle(Margin, Margin, 372f, 58f);
+        ui.Panel("resources", area);
+        ui.Frame(Slice.Panel, area);
+        var treasury = Game.Treasury;
+        Amount(new Rectangle(area.X + 12f, area.Y, 196f, area.Height), Icons.Energy, "생명 에너지", _shownEnergy, treasury.Stock.Energy, treasury.Held.Energy, Palette.Energy,
+            "시설을 짓고 고치고 유닛을 만드는 데 씁니다.");
+        Amount(new Rectangle(area.X + 212f, area.Y, 148f, area.Height), Icons.Shard, "영혼 파편", _shownShards, treasury.Stock.Shards, treasury.Held.Shards, Palette.Shard,
+            "연구와 강화에 씁니다. 시체를 정제해 얻습니다.");
+    }
+
+    private void Amount(Rectangle area, Action<Vector2, float> icon, string name, double shown, double stock, double held, Color color, string use)
+    {
+        if (ui.IsDrawing)
+        {
+            icon(new Vector2(area.X + 20f, area.Y + area.Height / 2f), 13f);
+            string text = Words.Whole(shown, up: false);
+            Canvas.Text(text, new Vector2(area.X + 44f, area.Y + area.Height / 2f - 15f), 30f, color, bold: true);
+            if (held > 0.0)
+                Canvas.Text($"(-{Words.Whole(held)})", new Vector2(area.X + 52f + Canvas.TextWidth(text, 30f, true), area.Y + area.Height / 2f - 9f), 20f, Palette.Dim);
+        }
+        ui.Hint(area, () => new Note(name).Add(use).Add($"보유 {Words.Whole(stock, false)}", Palette.Dim).Add(held > 0.0 ? $"예약한 일에 묶인 양 {Words.Whole(held)}" : "", Palette.Dim));
+    }
+
+    // 침공
+
+    /// <summary>왼쪽 왕국의 문에서 오른쪽 던전의 문까지 파티가 걸어온다.</summary>
+    public void Raid()
+    {
+        const float Width = 720f;
+        float scale = Width / 346f;
+        var frame = new Rectangle((Canvas.Width - Width) / 2f, 8f, Width, 23f * scale);
+        ui.Panel("raid", frame);
+        var invasions = Game.Invasions;
+        float progress = (float)Math.Clamp(1.0 - invasions.Countdown / Math.Max(1.0, invasions.Span), 0.0, 1.0);
+        bool isClose = invasions.Countdown < 15.0;
+        var track = new Rectangle(frame.X + 21f * scale, frame.Y + 7f * scale, 304f * scale, 9f * scale);
+        if (ui.IsDrawing)
+        {
+            _gauge.Draw(new Rectangle(0f, 0f, 346f, 23f), frame);
+            // 다 와 갈 때는 노랗게 깜박인다.
+            float blink = 0.6f + 0.4f * MathF.Sin(ui.Time * 6f);
+            _gauge.Draw(new Rectangle(22f, 22f, 304f * progress, 8f), track with { Width = track.Width * progress }, isClose ? Palette.Warning.WithAlpha(blink) : Color.White);
+            DrawTravelers(new Vector2(track.X + track.Width * progress, track.Y + track.Height / 2f));
+            Canvas.OutlinedText($"{invasions.Arrived + 1}차 침공까지 {Words.Clock(invasions.Countdown)}", new Vector2(Canvas.Width / 2f, frame.Y + frame.Height + 4f), 23f, isClose ? Palette.Warning : Palette.Text, Color.Black, TextAlign.Center);
+        }
+        ui.Hint(frame, () => DescribeNext());
+        Intruders(frame.Y + frame.Height + 34f);
+    }
+
+    /// <summary>오는 사람들. 누가 오는지는 연구해야 알 수 있어, 그 전에는 검은 그림자로만 보인다.</summary>
+    private void DrawTravelers(Vector2 at)
+    {
+        var members = Game.Invasions.Next.SelectMany(p => p.Members).Take(3).ToList();
+        bool isKnown = Game.Laboratory.Has(HumanInsight.Dispatch);
+        Vector2[] offsets = [new(0f, 0f), new(-24f, 0f), new(24f, 0f)];
+        for (int i = Math.Min(members.Count, 3) - 1; i >= 0; i--)
+        {
+            var sheet = ui.Sprites.Sheet($"units/{members[i].Look.Sheet}");
+            var foot = at + offsets[i] + new Vector2(0f, 21f + 2f * MathF.Abs(MathF.Sin(ui.Time * 7f + i)));
+            string pose = (int)(ui.Time * 3.5f + i) % 2 == 0 ? "walk1" : "walk2";
+            sheet.DrawOutline(pose, foot, 54f, mirrored: true, Canvas.Rgb(0xe8b0a0), 1.5f);
+            if (isKnown)
+                sheet.Draw(pose, foot, 54f, mirrored: true);
+            else
+                sheet.DrawShape(pose, foot, 54f, mirrored: true, Canvas.Rgb(0x1a121c));
+        }
+    }
+
+    private Note DescribeNext()
+    {
+        var invasions = Game.Invasions;
+        var note = new Note($"{invasions.Arrived + 1}차 침공");
+        if (!Game.Laboratory.Has(HumanInsight.Dispatch))
+            return note.Add($"도착까지 {Words.Clock(invasions.Countdown)}", Palette.Dim);
+        foreach (var plan in invasions.Next)
+        {
+            note.Add($"{plan.Name} · {Words.Of(plan.Mission, plan.Quarry)}", Palette.Warning);
+            note.Add(string.Join(", ", plan.Members.GroupBy(m => m.Name).Select(g => g.Count() > 1 ? $"{g.Key} {g.Count()}" : g.Key)), Palette.Dim);
+        }
+        if (invasions.Disruption is { } way)
+            note.Add($"방해: {Words.Of(way)}", Palette.Good);
+        return note;
+    }
+
+    /// <summary>던전 안에 있는 파티들. 누르면 보이는 대원에게 화면이 옮겨 간다.</summary>
+    private void Intruders(float y)
+    {
+        var parties = Game.Expeditions.Parties.Where(p => p.Present.Any()).ToList();
+        if (parties.Count == 0)
+            return;
+        const float Width = 252f;
+        float x = Canvas.Width / 2f - (Width + 8f) * parties.Count / 2f + 4f;
+        foreach (var party in parties)
+        {
+            var chip = new Rectangle(x, y, Width, 34f);
+            x += Width + 8f;
+            ui.Panel($"party{party.Id}", chip);
+            var seen = party.Present.FirstOrDefault(Game.Territory.CanSee);
+            ui.Frame(Slice.Tooltip, chip);
+            if (ui.Row(chip, note: () => DescribeParty(party)) && seen is not null)
+                desk.Rig.MoveTo(seen.Position);
+            if (ui.IsDrawing)
+                Canvas.Circle(new Vector2(chip.X + 17f, chip.Y + 17f), 6f, seen is null ? Palette.Off : Tints.Of(Side.Human));
+            ui.Label(new Rectangle(chip.X + 32f, chip.Y, chip.Width - 92f, chip.Height), party.Name, 20f, seen is null ? Palette.Dim : Palette.Text);
+            ui.Label(new Rectangle(chip.X + chip.Width - 62f, chip.Y, 50f, chip.Height), $"{party.Present.Count()}/{party.Members.Count}", 20f, Palette.Dim, TextAlign.Right);
+        }
+    }
+
+    private Note DescribeParty(Party party)
+    {
+        var note = new Note(party.Name);
+        // 임무는 대원의 말로 짐작하게 두고, 출정 정보를 연구한 뒤에야 알려 준다.
+        if (Game.Laboratory.Has(HumanInsight.Dispatch))
+            note.Add(Words.Of(party.Mission, party.Quarry), Palette.Warning);
+        return note.Add($"남은 인원 {party.Present.Count()}명", Palette.Dim);
+    }
+
+    // 배속
+
+    /// <summary>메뉴 단추를 눌렀으면 참.</summary>
+    public bool Pace()
+    {
+        const float Button = 54f;
+        var area = new Rectangle(Canvas.Width - Margin - Button * 5f - 32f, Margin, Button * 5f + 32f, 58f);
+        ui.Panel("pace", area);
+        ui.Frame(Slice.Panel, area);
+        float x = area.X + 8f;
+        for (int speed = 0; speed <= 3; speed++)
+        {
+            var button = new Rectangle(x, area.Y + 7f, Button, 44f);
+            x += Button + 4f;
+            bool isOn = speed == 0 ? desk.IsPaused : !desk.IsPaused && desk.Speed == speed;
+            string name = speed == 0 ? "일시정지" : $"{speed}배속";
+            string key = speed == 0 ? "Space" : $"{speed}";
+            if (ui.Press(button, active: isOn, note: () => new Note(name).Add(key, Palette.Dim)))
+                SetPace(speed);
+            if (ui.IsDrawing)
+                Icons.Pace(new Vector2(button.X + Button / 2f, button.Y + button.Height / 2f), speed == 0 ? 13f : 10f, speed, Ui.InkOf(true, isOn));
+        }
+        var menu = new Rectangle(x, area.Y + 7f, Button, 44f);
+        bool clicked = ui.Press(menu, note: () => new Note("메뉴").Add("Esc", Palette.Dim));
+        if (ui.IsDrawing)
+            Icons.Gear(new Vector2(menu.X + Button / 2f, menu.Y + menu.Height / 2f), 13f, Palette.Text);
+        return clicked;
+    }
+
+    /// <param name="speed">0이면 멈추거나 다시 흐르게 한다</param>
+    public void SetPace(int speed)
+    {
+        if (speed == 0)
+        {
+            desk.SetPaused(!desk.IsPaused);
+            return;
+        }
+        desk.Speed = speed;
+        desk.SetPaused(false);
+    }
+
+    // 알림
+
+    public void Notices()
+    {
+        float y = Margin + 74f;
+        foreach (var notice in desk.Notices.All.Reverse().ToList())
+        {
+            float slide = Ease.OutCubic(notice.Age / 0.3f);
+            float alpha = 1f - Ease.Clamp((notice.Age - Play.Notices.Life + 0.8f) / 0.8f);
+            float width = Math.Min(430f, (ui.IsDrawing ? Canvas.TextWidth(notice.Text, 22f) : 380f) + 44f);
+            var box = new Rectangle(Margin - (1f - slide) * 120f, y, width, 40f);
+            y += 45f;
+            ui.Panel("notice" + notice.Text, box);
+            if (ui.Clicked(box))
+            {
+                if (notice.At is { } at)
+                    desk.Rig.MoveTo(at);
+                desk.Notices.Remove(notice);
+            }
+            if (!ui.IsDrawing)
+                continue;
+            ui.Theme.Draw(ui.IsOver(box) && notice.At is not null ? Slice.RowHover : Slice.Tooltip, box, Color.White.WithAlpha(alpha * slide));
+            Canvas.Rect(box.X + 8f, box.Y + 9f, 5f, box.Height - 18f, notice.Color.WithAlpha(alpha * slide));
+            Canvas.Text(Canvas.Fit(notice.Text, 22f, box.Width - 36f), new Vector2(box.X + 22f, box.Y + 9f), 22f, Palette.Text.WithAlpha(alpha * slide));
+        }
+    }
+
+    // 메뉴
+
+    public void TogglePlacement()
+    {
+        if (desk.Tool == ToolKind.Placement)
+            placement.Leave();
+        else if (!Game.Core.LetsFacilitiesRun)
+            desk.Complain("코어 수복 후 배치 가능");
+        else
+            placement.Enter();
+    }
+
+    public void ToggleBuild(BuildTool build)
+    {
+        build.Choose(null);
+        desk.Take(desk.Tool == ToolKind.Build ? ToolKind.Hand : ToolKind.Build);
+    }
+
+    public void Menu(BuildTool build)
+    {
+        const float Width = 156f;
+        const int Count = 6;
+        var area = new Rectangle((Canvas.Width - (Width + 6f) * Count - 18f) / 2f, MenuTop - 8f, (Width + 6f) * Count + 18f, 70f);
+        ui.Panel("menu", area);
+        ui.Frame(Slice.Panel, area);
+        float x = area.X + 12f;
+
+        if (Item("방어 배치", desk.Tool == ToolKind.Placement, "Q", "유닛마다 지킬 자리를 정합니다. 들어가면 시간이 멈춥니다."))
+            TogglePlacement();
+        if (Item("건설", desk.Tool == ToolKind.Build, "E", "확보한 방에 시설과 함정을 짓습니다."))
+            ToggleBuild(build);
+        if (Item("연구", desk.Window == WindowKind.Research, "T", "팝업 설계실에서 연구합니다."))
+            desk.Show(WindowKind.Research);
+        if (Item("도감", desk.Window == WindowKind.Codex, "G", "직접 확인한 인류의 기록입니다."))
+            desk.Show(WindowKind.Codex);
+        if (Item("인류", desk.Window == WindowKind.Humans, "H", "인류가 무엇을 알고 있는지 엿봅니다. 연구가 필요합니다."))
+            desk.Show(WindowKind.Humans);
+        int works = Game.Dungeon.Structures.Count(s => s.Job is not null) + Game.Dungeon.Doors.Count(d => d.Job is not null);
+        if (Item(works > 0 ? $"작업 현황 {works}" : "작업 현황", desk.Window == WindowKind.Works, "F", "걸려 있는 건설과 수리를 모아 봅니다."))
+            desk.Show(WindowKind.Works);
+
+        bool Item(string text, bool isOn, string key, string use)
+        {
+            var button = new Rectangle(x, area.Y + 9f, Width, 52f);
+            x += Width + 6f;
+            return ui.Button(button, text, active: isOn, size: 25f, note: () => new Note(text.Split(' ') is [.., var last] && int.TryParse(last, out _) ? "작업 현황" : text).Add(use).Add(key, Palette.Dim));
+        }
+    }
+}

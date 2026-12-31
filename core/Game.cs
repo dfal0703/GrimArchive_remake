@@ -64,7 +64,7 @@ public sealed class Game
         Territory = new Territory(this);
         Traps = new Traps(this);
         Demolition = new Demolition(this);
-        Archive = new HumanArchive(Dungeon);
+        Archive = new HumanArchive(Dungeon, Tuning.Humans.LearningScale);
         Nerve = new Nerve(this);
         Expeditions = new Expeditions(this);
         Invasions = new Invasions(this);
@@ -422,7 +422,7 @@ public sealed class Game
 
         if (unit.Tower is { } tower)
         {
-            Witness(ExperienceKind.TowerBroken, tower.Definition.Id, killer is { IsHuman: true } ? killer : null, unit.At);
+            Witness(ExperienceKind.TowerBroken, unit.Definition.Id, killer is { IsHuman: true } ? killer : null, unit.At);
             Collapse(tower);
         }
         else if (unit.Lifetime is null)
