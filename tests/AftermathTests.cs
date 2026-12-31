@@ -1,4 +1,5 @@
 using Grim.Core;
+using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Humans;
 using Grim.Core.Units;
@@ -70,6 +71,28 @@ public class AftermathTests
         Assert.True(game.RunUntil(() => bearer.Load.Contains(device) || squad.Room != start, 30.0));
         Assert.Contains(device, bearer.Load);
         Assert.Equal(start, bearer.Room);
+    }
+
+    [Fact]
+    public void 시설에서_일하던_유닛은_침입자가_오면_나와서_싸우고_끝난_뒤에_다시_들어간다()
+    {
+        var game = Stage.Empty();
+        var carousel = game.Dungeon.Structures.Single(s => s.Definition.Id == "carousel");
+        var worker = game.Put("tumbler", 12, 36);
+        Assert.Null(game.Do(new WorkCommand([worker.Id], carousel.Id)));
+        Assert.True(game.RunUntil(() => worker.Inside == carousel, 10.0));
+
+        var intruder = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 14, 38))[0].Freeze();
+        Assert.True(game.RunUntil(() => worker.Inside is null, 1.0));
+        // 침입자가 있는 동안에는 다시 들어가지 않는다. 드나들기만 되풀이하면 서로 한 대도 치지 못한다.
+        while (intruder.IsAlive)
+        {
+            game.Step();
+            Assert.Null(worker.Inside);
+            Assert.True(game.Time < 60.0);
+        }
+        Assert.True(game.RunUntil(() => worker.Alert > 0.0, 2.0));
+        Assert.True(game.RunUntil(() => worker.Inside == carousel, game.Tuning.Monsters.AlertSeconds + 5.0));
     }
 
     [Fact]
