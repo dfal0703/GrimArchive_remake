@@ -42,8 +42,8 @@ OBJECTS = {
 # 도트 그대로 크게 그리는 그림. 손대지 않고 복사한다.
 DOTS = {
     "tiles/floor": "FloorSlab", "tiles/wall": "WallAutoTileSheet", "tiles/door_closed": "door_closed", "tiles/door_open": "door_open",
-    "tiles/door_frame": "door_frame", "tiles/torch": "new_torch", "tiles/stairs_down": "stair_down2", "tiles/stairs_up": "stair_up2",
-    "vfx/note": "MusicalNote", "vfx/blood": "Blood_1", "vfx/skull": "Skull", "vfx/heal": "Heal", "vfx/arrow": "AI_화살",
+    "tiles/door_frame": "door_frame", "tiles/torch": "new_torch", "tiles/stairs_down": "stair_down2",
+    "vfx/note": "MusicalNote", "vfx/skull": "Skull", "vfx/heal": "Heal", "vfx/arrow": "AI_화살",
     "ui/theme": "ui_theme", "ui/wave_gauge": "KtoDUI_1", "ui/title_art": "그림2",
 }
 SMOOTH = {"vfx/bullet": "Nutcracker_Bullet", "vfx/shield": "VFX_ShieldArc"}
