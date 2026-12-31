@@ -4,7 +4,7 @@ using Grim.Core.World;
 namespace Grim.Core.Humans;
 
 /// <summary>
-/// 인류 한 사람의 판단. 달아나는 일이 가장 먼저고, 문을 지나는 일, 같은 방의 싸움, 경계, 무리의 일, 제 할 일 순이다.
+/// 인류 한 사람의 판단. 달아나는 일이 가장 먼저고, 문을 지나는 일, 같은 방의 싸움, 경계, 짐 챙기기, 무리의 일, 제 할 일 순이다.
 /// 리더의 지시로 문을 지나거나 물러날 때가 아니면 있는 방을 떠나지 않는다.
 /// </summary>
 internal sealed class HumanBrain(Game game)
@@ -45,10 +45,9 @@ internal sealed class HumanBrain(Game game)
             Guard(unit);
             return;
         }
-        if (TakesNotice(unit, mind) && game.Senses.Listen(unit))
-            return;
-
         Talk(unit, mind);
+        if (Collect(unit, mind, dt) || (TakesNotice(unit, mind) && game.Senses.Listen(unit)))
+            return;
         switch (squad.Stage)
         {
             case SquadStage.Gather or SquadStage.Rest:
@@ -73,7 +72,7 @@ internal sealed class HumanBrain(Game game)
         bool wasFighting = unit.Target is not null;
         if (unit.Load.Count > 0 && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && (within is null || e.Room == within)))
         {
-            // 두 손을 비우고 싸운다. 싸움이 끝나면 다시 든다.
+            // 두 손을 비우고 싸운다. 싸움이 끝나면 다시 들고 나서 하던 일을 잇는다.
             mind.Dropped.UnionWith(unit.Load);
             game.PutDownLoad(unit);
         }
@@ -142,22 +141,14 @@ internal sealed class HumanBrain(Game game)
             game.Movement.Stop(unit);
     }
 
-    /// <summary>볼일을 마치고 걸어 나간다. 싸우느라 내려놓은 것은 다시 든다.</summary>
+    /// <summary>볼일을 마치고 걸어 나간다.</summary>
     private void GoOut(Unit unit, HumanMind mind, double dt)
     {
-        if (mind.Chore is PickUpChore chore ? DoPickUp(unit, mind, chore, dt) : FindDropped(unit, mind) is { } item && Start(mind, new PickUpChore(item)))
-            return;
         mind.Chore = null;
         if (HeadOut(unit, IntentKind.Leave, WalkHaste(mind), dt))
             return;
         if (!Fight(unit, mind, null))
             game.Movement.Stop(unit);
-    }
-
-    private static bool Start(HumanMind mind, Chore chore)
-    {
-        mind.Chore = chore;
-        return true;
     }
 
     /// <summary>
@@ -231,10 +222,11 @@ internal sealed class HumanBrain(Game game)
             return false;
         }
 
-        if (mind.EnterAt is { } turn && game.Time < turn)
+        bool isWaiting = mind.EnterAt is { } turn && game.Time < turn;
+        if ((isWaiting && Fight(unit, mind, unit.Room)) || Collect(unit, mind, dt))
+            return true;
+        if (isWaiting)
         {
-            if (Fight(unit, mind, unit.Room))
-                return true;
             unit.Intent = new Intent(IntentKind.Rally);
             return true;
         }
@@ -259,7 +251,7 @@ internal sealed class HumanBrain(Game game)
     /// <summary>맡은 자리로 가서 모이거나 쉰다. 이미 시작한 일은 마치고 간다.</summary>
     private void TakePlace(Unit unit, HumanMind mind, double dt)
     {
-        if (mind.Chore is InvestigateChore or PickUpChore or TakeRelicChore && DoChore(unit, mind, dt))
+        if (mind.Chore is InvestigateChore or TakeRelicChore && DoChore(unit, mind, dt))
             return;
         mind.Chore = null;
         var squad = mind.Squad;
@@ -298,11 +290,8 @@ internal sealed class HumanBrain(Game game)
 
     private Chore? ChooseChore(Unit unit, HumanMind mind)
     {
-        if ((FindDropped(unit, mind) ?? FindItem(unit, mind)) is { } item)
-        {
-            item.ClaimedBy = unit;
-            return new PickUpChore(item);
-        }
+        if (FindItem(unit, mind) is { } item)
+            return Claim(unit, item);
         bool isSalvager = mind.Party.Mission == MissionKind.Salvage;
         if (isSalvager && Nearest(unit, mind, s => s.Definition.Kind == StructureKind.Relic && RoomLeft(unit) >= 1.0) is { } relic)
             return new TakeRelicChore(relic);
@@ -327,7 +316,6 @@ internal sealed class HumanBrain(Game game)
     private bool DoChore(Unit unit, HumanMind mind, double dt) => mind.Chore switch
     {
         LookChore look => DoLook(unit, mind, look, dt),
-        PickUpChore pick => DoPickUp(unit, mind, pick, dt),
         InvestigateChore investigate => DoInvestigate(unit, mind, investigate, dt),
         TakeRelicChore take => DoTakeRelic(unit, mind, take, dt),
         BreakChore smash => DoBreak(unit, mind, smash, dt),
@@ -366,11 +354,28 @@ internal sealed class HumanBrain(Game game)
             unit.Facing = Facings.Of(area.Center - unit.Position) ?? unit.Facing;
             return true;
         }
-        var room = mind.Squad.Stage == SquadStage.Leave ? null : mind.Squad.Room;
+        var room = mind.Squad.Stage == SquadStage.Leave ? null : unit.Room;
         if (game.Movement.Go(unit, PathGoal.Within(area, 1), new Movement.Rules(room), WalkHaste(mind)))
             return false;
         mind.GivenUp.Add(what);
         return null;
+    }
+
+    /// <summary>
+    /// 집으러 가던 물건이나 싸우느라 내려놓은 짐을 챙긴다. 무엇을 하는 중이었든 짐부터 다시 들고 나서 잇는다. 챙길 것이 없으면 거짓이다.
+    /// </summary>
+    private bool Collect(Unit unit, HumanMind mind, double dt)
+    {
+        if (mind.Chore is not PickUpChore && FindDropped(unit, mind) is { } dropped)
+            mind.Chore = Claim(unit, dropped);
+        return mind.Chore is PickUpChore pick && DoPickUp(unit, mind, pick, dt);
+    }
+
+    /// <summary>다른 사람이 집지 않게 맡아 둔다.</summary>
+    private static PickUpChore Claim(Unit unit, Item item)
+    {
+        item.ClaimedBy = unit;
+        return new PickUpChore(item);
     }
 
     private bool DoPickUp(Unit unit, HumanMind mind, PickUpChore pick, double dt)
@@ -385,7 +390,10 @@ internal sealed class HumanBrain(Game game)
         }
         unit.Intent = new Intent(IntentKind.Collect, null, at);
         if (Reach(unit, mind, new CellRect(at.X, at.Y, 1, 1), item) is not { } arrived)
+        {
+            mind.Chore = null;
             return false;
+        }
         if (!arrived)
             return true;
         pick.Done += dt;
@@ -467,8 +475,14 @@ internal sealed class HumanBrain(Game game)
 
     // 할 일 찾기
 
+    /// <summary>싸우느라 내려놓고 아직 다시 들지 않은 짐이 있는지.</summary>
+    internal bool HasDropped(Unit unit) => FindDropped(unit, unit.Mind!) is not null;
+
+    /// <summary>같은 방에 챙길 물건이 남아 있는지.</summary>
+    internal bool HasLoot(Unit unit) => HasDropped(unit) || FindItem(unit, unit.Mind!) is not null;
+
     /// <summary>더 들 수 있는 몫.</summary>
-    internal double RoomLeft(Unit unit) => game.Tuning.Humans.Capacity - unit.Load.Sum(i => i.Load);
+    private double RoomLeft(Unit unit) => game.Tuning.Humans.Capacity - unit.Load.Sum(i => i.Load);
 
     /// <summary>싸우느라 내려놓은 물건 가운데 같은 방에 아직 있는 것.</summary>
     private Item? FindDropped(Unit unit, HumanMind mind) => mind.Dropped.Count == 0 ? null : mind.Dropped

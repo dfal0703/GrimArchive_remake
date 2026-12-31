@@ -41,7 +41,6 @@ public sealed class Game
     private readonly List<GameEvent> _events = [];
     private readonly Orders _orders;
     private readonly MonsterBrain _monsters;
-    private readonly HumanBrain _people;
     private int _nextId = 1;
     private long _incident;
     private bool _hasLosses;
@@ -71,7 +70,7 @@ public sealed class Game
         Debug = new DebugTools(this);
         _orders = new Orders(this);
         _monsters = new MonsterBrain(this);
-        _people = new HumanBrain(this);
+        People = new HumanBrain(this);
 
         var named = new Dictionary<string, Structure>();
         foreach (var placement in data.Floor.Structures)
@@ -141,6 +140,7 @@ public sealed class Game
     public Invasions Invasions { get; }
     public DebugTools Debug { get; }
     internal Nerve Nerve { get; }
+    internal HumanBrain People { get; }
 
     /// <summary>져서 끝났으면 그 까닭. 코어를 깨운 뒤에도 게임은 이어지므로 이겼을 때는 채우지 않는다.</summary>
     public Outcome? Defeat { get; private set; }
@@ -254,7 +254,7 @@ public sealed class Game
             {
                 Senses.Look(unit);
                 if (unit.Mind is { } mind)
-                    _people.LookAround(unit, mind);
+                    People.LookAround(unit, mind);
                 Traps.Detect(unit);
             }
         }
@@ -263,7 +263,7 @@ public sealed class Game
             return;
         unit.Think += ThinkInterval;
         if (unit.IsHuman)
-            _people.Think(unit, ThinkInterval);
+            People.Think(unit, ThinkInterval);
         else
             _monsters.Think(unit, ThinkInterval);
     }
@@ -359,7 +359,7 @@ public sealed class Game
     {
         unit.Think = 0.0;
         if (unit.Mind is { } mind)
-            _people.OnSpotted(unit, mind, other);
+            People.OnSpotted(unit, mind, other);
     }
 
     internal void OnHurt(Unit target, Unit? attacker)
@@ -456,7 +456,9 @@ public sealed class Game
         Emit(new Vanished(unit, at));
     }
 
-    /// <summary>죽거나 떠난 유닛을 명단에서 지운다.</summary>
+    /// <summary>
+    /// 죽거나 떠난 유닛을 명단에서 지운다. 노리던 쪽의 상대는 비우지 않는다. 다음에 생각할 때 상대가 사라진 것을 보고 싸움을 마친다.
+    /// </summary>
     private void Bury()
     {
         foreach (var unit in _units)
@@ -465,11 +467,7 @@ public sealed class Game
                 continue;
             Traps.Forget(unit);
             foreach (var other in _units)
-            {
                 other.Awareness.Forget(unit);
-                if (other.Target == unit)
-                    other.Target = null;
-            }
             unit.Inside?.Workplace?.Crew.Remove(unit);
         }
         _units.RemoveAll(u => !u.IsAlive);

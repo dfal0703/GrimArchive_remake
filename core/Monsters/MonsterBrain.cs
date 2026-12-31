@@ -197,7 +197,6 @@ internal sealed class MonsterBrain(Game game)
         if (!attack.Target.IsAlive || !attack.Target.IsEnemyOf(unit) || attack.Target.Room.Floor != unit.Room.Floor)
         {
             Settle(unit, new Post(unit.At, unit.Facing));
-            unit.Target = null;
             return false;
         }
         unit.Alert = 0.0;
@@ -273,7 +272,7 @@ internal sealed class MonsterBrain(Game game)
             FinishWork(unit);
             return false;
         }
-        if (structure.IsHalted || !game.Core.LetsFacilitiesRun)
+        if (IsSuspended(unit, structure))
             return false;
         if (workplace.Crew.Count >= workplace.Capacity)
         {
@@ -299,13 +298,15 @@ internal sealed class MonsterBrain(Game game)
         unit.Intent = new Intent(IntentKind.Work, null, place.Area.Corner);
         bool isOver = unit.Order is not WorkOrder order || order.Structure != place
             || (place.Definition.Kind == StructureKind.Research && place.Queue.Count == 0);
-        bool interrupted = place.IsHalted || !game.Core.LetsFacilitiesRun
-            || game.Units.Any(u => u.IsEnemyOf(unit) && u.IsTargetable && u.Room == place.Room && !u.Definition.Structure);
-        if (!isOver && !interrupted)
+        if (!isOver && !IsSuspended(unit, place))
             return;
         if (ComeOut(unit) && isOver && unit.Order is WorkOrder)
             FinishWork(unit);
     }
+
+    /// <summary>그 시설의 일을 잠시 미루어야 하는지. 멈춰 두었거나, 코어가 부서졌거나, 방에 적이 들어와 있다.</summary>
+    private bool IsSuspended(Unit unit, Structure place) => place.IsHalted || !game.Core.LetsFacilitiesRun
+        || game.Units.Any(u => u.IsEnemyOf(unit) && u.IsTargetable && u.Room == place.Room && !u.Definition.Structure);
 
     /// <summary>시설에서 나온다. 나올 자리가 없으면 안에서 기다린다.</summary>
     internal bool ComeOut(Unit unit)

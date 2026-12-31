@@ -109,7 +109,7 @@ public sealed class Unit
     /// <summary>기술을 마치고 몸을 추스르는 시간(초).</summary>
     public double Recovery { get; internal set; }
 
-    /// <summary>싸우고 있는 상대.</summary>
+    /// <summary>싸우고 있는 상대. 쓰러진 뒤에도 다음에 생각할 때까지는 남아 있다.</summary>
     public Unit? Target
     {
         get;
@@ -117,10 +117,11 @@ public sealed class Unit
         {
             if (field == value)
                 return;
+            // 상대가 쓰러져 새로 고르는 것은 싸우던 상대를 두고 바꾸는 것이 아니다.
+            if (value is null || field is { IsAlive: false })
+                SwitchedAt = null;
             field = value;
             HasStruck = false;
-            if (value is null)
-                SwitchedAt = null;
         }
     }
 
