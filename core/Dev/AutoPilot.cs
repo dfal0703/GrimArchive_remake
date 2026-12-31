@@ -27,7 +27,7 @@ public sealed class AutoPilot
     private const double GuardMargin = 0.9;
 
     /// <summary>다음 침공이 이만큼 남았으면 지키는 무리도 함께 쳐들어간다(초).</summary>
-    private const double LongQuiet = 50.0;
+    private const double LongQuiet = 40.0;
 
     /// <summary>다음 침공이 이만큼 남으면 지키는 무리는 첫 방으로 돌아온다(초).</summary>
     private const double ShortQuiet = 18.0;
@@ -78,8 +78,9 @@ public sealed class AutoPilot
         Study();
         AssignGuards();
         var raiders = Raiders().ToList();
-        double quiet = _game.Invasions.Countdown;
-        if (raiders.Count > 0 || quiet < ShortQuiet)
+        double quiet = _game.Invasions.IsUnderWay ? 0.0 : _game.Invasions.Countdown;
+        // 이미 쳐들어간 싸움에서는 지키는 무리를 빼 오지 않는다. 남은 무리까지 잃는다.
+        if ((raiders.Count > 0 || quiet < ShortQuiet) && _target is not { IsCleared: false })
             _guardsMarch = false;
         else if (quiet > LongQuiet)
             _guardsMarch = true;
@@ -134,10 +135,25 @@ public sealed class AutoPilot
 
     private static Room Heading(Unit unit) => (unit.Order as MoveOrder)?.Room ?? unit.Room;
 
-    /// <summary>그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 치고, 불려 나온 부하는 보스의 몫에 이미 들어 있다.</summary>
-    private double Strength(Room room) => _game.Units
-        .Where(u => u is { Side: Side.Wild, Summoner: null } && u.Room == room && _game.Territory.CanSee(u))
-        .Sum(u => Power(u) * (u.Definition.Boss ? BossScale : u.Definition.Structure ? 0.6 : 1.0));
+    /// <summary>
+    /// 그 방에 보이는 야생의 힘. 방어 건물은 다가서면 쉽게 부서지므로 덜 친다. 보스는 앞으로 불러낼 부하까지 쳐서 보되, 이미 나와 있는 부하가 더 세면 보이는 대로 친다.
+    /// </summary>
+    private double Strength(Room room)
+    {
+        double plain = 0.0, boss = 0.0, called = 0.0;
+        foreach (var unit in _game.Units)
+        {
+            if (unit.Side != Side.Wild || unit.Room != room || !_game.Territory.CanSee(unit))
+                continue;
+            if (unit.Summoner is not null)
+                called += Power(unit);
+            else if (unit.Definition.Boss)
+                boss += Power(unit);
+            else
+                plain += Power(unit) * (unit.Definition.Structure ? 0.6 : 1.0);
+        }
+        return plain + Math.Max(boss * BossScale, boss + called);
+    }
 
     private static Cell Middle(Room room) => new(room.Area.X + room.Area.Width / 2, room.Area.Y + room.Area.Height / 2);
 
@@ -249,11 +265,11 @@ public sealed class AutoPilot
 
     private void Build()
     {
-        foreach (var door in _game.Dungeon.Doors)
-        {
-            if (door is { IsStanding: false, Job: null } && door.A.IsCleared && door.B.IsCleared && Spare(door.Area) is { } smith)
-                _give(new JobCommand(SiteId.Of(door), JobKind.RebuildDoor, [smith.Id]));
-        }
+        double energy = _game.Treasury.Available.Energy;
+        // 문을 다시 세우는 것은 급하지 않다. 살림이 넉넉할 때만 한다.
+        if (energy >= 600.0 && _game.Dungeon.Doors.FirstOrDefault(d => d is { IsStanding: false, Job: null, A.IsCleared: true, B.IsCleared: true }) is { } gap
+            && Spare(gap.Area) is { } smith)
+            _give(new JobCommand(SiteId.Of(gap), JobKind.RebuildDoor, [smith.Id]));
         foreach (var structure in _game.Dungeon.Structures)
         {
             if (structure is { Owner: Side.Dungeon, Job: not null } && structure != _game.Core.Heart
@@ -263,7 +279,6 @@ public sealed class AutoPilot
         if (_game.Dungeon.Structures.Any(s => s is { Owner: Side.Dungeon, IsBuilt: false }) || Mine().Count() < 5)
             return;
 
-        double energy = _game.Treasury.Available.Energy;
         if ((_game.Core.WasActivated && Raise("popup_studio", 1, _game.Core.Heart.Room))
             || Raise("carousel", Mine().Count() < 13 ? 2 : 3, null)
             || (_game.Dungeon.Items.Count > 8 && Raise("workshop", 2, null))
@@ -400,6 +415,13 @@ public sealed class AutoPilot
         {
             foreach (var unit in home.Where(u => u is { Order: null, Target: null } && u.Room != staging).ToList())
                 _give(new MoveCommand([unit.Id], Middle(staging)));
+            return;
+        }
+        if (door is { IsShut: true, Owner: not Side.Dungeon })
+        {
+            // 남의 문은 부숴야 지나간다. 쳐들어갈 무리가 함께 두드린다.
+            if (army.All(u => u.Order is not BreakOrder))
+                _give(new BreakCommand([.. army.Where(u => u.Room == staging).Select(u => u.Id)], door.Id));
             return;
         }
         if (door.IsShut && _give(new DoorCommand(door.Id, true)) is not null)

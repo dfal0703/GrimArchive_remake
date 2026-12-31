@@ -24,11 +24,17 @@ public sealed class Walk
     /// <summary>지금 걸음을 떼는 중이면 들어서는 칸.</summary>
     public Cell Next { get; internal set; }
 
+    /// <summary>마지막으로 떠난 칸과 그때.</summary>
+    internal (Cell Cell, double Time)? Left { get; set; }
+
     /// <summary>지금 걸음에서 나아간 비율(0~1).</summary>
     public double Progress { get; internal set; }
 
     /// <summary>지금 걸음의 길이(칸).</summary>
     internal double Length { get; set; } = 1.0;
+
+    /// <summary>지금까지 뗀 걸음 수.</summary>
+    internal int Steps { get; set; }
 
     /// <summary>지금 걷는 빠르기(칸/초). 멈춰 있다가 걷기 시작하면 조금씩 붙는다.</summary>
     public double Speed { get; internal set; }

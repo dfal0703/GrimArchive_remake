@@ -12,10 +12,12 @@ internal static class StructureLook
         _ => $"objects/{structure.Look}",
     };
 
+    /// <summary>이웃한 성벽과 이어지는 조각들의 그림.</summary>
+    public static string PartsOf(StructureDefinition wall) => $"objects/{wall.Look}_parts";
+
     /// <summary>차지하는 폭에 견준 그림의 폭.</summary>
     public static float WidthOf(StructureDefinition structure) => structure.Kind switch
     {
-        StructureKind.Wall => 1.06f,
         StructureKind.Trap => 0.96f,
         StructureKind.Stairs => 1f,
         StructureKind.Core => 1.12f,

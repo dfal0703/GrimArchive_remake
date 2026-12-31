@@ -1,3 +1,4 @@
+using System.Numerics;
 using Grim.Core.Units;
 
 namespace Grim.Core.World;
@@ -7,6 +8,9 @@ namespace Grim.Core.World;
 /// </summary>
 public sealed class Dungeon
 {
+    /// <summary>곧게 날아가는 것이 벽 모서리에서 떨어져 지나야 하는 거리(칸).</summary>
+    private const float ShotRadius = 0.2f;
+
     private readonly bool[] _rock;
     private readonly Room?[] _room;
     private readonly Door?[] _door;
@@ -157,11 +161,20 @@ public sealed class Dungeon
     }
 
     /// <summary>한 줄로만 지나갈 수 있는 칸인지. 양옆이 모두 막혀 있으면 마주 오는 유닛을 비켜 갈 수 없다.</summary>
-    public bool IsNarrow(Cell cell)
+    public bool IsNarrow(Cell cell) => (IsShut(cell + Facing.North.Step()) && IsShut(cell + Facing.South.Step()))
+        || (IsShut(cell + Facing.West.Step()) && IsShut(cell + Facing.East.Step()));
+
+    /// <summary>맞닿은 두 칸 사이가 한 줄로만 지나는 길목인지. 그 옆으로 나란히 지날 자리가 어느 쪽에도 없는 걸음이다.</summary>
+    public bool IsStrait(Cell from, Cell to)
     {
-        bool IsShut(Facing side) => !Contains(cell + side.Step()) || IsBlocked(cell + side.Step());
-        return (IsShut(Facing.North) && IsShut(Facing.South)) || (IsShut(Facing.West) && IsShut(Facing.East));
+        var step = to - from;
+        if (step.X != 0 && step.Y != 0)
+            return IsShut(new Cell(to.X, from.Y)) && IsShut(new Cell(from.X, to.Y));
+        var side = new Cell(step.Y, step.X);
+        return (IsShut(from + side) || IsShut(to + side)) && (IsShut(from - side) || IsShut(to - side));
     }
+
+    private bool IsShut(Cell cell) => !Contains(cell) || IsBlocked(cell);
 
     /// <summary>유닛과 상관없이 지나갈 수 없는 칸인지. 단단한 칸과 바닥의 물건이다.</summary>
     public bool IsBlocked(Cell cell) => IsSolid(cell) || _item[Index(cell)] is not null;
@@ -238,8 +251,63 @@ public sealed class Dungeon
         return false;
     }
 
+    /// <summary>
+    /// 한 점에서 다른 점까지 곧게 날아가면서 벽이나 닫힌 문에 걸리지 않는지. 칸으로 어림잡는 시야보다 까다로워, 모서리 너머로 보이는 상대라도 쏘지는 못할 수 있다.
+    /// </summary>
+    public bool HasShot(Vector2 from, Vector2 to)
+    {
+        if (from.Y > to.Y)
+            (from, to) = (to, from);
+        var way = to - from;
+        int last = (int)MathF.Floor(to.Y + ShotRadius);
+        for (int y = (int)MathF.Floor(from.Y - ShotRadius); y <= last; y++)
+        {
+            // 이 가로줄을 지나는 동안 훑는 칸들만 본다.
+            float enter = way.Y > 1e-4f ? Math.Clamp((y - ShotRadius - from.Y) / way.Y, 0f, 1f) : 0f;
+            float leave = way.Y > 1e-4f ? Math.Clamp((y + 1f + ShotRadius - from.Y) / way.Y, 0f, 1f) : 1f;
+            float left = from.X + way.X * (way.X > 0f ? enter : leave);
+            float right = from.X + way.X * (way.X > 0f ? leave : enter);
+            for (int x = (int)MathF.Floor(left - ShotRadius); x <= (int)MathF.Floor(right + ShotRadius); x++)
+            {
+                if (BlocksSight(new Cell(x, y)))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>그 점에서 곧게 쏘아 맞힐 수 있는 곳. 몸 한가운데가 가렸으면 드러난 칸 가운데 가까운 쪽이고, 다 가렸으면 null이다.</summary>
+    public Vector2? AimAt(Vector2 from, CellRect body)
+    {
+        if (HasShot(from, body.Center))
+            return body.Center;
+        Vector2? best = null;
+        float nearest = float.MaxValue;
+        for (int y = body.Y; y < body.Bottom; y++)
+        {
+            for (int x = body.X; x < body.Right; x++)
+            {
+                var center = new Cell(x, y).Center;
+                float distance = Vector2.DistanceSquared(from, center);
+                if (distance < nearest && HasShot(from, center))
+                    (best, nearest) = (center, distance);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>두 몸 사이가 그렇게 트여 있는지.</summary>
+    public bool IsOpen(CellRect from, CellRect to, Opening opening) => opening switch
+    {
+        Opening.Sight => HasSight(from, to),
+        Opening.Face => ((from.X < to.Right && to.X < from.Right) || (from.Y < to.Bottom && to.Y < from.Bottom)) && HasSight(from, to),
+        Opening.Shot => AimAt(from.Center, to) is not null,
+        _ => true,
+    };
+
     /// <summary>몸이 그만큼 떨어진 상대를 칠 수 있는지. 벽 너머는 맞닿아도 닿지 않는다.</summary>
-    public bool Reaches(CellRect from, CellRect to, int range) => from.GapTo(to) <= range && HasSight(from, to);
+    public bool Reaches(CellRect from, CellRect to, int range, Opening opening = Opening.Sight) =>
+        from.GapTo(to) <= range && IsOpen(from, to, opening);
 
     /// <summary>
     /// 방 안의 그 칸들을 막아도 문과 계단 사이를 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
@@ -390,7 +458,8 @@ public sealed class Dungeon
     {
         var a = Room(definition.From);
         var b = Room(definition.To);
-        var door = new Door(_doors.Count, definition.Area, a, b, health);
+        // 처음부터 있던 문은 모두 야생의 것이다.
+        var door = new Door(_doors.Count, definition.Area, a, b, health, Side.Wild);
         _doors.Add(door);
         a.Add(door);
         b.Add(door);

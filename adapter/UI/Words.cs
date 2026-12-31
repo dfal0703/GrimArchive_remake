@@ -1,6 +1,7 @@
 using Grim.Core.Combat;
 using Grim.Core.Commands;
 using Grim.Core.Data;
+using Grim.Core.Humans;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -24,6 +25,10 @@ internal static class Words
         return $"{whole / 60}:{whole % 60:00}";
     }
 
+    /// <summary>다음 침공이 언제 오는지. 와 있는 침공이 끝나기 전에는 시간이 흐르지 않는다.</summary>
+    public static string WhenNext(Invasions invasions) =>
+        invasions.IsUnderWay ? $"지금 침공이 끝나고 {Clock(invasions.Countdown)} 뒤" : $"도착까지 {Clock(invasions.Countdown)}";
+
     // 거절
 
     public static string Of(Refusal refusal) => refusal switch
@@ -39,7 +44,7 @@ internal static class Words
         Refusal.NotDamaged => "고칠 곳이 없습니다.",
         Refusal.LimitReached => "건설 수량을 모두 채웠습니다.",
         Refusal.NotOurRoom => "확보한 방이 아닙니다.",
-        Refusal.NotOurDoor => "확보한 방에 붙은 문만 여닫을 수 있습니다.",
+        Refusal.NotOurDoor => "야생의 문은 여닫을 수 없습니다. 유닛을 골라 부숴야 합니다.",
         Refusal.CoreRoomOnly => "코어가 있는 방에만 지을 수 있습니다.",
         Refusal.NoSpace => "공간이 부족합니다.",
         Refusal.BlocksDoor => "문이나 계단 앞을 막을 수 없습니다.",

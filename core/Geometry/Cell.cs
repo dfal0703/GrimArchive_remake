@@ -22,8 +22,8 @@ public readonly record struct CellSize(int Width, int Height)
 {
     public int Area => Width * Height;
 
-    /// <summary>90도 돌린 크기.</summary>
-    public CellSize Turned => new(Height, Width);
+    /// <summary>90도 돌린 크기. 속성으로 두면 이 값을 글자로 찍을 때 자신을 끝없이 다시 찍는다.</summary>
+    public CellSize Turn() => new(Height, Width);
 }
 
 /// <summary>칸으로 된 네모. 오른쪽과 아래의 끝은 네모에 들지 않는다.</summary>

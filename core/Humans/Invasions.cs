@@ -1,12 +1,16 @@
 namespace Grim.Core.Humans;
 
-/// <summary>정해진 간격으로 오는 침공. 처음 몇 번은 정해진 사람들이, 그 뒤로는 기록을 보고 짠 파티들이 온다.</summary>
+/// <summary>
+/// 되풀이해 오는 침공. 한 번이 끝나고 정해진 시간이 지나야 다음이 온다. 처음 몇 번은 정해진 사람들이, 그 뒤로는 기록을 보고 짠 파티들이 온다.
+/// </summary>
 public sealed class Invasions
 {
     private readonly Game _game;
     private readonly Muster _muster;
     private List<PartyPlan>? _next;
     private List<Party>? _waiting;
+    private List<Party> _raiding = [];
+    private double _raidedAt;
     private int? _occupyWave;
 
     internal Invasions(Game game)
@@ -22,6 +26,15 @@ public sealed class Invasions
     /// <summary>지금까지 온 침공의 수.</summary>
     public int Arrived { get; private set; }
 
+    /// <summary>와 있는 침공이 아직 끝나지 않았는지. 그동안은 다음 침공까지의 시간이 흐르지 않는다.</summary>
+    public bool IsUnderWay { get; private set; }
+
+    /// <summary>와 있는 침공의 파티들. 끝난 뒤에는 마지막 침공의 파티들이 남아 있다.</summary>
+    public IReadOnlyList<Party> Raiding => _raiding;
+
+    /// <summary>다음 침공의 파티들이 던전 입구에 와서 때를 기다리는지.</summary>
+    public bool IsAtTheGate => _waiting is not null && _waiting.Any(p => !p.Plan.SkipsHall);
+
     /// <summary>다음 침공이 1층으로 내려오기 시작할 때까지 남은 시간(초).</summary>
     public double Countdown { get; private set; }
 
@@ -36,6 +49,13 @@ public sealed class Invasions
 
     internal void Step(double dt)
     {
+        if (IsUnderWay)
+        {
+            if (_game.Time - _raidedAt < Plan.Longest && _raiding.Any(p => p.IsRaiding))
+                return;
+            IsUnderWay = false;
+            _game.Emit(new InvasionEnded(Arrived));
+        }
         Countdown -= dt;
         if (_next is null && Countdown <= _game.Tuning.Humans.MusterSeconds)
             _next = Prepare(Arrived + 1);
@@ -79,6 +99,9 @@ public sealed class Invasions
         var parties = _waiting!;
         for (int i = 0; i < parties.Count; i++)
             _game.Expeditions.Launch(parties[i], _game.Time + i * tuning.PartyGap, health, Math.Max(-60.0, morale));
+        _raiding = parties;
+        _raidedAt = _game.Time;
+        IsUnderWay = true;
         _waiting = null;
         _next = null;
         Disruption = null;

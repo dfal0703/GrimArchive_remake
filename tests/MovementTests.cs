@@ -72,6 +72,50 @@ public class MovementTests
     }
 
     [Fact]
+    public void 한_줄_길에_마주_오는_아군이_먼저_들어섰으면_앞에서_기다린다()
+    {
+        var game = Stage.Empty();
+        foreach (int y in new[] { 42, 44 })
+        {
+            for (int x = 10; x <= 13; x++)
+                game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+        }
+        // 바깥으로 돌아가지는 못하게 위아래도 막는다.
+        game.Barricade((11, 40), (11, 41), (11, 45));
+        var first = game.Put("tumbler", 13, 43);
+        var second = game.Put("tumbler", 9, 42);
+        Assert.Null(game.Do(new MoveCommand([first.Id], new Cell(9, 45))));
+        Assert.Null(game.Do(new MoveCommand([second.Id], new Cell(14, 41))));
+        while (first.At.X >= 10)
+        {
+            game.Step();
+            Assert.True(second.At.X == 9, $"{game.Time:0.0}초 {first.At} {second.At}");
+            Assert.True(game.Time < 10.0, $"{first.At} {second.At}");
+        }
+        Assert.True(game.RunUntil(() => first.At == new Cell(9, 45) && second.At == new Cell(14, 41), 10.0), $"{first.At} {second.At}");
+    }
+
+    [Fact]
+    public void 두_칸_문에서는_저마다_오른쪽으로_지난다()
+    {
+        var game = Stage.Empty();
+        var door = FirstDoor(game);
+        Assert.Null(game.Do(new DoorCommand(door.Id, true)));
+        var unit = game.Put("tumbler", 13, 42);
+        Cell PassTo(int x, int y)
+        {
+            Assert.Null(game.Do(new MoveCommand([unit.Id], new Cell(x, y))));
+            Assert.True(game.RunUntil(() => door.Area.Contains(unit.At), 10.0));
+            var passed = unit.At;
+            Assert.True(game.RunUntil(() => unit.At == new Cell(x, y), 10.0));
+            return passed;
+        }
+
+        // 비스듬히 건너가서, 어느 줄로 지나도 걷는 거리는 같다.
+        Assert.Equal((new Cell(13, 39), new Cell(12, 39)), (PassTo(12, 35), PassTo(13, 42)));
+    }
+
+    [Fact]
     public void 길이_막혀_서_있으면_가려던_쪽을_보아_막아선_적을_알아챈다()
     {
         var game = Stage.Empty();

@@ -24,6 +24,9 @@ public sealed record CastStarted(Cast Cast) : GameEvent;
 /// <summary>기술의 효과가 한 번 나갔다.</summary>
 public sealed record CastReleased(Cast Cast, int Strike) : GameEvent;
 
+/// <summary>쏜 것이 아무도 맞히지 못하고 사라졌다. 벽에 맞았거나, 노리던 상대가 먼저 쓰러졌다.</summary>
+public sealed record ShotSpent(Projectile Shot) : GameEvent;
+
 /// <param name="Damage">실제로 준 피해. 피했으면 0이다</param>
 /// <param name="Ambush">알아차리지 못해 막을 틈이 없었는지</param>
 public sealed record Struck(
@@ -131,6 +134,9 @@ public sealed record InvasionGathered(int Number, IReadOnlyList<Party> Parties) 
 
 /// <summary>기다리던 파티들이 1층으로 내려가기 시작했다.</summary>
 public sealed record InvasionArrived(int Number, IReadOnlyList<Party> Parties) : GameEvent;
+
+/// <summary>침공해 온 파티들이 모두 쓰러지거나 떠나, 다음 침공까지의 시간이 흐르기 시작했다.</summary>
+public sealed record InvasionEnded(int Number) : GameEvent;
 
 /// <summary>파티의 마지막 사람까지 죽거나 던전을 나갔다.</summary>
 public sealed record PartyGone(Party Party) : GameEvent;

@@ -81,9 +81,6 @@ public sealed class HumanMind
     /// <summary>싸우느라 내려놓아, 싸움이 끝나면 다시 들 물건들.</summary>
     internal HashSet<Item> Dropped { get; } = [];
 
-    /// <summary>싸우러 가는 길을 막아 부수는 중인 칸.</summary>
-    internal Cell? Obstacle { get; set; }
-
     /// <summary>지금 혼자 하는 일.</summary>
     public Chore? Chore { get; internal set; }
 
@@ -113,6 +110,9 @@ public sealed class HumanMind
 
     /// <summary>나간 뒤에는 파티와 함께 움직이지 않는다.</summary>
     public bool IsAlone => IsFleeing || IsWithdrawing;
+
+    /// <summary>던전 밖으로 나가는 길인지.</summary>
+    internal bool IsHomebound => IsAlone || Squad.Stage is SquadStage.Leave or SquadStage.Withdraw;
 
     /// <summary>문을 지나갈 차례가 된 때. 차례가 오지 않았으면 null이다.</summary>
     internal double? EnterAt { get; set; }

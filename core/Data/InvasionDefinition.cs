@@ -52,7 +52,8 @@ public sealed record FixedParty(string Name, MissionKind Mission, IReadOnlyList<
 public sealed record PartyCountRow(double Danger, IReadOnlyList<double> Weights);
 
 /// <param name="FirstDelay">시작하고 첫 침공까지(초)</param>
-/// <param name="Interval">침공 사이의 시간(초)</param>
+/// <param name="Interval">한 침공이 끝난 뒤 다음 침공까지의 시간(초)</param>
+/// <param name="Longest">한 침공이 이만큼 길어지면, 남은 사람이 있어도 다음 침공까지의 시간이 흐른다(초)</param>
 /// <param name="Opening">처음 몇 번의 침공. 차례대로 온다</param>
 /// <param name="StrongRatio">위험도 1000에서 강한 유닛이 차지하는 비율. 위험도에 비례한다</param>
 /// <param name="Occupiers">코어 잔해를 가져간 뒤에 오는 점령 파티</param>
@@ -60,6 +61,7 @@ public sealed record PartyCountRow(double Danger, IReadOnlyList<double> Weights)
 public sealed record InvasionPlan(
     double FirstDelay,
     double Interval,
+    double Longest,
     IReadOnlyList<FixedParty> Opening,
     IReadOnlyList<ConceptDefinition> Concepts,
     IReadOnlyList<PartyCountRow> PartyCounts,

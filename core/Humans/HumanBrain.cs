@@ -177,7 +177,7 @@ internal sealed class HumanBrain(Game game)
             game.Expeditions.Leave(unit);
             return true;
         }
-        return Travel(unit, new PathGoal(outside.Grow(-1), 0, 1, false), haste, dt);
+        return Travel(unit, new PathGoal(outside.Grow(-1), 0, 1, Opening.Any), haste, dt);
     }
 
     /// <summary>계단으로 가서 다른 층으로 건너간다. 건너편이 붐비면 자리가 날 때까지 곁에서 기다린다. 갈 길이 없으면 거짓이다.</summary>
@@ -186,7 +186,7 @@ internal sealed class HumanBrain(Game game)
         var stairway = game.Dungeon.Entrance;
         var stairs = stairway.On(unit.Room.Floor).Area;
         if (unit.Walk.IsStepping || unit.Body.GapTo(stairs) > 1)
-            return Travel(unit, new PathGoal(stairs, 1, 1, false), haste, dt);
+            return Travel(unit, new PathGoal(stairs, 1, 1, Opening.Any), haste, dt);
         if (!game.Movement.Climb(unit, stairway))
             game.Movement.Stop(unit);
         return true;
@@ -202,22 +202,8 @@ internal sealed class HumanBrain(Game game)
         if (game.Movement.Plan(unit, goal, new Movement.Rules(OpenDoors: true, Blind: true)) is not { } path
             || path.Select(game.Dungeon.DoorAt).FirstOrDefault(d => d is { IsShut: true }) is not { } door)
             return false;
-        StrikeAt(unit, door, door.Area, null, haste, dt);
+        game.Demolition.Assault(unit, door, null, haste, dt);
         return true;
-    }
-
-    /// <summary>맞닿을 자리를 찾아가 두드린다. 자리가 없으면 뒤에서 기다린다.</summary>
-    private void StrikeAt(Unit unit, IWorkSite site, CellRect area, Room? within, double haste, double dt)
-    {
-        if (!unit.Walk.IsStepping && game.Dungeon.Reaches(unit.Body, area, 1))
-        {
-            game.Movement.Stop(unit);
-            game.Demolition.Strike(unit, site, dt);
-            return;
-        }
-        var goal = PathGoal.Within(area, 1);
-        if (!game.Movement.Go(unit, goal, new Movement.Rules(within, AvoidUnits: true), haste) && unit.Body.GapTo(area) > 3)
-            game.Movement.Go(unit, goal, new Movement.Rules(within), haste);
     }
 
     /// <summary>지도에 적힌 길을 따라 걸을 때 빨라지는 배율.</summary>
@@ -260,13 +246,12 @@ internal sealed class HumanBrain(Game game)
         unit.Intent = new Intent(IntentKind.Enter, null, mind.Slot);
         if (mind.Slot is { } slot && game.Movement.Go(unit, PathGoal.Exactly(slot), walk))
             return true;
-        // 맡은 자리를 빼앗겼으면 방 안 아무 데로나 들어간다.
+        // 맡은 자리가 없거나 빼앗겼으면 방 안 아무 데로나 들어간다. 문턱은 아직 방이 아니다.
         mind.Slot = null;
-        if (game.Movement.Go(unit, new PathGoal(room.Area, 0, 1, false), walk) && !game.Movement.IsAt(unit, new PathGoal(room.Area, 0, 1, false)))
+        var inside = new PathGoal(room.Area.Grow(-1), 0, 1, Opening.Any);
+        if (game.Movement.Go(unit, inside, walk))
             return true;
-        if (Fight(unit, mind, null))
-            return true;
-        return Travel(unit, new PathGoal(room.Area, 0, 1, false), 1.0, dt);
+        return Fight(unit, mind, null) || Travel(unit, inside, 1.0, dt);
     }
 
     // 무리의 일
@@ -294,7 +279,7 @@ internal sealed class HumanBrain(Game game)
         if (squad.Door is not { IsShut: true } door)
             return;
         unit.Intent = new Intent(IntentKind.Breach, null, door.Area.Corner);
-        StrikeAt(unit, door, door.Area, squad.Room, 1.0, dt);
+        game.Demolition.Assault(unit, door, squad.Room, 1.0, dt);
     }
 
     // 제 할 일
@@ -355,7 +340,7 @@ internal sealed class HumanBrain(Game game)
             return false;
         unit.Intent = new Intent(IntentKind.Explore, null, look.From);
         int range = (int)Senses.SightOf(unit) - 1;
-        var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, true);
+        var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, Opening.Sight);
         if (!game.Movement.IsAt(unit, goal))
         {
             if (game.Movement.Go(unit, goal, new Movement.Rules(mind.Squad.Room), WalkHaste(mind)))
@@ -464,7 +449,7 @@ internal sealed class HumanBrain(Game game)
         if (game.FindStructure(target.Id) is null || RoomLeft(unit) < 1.0)
             return false;
         unit.Intent = new Intent(IntentKind.Demolish, null, target.Area.Corner);
-        StrikeAt(unit, target, target.Area, mind.Squad.Room, 1.0, dt);
+        game.Demolition.Assault(unit, target, mind.Squad.Room, 1.0, dt);
         return true;
     }
 
@@ -612,7 +597,7 @@ internal sealed class HumanBrain(Game game)
             return true;
         }
         unit.Intent = new Intent(IntentKind.Demolish, null, heart.Area.Corner);
-        StrikeAt(unit, heart, heart.Area, squad.Room, 1.0, dt);
+        game.Demolition.Assault(unit, heart, squad.Room, 1.0, dt);
         return true;
     }
 

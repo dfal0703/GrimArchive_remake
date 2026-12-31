@@ -62,7 +62,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         foreach (var door in Game.Dungeon.Doors)
         {
             if (IsShown(door.A) || IsShown(door.B))
-                Canvas.Rect(Box(door.Area), Canvas.Rgb(!door.IsStanding ? 0x4a3a30u : door.IsOpen ? 0xb08850u : 0xf0c070u));
+                Canvas.Rect(Box(door.Area), !door.IsStanding ? Canvas.Rgb(0x4a3a30) : Tints.Of(door.Owner).WithAlpha(door.IsOpen ? 0.5f : 1f));
         }
         foreach (var room in Floor.Rooms)
         {

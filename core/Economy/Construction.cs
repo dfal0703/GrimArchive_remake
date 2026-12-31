@@ -14,7 +14,7 @@ public sealed class Construction
 
     /// <summary>그 방향으로 놓았을 때 차지하는 칸.</summary>
     public static CellRect AreaOf(StructureDefinition definition, Cell at, Facing facing) =>
-        new(at, facing is Facing.East or Facing.West ? definition.Size.Turned : definition.Size);
+        new(at, facing is Facing.East or Facing.West ? definition.Size.Turn() : definition.Size);
 
     /// <summary>계획까지 세어 지금 있는 수.</summary>
     public int CountOf(StructureDefinition definition) =>
@@ -131,16 +131,16 @@ public sealed class Construction
 
     private (Refusal? Refusal, Job? Job) JobFor(Door door, JobKind kind)
     {
-        if (!_game.Territory.Owns(door))
-            return (Refusal.NotAvailable, null);
+        // 부서진 문은 누가 세웠던 것이든, 확보한 방에 붙은 자리면 새로 세울 수 있다.
+        bool isOurs = door is { IsStanding: true, Owner: Side.Dungeon };
         switch (kind)
         {
-            case JobKind.RebuildDoor when !door.IsStanding:
+            case JobKind.RebuildDoor when !door.IsStanding && (door.A.IsCleared || door.B.IsCleared):
                 return (null, new Job(kind, Tuning.DoorSeconds, new Cost(Tuning.DoorCost)));
-            case JobKind.Repair when door.IsStanding && door.Health < door.MaxHealth - 0.5:
+            case JobKind.Repair when isOurs && door.Health < door.MaxHealth - 0.5:
                 double damage = 1.0 - door.Health / door.MaxHealth;
                 return (null, new Job(kind, Tuning.DoorSeconds * damage, new Cost(Math.Ceiling(Tuning.DoorCost * damage))));
-            case JobKind.WidenDoor when door is { IsStanding: true, IsWidened: false } && WidenedArea(door) is not null:
+            case JobKind.WidenDoor when isOurs && !door.IsWidened && WidenedArea(door) is not null:
                 return (null, new Job(kind, Tuning.WidenSeconds, new Cost(Tuning.WidenCost)));
             default:
                 return (Refusal.NotAvailable, null);
@@ -236,8 +236,10 @@ public sealed class Construction
                 _game.Emit(new DoorBuilt(door));
                 break;
             case Door door:
+                // 새로 세운 문도 고친 문처럼 열린 채 남는다. 우리 유닛의 길을 막지 않게, 닫는 때는 플레이어가 정한다.
+                door.Owner = Side.Dungeon;
                 door.Health = door.MaxHealth;
-                door.IsOpen = job.Kind != JobKind.RebuildDoor || _game.Territory.HasBodiesNear(door);
+                door.IsOpen = true;
                 _game.Emit(new DoorBuilt(door));
                 break;
         }
@@ -285,9 +287,13 @@ public sealed class Construction
         foreach (var unit in plan.Area.Cells().Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct())
         {
             clear = false;
-            if (unit.Side == Side.Dungeon && !unit.Walk.IsMoving && unit.Cast is null
-                && _game.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is { } aside)
-                _game.Movement.Go(unit, PathGoal.Exactly(aside));
+            if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null
+                || _game.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
+                continue;
+            _game.Movement.Go(unit, PathGoal.Exactly(aside));
+            // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
+            if (unit.Home is { } home && new CellRect(home.Cell, unit.Definition.Size).Overlaps(plan.Area))
+                unit.Home = home with { Cell = aside };
         }
         return clear;
     }

@@ -8,6 +8,7 @@
 - 유닛 시트마다 칸의 크기, 발이 닿는 자리, 자세 이름을 JSON으로 적는다.
 
 원본에 그림이 없는 유닛은 art/cast/generate.py가 임시로 그린 art/cast/base의 그림을 쓴다.
+조립 블록 성벽만은 원본의 그림을 쓰지 않고 새로 그렸다. art/wall을 본다.
 """
 import json
 import sys
@@ -15,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+from wall import assemble
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "resources" / "sprites"
@@ -35,7 +38,7 @@ UNITS = {
 GOLEM_CELL = 512  # 골렘의 원본은 한 칸이 728픽셀이라 텍스처가 지나치게 크다
 
 OBJECTS = {
-    "block_wall": "f1_block_wall", "carousel": "f1_carousel", "clock_tower": "f1_clock_tower", "core": "f1_key_core",
+    "carousel": "f1_carousel", "clock_tower": "f1_clock_tower", "core": "f1_key_core",
     "popup_studio": "f1_popup_studio", "relic": "f1_relic", "trap_book": "f1_trap_book", "trap_box": "f1_trap_box",
     "trap_lego": "f1_trap_lego", "workshop": "f1_workshop",
 }
@@ -101,6 +104,11 @@ def save(pixels, name):
     Image.fromarray(pixels).save(target, optimize=True)
 
 
+def save_wall():
+    for name, picture in assemble.build().items():
+        save(bleed(np.array(picture)), f"objects/{name}")
+
+
 def main(root):
     source = {path.stem: path for path in (Path(root) / "Assets" / "Art" / "Sprites").rglob("*.png")}
     (OUT / "units").mkdir(parents=True, exist_ok=True)
@@ -120,6 +128,7 @@ def main(root):
         rows, columns = np.where(pixels[..., 3] > 40)
         # 투명한 둘레를 잘라, 그림의 아래 끝이 곧 바닥이 되게 한다.
         save(bleed(pixels[rows.min():rows.max() + 1, columns.min():columns.max() + 1]), f"objects/{name}")
+    save_wall()
 
     for name, original in DOTS.items():
         save(np.array(Image.open(source[original]).convert("RGBA")), name)

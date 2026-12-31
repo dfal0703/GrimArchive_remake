@@ -28,8 +28,8 @@ public sealed class Party
     /// <summary>몇 번째 침공에 왔는지. 1부터 센다.</summary>
     public int Wave { get; }
 
-    /// <summary>함께 온 파티들이 던전 입구에 줄을 서는 차례. 맨 앞이 0이다.</summary>
-    internal int Line { get; }
+    /// <summary>함께 온 파티들 가운데 던전 입구에서 몇 번째로 서 있는지. 맨 앞이 0이고, 앞 파티가 내려가면 하나씩 당겨진다.</summary>
+    internal int Line { get; set; }
 
     public PartyPlan Plan { get; }
     public string Name => Plan.Name;
@@ -97,6 +97,14 @@ public sealed class Party
 
     /// <summary>한 명이라도 남았거나 들어올 사람이 있는지.</summary>
     internal bool IsActive => Coming.Count > 0 || Members.Any(m => m.IsAlive);
+
+    /// <summary>아직 내려갈 차례를 기다리는지.</summary>
+    internal bool IsInLine => Coming.Count > 0 || Squads.Any(s => s is { Stage: SquadStage.Gather, Room.IsHall: true });
+
+    /// <summary>
+    /// 아직 쳐들어오는 중인지. 볼일을 마치고 계단을 올라간 사람은 세지 않는다. 점령 파티는 모두 내려오고 나면 눌러앉은 것으로 친다.
+    /// </summary>
+    internal bool IsRaiding => IsInLine || Members.Any(m => m.IsAlive && (m.Room.IsHall ? !m.Mind!.IsHomebound : Mission != MissionKind.Occupy));
 }
 
 /// <summary>무리가 지금 함께 하는 일.</summary>
