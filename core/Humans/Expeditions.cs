@@ -445,7 +445,7 @@ public sealed class Expeditions
                 OpenWay(squad);
                 break;
             case SquadStage.Gather:
-                if (squad.Members.All(IsInPlace) || squad.Elapsed >= squad.Patience)
+                if (squad.Members.All(m => IsInPlace(m) && !_game.People.HasDropped(m)) || squad.Elapsed >= squad.Patience)
                     AfterGathering(squad);
                 break;
             case SquadStage.Rest:
@@ -528,7 +528,9 @@ public sealed class Expeditions
     private bool IsWorkDone(Squad squad)
     {
         var room = squad.Room;
-        if (squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore) || HasCoreWork(squad))
+        bool isBusy = squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore
+            || (m.Room == room && _game.People.HasLoot(m)));
+        if (isBusy || HasCoreWork(squad))
             return false;
         bool isSeen = room.Area.Cells().All(c => HumanBrain.IsSeen(squad, _game.Dungeon.Index(c)) || squad.Scout.Mind!.GivenUp.Contains(c));
         return squad.Party.Mission switch

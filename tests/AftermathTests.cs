@@ -43,4 +43,42 @@ public class AftermathTests
         game.Run(game.Tuning.Humans.AlertSeconds - 0.5);
         Assert.Equal(elapsed, party[0].Mind!.Squad.Elapsed);
     }
+
+    [Theory]
+    [InlineData(SquadStage.Act)]
+    [InlineData(SquadStage.Gather)]
+    [InlineData(SquadStage.Breach)]
+    [InlineData(SquadStage.Leave)]
+    public void 싸우느라_내려놓은_짐은_다시_들고_방을_떠난다(SquadStage stage)
+    {
+        var game = Stage.Empty();
+        var start = game.Room("start");
+        var party = game.Send(MissionKind.Occupy, ("squire", 11, 43), ("escort", 12, 44));
+        var (bearer, squad) = (party[0], party[0].Mind!.Squad);
+        // 방을 다 둘러본 뒤라 리더는 곧바로 다음 방으로 가려고 한다.
+        foreach (var cell in start.Area.Cells())
+            bearer.Mind!.See(game.Dungeon.Index(cell));
+        squad.Elapsed = 2.0;
+        squad.Door = game.Dungeon.Doors[0];
+        squad.Patience = game.Tuning.Humans.GatherSeconds;
+        squad.Stage = stage;
+        var device = Assert.Single(bearer.Load);
+
+        var guard = game.Put("tumbler", 14, 43).Freeze();
+        Assert.True(game.RunUntil(() => device.At is not null, 5.0));
+        game.Fighting.HurtBy(guard, 1e9);
+        Assert.True(game.RunUntil(() => bearer.Load.Contains(device) || squad.Room != start, 30.0));
+        Assert.Contains(device, bearer.Load);
+        Assert.Equal(start, bearer.Room);
+    }
+
+    [Fact]
+    public void 짐을_든_사람이_쓰러지면_동료가_그_짐을_든다()
+    {
+        var game = Stage.Empty();
+        var party = game.Send(MissionKind.Occupy, ("squire", 11, 43), ("escort", 12, 44), ("clubman", 10, 44));
+        var device = Assert.Single(party[0].Load);
+        game.Fighting.HurtBy(party[0], 1e9);
+        Assert.True(game.RunUntil(() => party.Any(u => u.IsAlive && u.Load.Contains(device)), 20.0));
+    }
 }

@@ -31,7 +31,7 @@ public class DebugTests
     }
 
     [Fact]
-    public void 점령_파티는_차례를_기다리지_않고_들어와_깨어_있는_코어를_부순다()
+    public void 점령_파티는_차례를_기다리지_않고_들어와_코어를_부수고_던전을_빼앗는다()
     {
         var game = new Game(Stage.Data, 1);
         Do(game, DebugAction.SecureFloor);
@@ -40,6 +40,8 @@ public class DebugTests
         var party = Assert.Single(game.Expeditions.Parties, p => p.Mission == MissionKind.Occupy);
         Assert.True(game.RunUntil(() => party.Members.Count == 6 && party.Present.All(u => !u.Room.IsHall), 10.0));
         Assert.True(game.RunUntil(() => game.Core.State == CoreState.Broken, 180.0));
+        Assert.True(game.RunUntil(() => game.Defeat is not null, 60.0));
+        Assert.Equal(Outcome.Captured, game.Defeat);
     }
 
     [Fact]
