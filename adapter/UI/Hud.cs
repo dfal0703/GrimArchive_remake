@@ -287,7 +287,7 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
     public void Menu(BuildTool build, bool hasNewResearch, bool hasNewPages)
     {
         const float Width = 156f;
-        const int Count = 6;
+        const int Count = 7;
         var area = new Rectangle((Canvas.Width - (Width + 6f) * Count - 18f) / 2f, MenuTop - 8f, (Width + 6f) * Count + 18f, 70f);
         ui.Panel("menu", area);
         ui.Frame(Slice.Panel, area);
@@ -306,6 +306,8 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         int works = Game.Dungeon.Structures.Count(s => s.Job is not null) + Game.Dungeon.Doors.Count(d => d.Job is not null);
         if (Item("작업 현황", desk.Window == WindowKind.Works, "F", "걸려 있는 건설과 수리를 모아 봅니다.", count: works))
             desk.Show(WindowKind.Works);
+        if (Item("디버그", desk.Window == WindowKind.Debug, "F1", "점령 파티를 부르고, 1층과 자원을 바로 바꿉니다."))
+            desk.Show(WindowKind.Debug);
 
         bool Item(string name, bool isOn, string key, string use, bool isNew = false, int count = 0)
         {

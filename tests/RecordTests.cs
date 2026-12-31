@@ -21,7 +21,7 @@ public class RecordTests
             new CancelJobCommand(new SiteId(false, 3)), new QueueUnitCommand(3, "tumbler", 5), new DequeueUnitCommand(3, -1),
             new SetPostCommand(1, new Cell(1, 2), Facing.West), new ClearPostCommand(1), new ApplyPostsCommand([1, 2]),
             new ActivateCoreCommand(), new ResearchCommand(8, "shell_1"), new CancelResearchCommand("shell_1"),
-            new DisruptCommand(HumanInsight.DelayRaid),
+            new DisruptCommand(HumanInsight.DelayRaid), new DebugCommand(DebugAction.SecureFloor), new DebugStockCommand(600.0, 12.5),
         ];
         // 명령을 새로 만들면 여기에도 적는다.
         Assert.Equal(typeof(Command).Assembly.GetTypes().Count(t => t.IsSubclassOf(typeof(Command))), commands.Length);

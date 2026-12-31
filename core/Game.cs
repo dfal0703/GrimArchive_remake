@@ -1,5 +1,6 @@
 using System.Numerics;
 using Grim.Core.Combat;
+using Grim.Core.Dev;
 using Grim.Core.Economy;
 using Grim.Core.Humans;
 using Grim.Core.Monsters;
@@ -67,6 +68,7 @@ public sealed class Game
         Nerve = new Nerve(this);
         Expeditions = new Expeditions(this);
         Invasions = new Invasions(this);
+        Debug = new DebugTools(this);
         _orders = new Orders(this);
         _monsters = new MonsterBrain(this);
         _people = new HumanBrain(this);
@@ -137,6 +139,7 @@ public sealed class Game
     public HumanArchive Archive { get; }
     public Expeditions Expeditions { get; }
     public Invasions Invasions { get; }
+    public DebugTools Debug { get; }
     internal Nerve Nerve { get; }
 
     /// <summary>져서 끝났으면 그 까닭. 코어를 깨운 뒤에도 게임은 이어지므로 이겼을 때는 채우지 않는다.</summary>

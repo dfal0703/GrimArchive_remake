@@ -53,6 +53,13 @@ public sealed class DungeonCore
     {
         if (CheckActivate() is { } refusal)
             return refusal;
+        Awaken();
+        return null;
+    }
+
+    /// <summary>코어방을 확보했는지는 따지지 않고 깨운다.</summary>
+    internal void Awaken()
+    {
         State = CoreState.Active;
         WasActivated = true;
         foreach (var structure in _game.Data.Structures.Values)
@@ -62,7 +69,6 @@ public sealed class DungeonCore
         }
         _game.Emit(new CoreChanged(CoreChange.Activated));
         _game.Emit(new GameFinished(Outcome.Awakened));
-        return null;
     }
 
     internal void Break()

@@ -114,8 +114,9 @@ public sealed class Demolition
         }
     }
 
-    private void BreakDoor(Door door)
+    internal void BreakDoor(Door door)
     {
+        door.Health = 0.0;
         door.IsOpen = false;
         if (door.Job is { Started: false } job)
             _game.Treasury.Free(job.Cost);

@@ -112,10 +112,11 @@ public sealed class PlayScene : Scene
         var codex = new CodexWindow(_desk, _ui);
         var humans = new HumansWindow(_desk, _ui);
         var works = new WorksWindow(_desk, _ui);
+        var debug = new DebugWindow(_desk, _ui);
         _layers =
         [
             RoomLabels, () => _lesson?.Run(), _hud.Resources, _hud.Raid, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
-            () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
+            () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, Menu,
         ];
         Save();
     }
@@ -221,6 +222,8 @@ public sealed class PlayScene : Scene
             _desk.Show(WindowKind.Humans);
         if (input.Pressed(KeyboardKey.F))
             _desk.Show(WindowKind.Works);
+        if (input.Pressed(KeyboardKey.F1))
+            _desk.Show(WindowKind.Debug);
         if (input.Pressed(KeyboardKey.R))
             Turn();
         if (input.Pressed(KeyboardKey.X) && _desk.Selection.Commandable is { Length: > 0 } units)
