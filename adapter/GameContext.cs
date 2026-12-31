@@ -24,7 +24,11 @@ public sealed record GameContext(GameData Data, IReadOnlyDictionary<string, Fiel
         foreach (var unit in data.Units.Values)
             Need($"유닛 '{unit.Id}'", $"units/{unit.Look.Sheet}");
         foreach (var structure in data.Structures.Values)
+        {
             Need($"시설 '{structure.Id}'", View.StructureLook.PathOf(structure));
+            if (structure.Kind == StructureKind.Wall)
+                Need($"시설 '{structure.Id}'", View.StructureLook.PartsOf(structure));
+        }
 
         static void Need(string what, string picture)
         {
