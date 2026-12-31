@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Grim.Adapter</RootNamespace>
     <AssemblyName>GrimArchive</AssemblyName>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- 배포용. .NET과 리소스를 모두 담은 exe 하나를 만든다. 콘솔 창은 띄우지 않는다. -->
@@ -13,7 +14,10 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <PublishDir>$(MSBuildThisFileDirectory)../dist/GrimArchive-$(Version)-win-x64/</PublishDir>
+    <!-- 미리 번역해 둔다. 그러지 않으면 어떤 코드가 처음 도는 순간마다 화면이 조금씩 멈칫한다. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DistName>GrimArchive-$(Version)-win-x64</DistName>
+    <PublishDir>$(MSBuildThisFileDirectory)../dist/$(DistName)/</PublishDir>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../core/Grim.Core.csproj" />
@@ -24,5 +28,20 @@
   <!-- 지우거나 이름을 바꾼 데이터가 출력 폴더에 남아 계속 읽히지 않게, 복사하기 전에 비운다. -->
   <Target Name="CleanCopiedResources" BeforeTargets="BeforeBuild">
     <RemoveDir Directories="$(OutDir)resources" />
+  </Target>
+
+  <!-- 함께 배포하는 것의 라이선스를 넣고 압축한다. -->
+  <Target Name="CleanDist" BeforeTargets="PrepareForPublish" Condition="'$(DistName)' != ''">
+    <RemoveDir Directories="$(PublishDir)" />
+  </Target>
+  <Target Name="ZipDist" AfterTargets="Publish" Condition="'$(DistName)' != ''">
+    <ItemGroup>
+      <Runtime Include="@(ResolvedRuntimePack->WithMetadataValue('FrameworkName', 'Microsoft.NETCore.App'))" />
+    </ItemGroup>
+    <Copy SourceFiles="../resources/fonts/LICENSE.txt" DestinationFiles="$(PublishDir)licenses/LevelUp.txt" />
+    <Copy SourceFiles="../resources/fonts/COPYRIGHT.txt" DestinationFiles="$(PublishDir)licenses/LevelUp-copyright.txt" />
+    <Copy SourceFiles="@(Runtime->'%(PackageDirectory)/LICENSE.TXT')" DestinationFiles="$(PublishDir)licenses/dotnet.txt" />
+    <Copy SourceFiles="@(Runtime->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" DestinationFiles="$(PublishDir)licenses/dotnet-third-party.txt" />
+    <ZipDirectory SourceDirectory="$(PublishDir)" DestinationFile="$(PublishDir)../$(DistName).zip" Overwrite="true" />
   </Target>
 </Project>
