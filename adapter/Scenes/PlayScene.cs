@@ -343,7 +343,7 @@ public sealed class PlayScene : Scene
         _marks.DrawBox(_map.Box);
         _marks.DrawBoss();
         if (_desk.IsPaused && _menu == MenuPage.None && _desk is { Window: WindowKind.None, Tool: not ToolKind.Placement })
-            Canvas.OutlinedText("일시정지", new Vector2(Canvas.Width / 2f, 190f), 38f, Palette.BronzeLight.WithAlpha(0.75f + 0.25f * MathF.Sin(Host.Elapsed * 3f)), Color.Black, TextAlign.Center);
+            Canvas.OutlinedText("일시정지", new Vector2(Canvas.Width / 2f, 204f), 38f, Palette.BronzeLight.WithAlpha(0.75f + 0.25f * MathF.Sin(Host.Elapsed * 3f)), Color.Black, TextAlign.Center);
         _ui.Draw(_layers);
         _desk.DrawComplaint(_ui.Theme);
     }

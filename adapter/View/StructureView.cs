@@ -76,7 +76,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         switch (definition.Id)
         {
             case "core":
-                DrawKeyed(definition, box, CoreKey, game.Core.State == CoreState.Broken ? 0f : time * (game.Core.State == CoreState.Active ? 2.4f : 0.6f), color);
+                DrawKeyed(definition, box, CoreKey, time * (game.Core.State == CoreState.Active ? 2.4f : game.Core.State == CoreState.Broken && !game.Core.IsRestoring ? 0f : 0.6f), color);
                 break;
             case "workshop":
                 DrawKeyed(definition, box, WorkshopKey, IsRunning(structure) ? time * 3f : 0f, color);
@@ -136,14 +136,28 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         var color = Color.White;
         if (faded && structure.Definition.Kind is not (StructureKind.Stairs or StructureKind.Core))
             color = Canvas.Rgb(0xc4bab6);
-        if (structure.Definition.Kind == StructureKind.Core && game.Core.State != CoreState.Active)
-            color = Canvas.Rgb(game.Core.State == CoreState.Broken ? 0x6a6470u : 0xb0a8b4u);
+        if (structure.Definition.Kind == StructureKind.Core)
+            return game.Core.State switch
+            {
+                CoreState.Active => Hurt(color),
+                CoreState.Dormant => Canvas.Rgb(0xb0a8b4),
+                // 되살리는 만큼 빛이 돌아온다.
+                _ => Canvas.Mix(Canvas.Rgb(0x6a5a5e), Canvas.Rgb(0xe0c8b0), Restored),
+            };
         if (structure.Definition.IsTrap && structure.Rearm > 0.0)
             color = Canvas.Rgb(0x807a88);
+        return Hurt(color);
+
         // 많이 부서진 시설은 그을려 보인다.
-        double hurt = 1.0 - structure.Health / Math.Max(1.0, structure.MaxHealth);
-        return hurt > 0.02 ? Canvas.Mix(color, Canvas.Rgb(0x7a5a52), (float)hurt * 0.6f) : color;
+        Color Hurt(Color whole)
+        {
+            double hurt = 1.0 - structure.Health / Math.Max(1.0, structure.MaxHealth);
+            return hurt > 0.02 ? Canvas.Mix(whole, Canvas.Rgb(0x7a5a52), (float)hurt * 0.6f) : whole;
+        }
     }
+
+    /// <summary>부서진 코어를 되살린 정도(0~1).</summary>
+    public float Restored => game.Core.IsRestoring ? (float)game.Core.Heart.Job!.Progress : 0f;
 
     /// <summary>지금 돌아가고 있는 시설인지.</summary>
     public bool IsRunning(Structure structure)

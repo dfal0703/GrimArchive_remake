@@ -492,11 +492,11 @@ internal sealed class StageView : IDisposable
         }
         foreach (var projectile in _game.Fighting.Projectiles)
             map.Glow(projectile.Position, 1.6f, SkillLook.Of(projectile.Skill).Color.WithAlpha(0.5f));
-        if (_game.Core.State != CoreState.Broken && _game.Territory.IsKnown(_game.Core.Heart.Room))
+        if ((_game.Core.State != CoreState.Broken || _structures.Restored > 0f) && _game.Territory.IsKnown(_game.Core.Heart.Room))
         {
             float beat = 0.5f + 0.5f * MathF.Sin(_time * 1.7f);
             bool isActive = _game.Core.State == CoreState.Active;
-            map.Glow(_game.Core.Heart.Area.Center, isActive ? 7f + beat : 3.2f, Canvas.Rgb(0xffb04a).WithAlpha(isActive ? 0.85f : 0.4f));
+            map.Glow(_game.Core.Heart.Area.Center, isActive ? 7f + beat : 3.2f, Canvas.Rgb(0xffb04a).WithAlpha(isActive ? 0.85f : _game.Core.State == CoreState.Broken ? 0.6f * _structures.Restored : 0.4f));
         }
         LightMap.End();
     }

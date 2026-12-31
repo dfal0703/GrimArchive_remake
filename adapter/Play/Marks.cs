@@ -246,7 +246,8 @@ internal sealed class Marks(Desk desk, Theme theme)
         if (boss is null)
             return;
         const float Width = 620f;
-        var bar = new Rectangle(Canvas.Width / 2f - Width / 2f, 128f, Width, 22f);
+        // 그 위에는 침공 게이지와 들어와 있는 파티가 있다.
+        var bar = new Rectangle(Canvas.Width / 2f - Width / 2f, 164f, Width, 22f);
         Canvas.OutlinedText(boss.Name, new Vector2(Canvas.Width / 2f, bar.Y - 32f), 27f, Canvas.Rgb(0xf0d0f5), Color.Black, TextAlign.Center);
         theme.Draw(Slice.BarTrack, bar);
         float ratio = (float)boss.HealthRatio;
