@@ -9,6 +9,12 @@ internal sealed class Orders(Game game)
     /// <summary>한 곳에서 함께 일할 수 있는 수.</summary>
     private const int MostHands = 4;
 
+    /// <summary>갈 길이 있는지 볼 때의 규칙. 지금 적이 길목을 메우고 있어도 길은 있는 것이다.</summary>
+    private static readonly Movement.Rules Way = new(PastEnemies: true);
+
+    /// <summary>문이 닫혀 있어서 못 가는 것인지 볼 때의 규칙.</summary>
+    private static readonly Movement.Rules WayThroughDoors = new(OpenDoors: true, PastEnemies: true);
+
     internal Refusal? Do(Command command) => command switch
     {
         MoveCommand move => Move(move),
@@ -97,10 +103,10 @@ internal sealed class Orders(Game game)
             return (default, Refusal.NoSpace);
         foreach (var body in candidates)
         {
-            if (game.Movement.Plan(unit, PathGoal.Exactly(body.Corner)) is not null)
+            if (game.Movement.Plan(unit, PathGoal.Exactly(body.Corner), Way) is not null)
                 return (body.Corner, null);
         }
-        bool doorShut = game.Movement.Plan(unit, PathGoal.Exactly(candidates[0].Corner), new Movement.Rules(OpenDoors: true)) is not null;
+        bool doorShut = game.Movement.Plan(unit, PathGoal.Exactly(candidates[0].Corner), WayThroughDoors) is not null;
         return (default, doorShut ? Refusal.DoorShut : Refusal.NoWay);
     }
 
@@ -116,6 +122,7 @@ internal sealed class Orders(Game game)
         unit.Effort = 0.0;
         unit.Alert = 0.0;
         unit.AsideUntil = 0.0;
+        unit.ListensUntil = 0.0;
         unit.Walk.YieldUntil = 0.0;
         unit.Think = 0.0;
         if (order is not AttackOrder)
@@ -128,9 +135,9 @@ internal sealed class Orders(Game game)
         var units = Hands(command.Units);
         if (units.Count == 0 || game.FindUnit(command.Target) is not { } target || target.Side == Side.Dungeon || !game.Territory.CanSee(target))
             return Refusal.NotAvailable;
-        var able = units.Where(u => CanApproach(u, target.Body, Combat.Tactics.PreferredRange(u), default)).ToList();
+        var able = units.Where(u => CanApproach(u, target.Body, Combat.Tactics.PreferredRange(u), Way)).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanApproach(u, target.Body, 1, new Movement.Rules(OpenDoors: true))) ? Refusal.DoorShut : Refusal.NoWay;
+            return units.Any(u => CanApproach(u, target.Body, 1, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
         foreach (var unit in able)
         {
             Give(unit, new AttackOrder(target));
@@ -175,9 +182,9 @@ internal sealed class Orders(Game game)
     /// <summary>그곳까지 갈 수 있는 유닛을 가까운 쪽부터 보낸다. 아무도 갈 수 없으면 그 까닭을 돌려준다.</summary>
     private Refusal? Send(IReadOnlyList<Unit> units, CellRect area, int most, Func<Order> order)
     {
-        var able = units.Where(u => CanApproach(u, area, 1, default)).OrderBy(u => u.Body.GapTo(area)).ThenBy(u => u.Id).Take(most).ToList();
+        var able = units.Where(u => CanApproach(u, area, 1, Way)).OrderBy(u => u.Body.GapTo(area)).ThenBy(u => u.Id).Take(most).ToList();
         if (able.Count == 0)
-            return units.Any(u => CanApproach(u, area, 1, new Movement.Rules(OpenDoors: true))) ? Refusal.DoorShut : Refusal.NoWay;
+            return units.Any(u => CanApproach(u, area, 1, WayThroughDoors)) ? Refusal.DoorShut : Refusal.NoWay;
         foreach (var unit in able)
             Give(unit, order());
         return null;
@@ -314,9 +321,9 @@ internal sealed class Orders(Game game)
         }
         foreach (var unit in units)
         {
-            if (game.Movement.Plan(unit, PathGoal.Exactly(unit.Post!.Value.Cell)) is null)
+            if (game.Movement.Plan(unit, PathGoal.Exactly(unit.Post!.Value.Cell), Way) is null)
             {
-                return game.Movement.Plan(unit, PathGoal.Exactly(unit.Post.Value.Cell), new Movement.Rules(OpenDoors: true)) is null
+                return game.Movement.Plan(unit, PathGoal.Exactly(unit.Post.Value.Cell), WayThroughDoors) is null
                     ? Refusal.NoWay
                     : Refusal.DoorShut;
             }

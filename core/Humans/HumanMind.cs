@@ -126,6 +126,9 @@ public sealed class HumanMind
     /// <summary>다음에 동료에게 아는 것을 전할 때.</summary>
     internal double NextTalk { get; set; }
 
+    /// <summary>이때까지는 들려오는 소리를 흘려듣는다.</summary>
+    internal double NextListen { get; set; }
+
     /// <summary>못 본 곳을 보러 갔는데도 보이지 않은 채 흐른 시간(초).</summary>
     internal double Peering { get; set; }
 

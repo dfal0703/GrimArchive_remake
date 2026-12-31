@@ -160,7 +160,7 @@ public sealed class Fighting
         for (int i = _projectiles.Count - 1; i >= 0; i--)
         {
             var projectile = _projectiles[i];
-            var aim = projectile.Target.Position;
+            var aim = projectile.Target.Position + projectile.Spot;
             var to = aim - projectile.Position;
             float length = to.Length();
             if (length > 1e-3f)
@@ -168,9 +168,7 @@ public sealed class Fighting
             float move = (float)(speed * dt);
             projectile.Position += projectile.Direction * MathF.Min(move, length);
 
-            bool lost = !projectile.Target.IsTargetable;
-            var cell = new Cell((int)MathF.Floor(projectile.Position.X), (int)MathF.Floor(projectile.Position.Y));
-            if (lost || _game.Dungeon.StopsShots(cell))
+            if (!projectile.Target.IsTargetable || IsStopped(projectile, aim))
             {
                 _projectiles.RemoveAt(i);
                 continue;
@@ -180,6 +178,41 @@ public sealed class Fighting
             _projectiles.RemoveAt(i);
             Hit(projectile.Cast, projectile.Target);
         }
+    }
+
+    /// <summary>벽에 막혔는지. 모서리를 스친 것뿐이면, 곧 마지막으로 지난 트인 칸에서 겨눈 곳이 보이면 그대로 지나간다.</summary>
+    private bool IsStopped(Projectile projectile, Vector2 aim)
+    {
+        var cell = CellAt(projectile.Position);
+        if (_game.Dungeon.StopsShots(cell))
+            return !_game.Dungeon.HasSight(projectile.Clear, CellAt(aim));
+        projectile.Clear = cell;
+        return false;
+
+        static Cell CellAt(Vector2 point) => new((int)MathF.Floor(point.X), (int)MathF.Floor(point.Y));
+    }
+
+    private void Launch(Cast cast, Unit target)
+    {
+        var (from, spot) = LineOfFire(cast.Caster.Body, target.Body);
+        _projectiles.Add(new Projectile(_nextProjectile++, cast, target, cast.Caster.Position, from, spot.Center - target.Body.Center));
+    }
+
+    /// <summary>두 몸에서 서로 보이는 칸 가운데 가장 가까운 한 쌍. 큰 몸의 한가운데는 벽에 가려 있을 수 있다.</summary>
+    private (Cell From, Cell To) LineOfFire(CellRect from, CellRect to)
+    {
+        var line = (From: from.Corner, To: to.Corner);
+        float shortest = float.MaxValue;
+        foreach (var start in from.Cells())
+        {
+            foreach (var end in to.Cells())
+            {
+                float length = Vector2.Distance(start.Center, end.Center) + (_game.Dungeon.HasSight(start, end) ? 0f : 1000f);
+                if (length < shortest)
+                    (line, shortest) = ((start, end), length);
+            }
+        }
+        return line;
     }
 
     // 효과가 나가는 순간
@@ -203,7 +236,7 @@ public sealed class Fighting
         if (skill.Projectile)
         {
             if (cast.Target is { IsTargetable: true } target)
-                _projectiles.Add(new Projectile(_nextProjectile++, cast, target, unit.Position));
+                Launch(cast, target);
             return;
         }
 

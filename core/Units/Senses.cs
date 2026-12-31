@@ -1,3 +1,5 @@
+using Grim.Core.World;
+
 namespace Grim.Core.Units;
 
 /// <summary>들리는 소리의 종류.</summary>
@@ -57,6 +59,9 @@ public sealed class Senses
     /// <summary>눈에 들어오는 부채꼴의 절반 각도.</summary>
     private const float HalfView = MathF.PI / 3f;
 
+    /// <summary>소리가 난 쪽을 이만큼 바라본다(초). 기획 문서의 값이다.</summary>
+    private const double ListenSeconds = 2.0;
+
     private static int Range(NoiseKind kind) => kind switch
     {
         NoiseKind.Death => 7,
@@ -74,9 +79,6 @@ public sealed class Senses
         NoiseKind.Attack => 4,
         _ => 5,
     };
-
-    /// <summary>발소리는 어느 쪽인지만 알려 준다.</summary>
-    public const int FootstepRank = 5;
 
     /// <summary>지금 그 유닛이 보이는지. 거리와 각도 안이고 사이가 트여 있어야 한다.</summary>
     public bool CanSee(Unit viewer, Unit target)
@@ -104,7 +106,7 @@ public sealed class Senses
         float distance = to.Length();
         if (distance > range)
             return false;
-        // 방어 건물은 사방을 본다. 몸이 맞닿은 칸은 각도를 따질 것이 없다.
+        // 방어 건물은 사방을 본다. 제가 선 칸은 각도를 따질 것이 없다.
         if (distance > 0.5f && !viewer.Definition.Structure
             && Facings.AngleBetween(MathF.Atan2(to.Y, to.X), viewer.Facing.Angle()) > HalfView)
             return false;
@@ -136,14 +138,15 @@ public sealed class Senses
     }
 
     /// <summary>소리를 낸다. 벽과 닫힌 문을 돌아 닿는 곳까지 들린다.</summary>
-    /// <param name="source">소리의 주인. 아군이 낸 발소리는 신경 쓰지 않는다</param>
+    /// <param name="source">소리의 주인. 아군의 발소리와, 함께 온 동료가 무언가를 부수는 소리에는 신경 쓰지 않는다</param>
     internal void Noise(Cell at, NoiseKind kind, Unit? source)
     {
         int farthest = Range(kind) + 4 + _game.Tuning.Sight.MonsterHearing;
         Flood(at, farthest);
         foreach (var unit in _game.Units)
         {
-            if (unit == source || !unit.IsPresent || (kind == NoiseKind.Step && source?.IsEnemyOf(unit) != true))
+            if (unit == source || !unit.IsPresent || (kind == NoiseKind.Step && source?.IsEnemyOf(unit) != true)
+                || (source is { Mind: { } mind, Target: null } && unit.Mind?.Squad == mind.Squad && kind == NoiseKind.Blow))
                 continue;
             int index = _game.Dungeon.Index(unit.Eye);
             if (_stamp[index] != _flood)
@@ -152,11 +155,36 @@ public sealed class Senses
                 + (unit.IsHuman ? 0 : _game.Tuning.Sight.MonsterHearing);
             if (_distance[index] > range)
                 continue;
-            int rank = Rank(kind);
-            if (unit.Awareness.Heard is { } heard && heard.Rank < rank && _game.Time - heard.Time <= _game.Tuning.Sight.NoiseSeconds)
+            // 더 급한 소리에만 마음을 바꾼다.
+            if (unit.Awareness.Heard is { } heard && Rank(heard.Kind) <= Rank(kind) && _game.Time - heard.Time <= _game.Tuning.Sight.NoiseSeconds)
                 continue;
-            unit.Awareness.Heard = new HeardNoise(at, _game.Time, rank);
+            unit.Awareness.Heard = new HeardNoise(at, _game.Time, kind);
         }
+    }
+
+    /// <summary>
+    /// 들은 소리를 확인한다. 같은 방에서 난 싸움 소리인데 그 자리가 눈에 들어오지 않으면 알아볼 만큼 다가가고, 아니면 선 자리에서 그쪽을 잠시 바라본다.
+    /// </summary>
+    /// <returns>확인하는 동안 참</returns>
+    internal bool Listen(Unit unit)
+    {
+        if (unit.Awareness.Heard is not { } heard)
+            return _game.Time < unit.ListensUntil;
+        unit.Intent = new Intent(IntentKind.Listen, null, heard.Cell);
+        // 발소리는 어느 쪽인지만 알려 준다.
+        if (heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
+        {
+            var goal = new PathGoal(new CellRect(heard.Cell, new CellSize(1, 1)), 0, (int)RecognitionRange(unit.Stats.Sense), true);
+            if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new Movement.Rules(unit.Room)))
+                return true;
+        }
+        _game.Movement.Stop(unit);
+        if (unit.Walk.IsStepping)
+            return true;
+        unit.Awareness.Heard = null;
+        unit.Facing = Facings.Of(heard.Cell.Center - unit.Position) ?? unit.Facing;
+        unit.ListensUntil = unit.NextStroll = _game.Time + ListenSeconds;
+        return true;
     }
 
     /// <summary>말이 닿는 곳에 있는지. 열린 문을 지나는 길이 거리 안이면 된다.</summary>

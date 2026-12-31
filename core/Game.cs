@@ -337,7 +337,7 @@ public sealed class Game
 
     /// <summary>할 일 없이 서 있어 길을 비켜 줄 수 있는지.</summary>
     internal bool IsIdle(Unit unit) => unit is { Target: null, Cast: null } && !unit.Walk.IsMoving
-        && unit.Intent.Kind is IntentKind.Idle or IntentKind.Guard or IntentKind.Alert or IntentKind.Rest or IntentKind.Rally;
+        && unit.Intent.Kind is IntentKind.Idle or IntentKind.Guard or IntentKind.Alert or IntentKind.Listen or IntentKind.Rest or IntentKind.Rally;
 
     /// <summary>한 걸음을 마쳤거나, 밀리거나 뛰어 새 칸에 섰다.</summary>
     internal void OnArrived(Unit unit)

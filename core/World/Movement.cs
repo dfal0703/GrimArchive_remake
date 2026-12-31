@@ -32,6 +32,12 @@ public sealed class Movement
     /// <summary>길을 내주려고 함께 물러나는 줄의 최대 길이.</summary>
     private const int LongestRetreat = 10;
 
+    /// <summary>길을 내줄 때 상대가 지나갈 길을 몇 칸 앞까지 비워 주는지.</summary>
+    private const int ClearedSteps = 6;
+
+    /// <summary>길을 내주려고 비켜서는 가장 먼 거리(칸).</summary>
+    private const int FarthestAside = 5;
+
     private readonly Game _game;
     private readonly Pathfinder _pathfinder;
 
@@ -46,7 +52,9 @@ public sealed class Movement
     /// <param name="AvoidUnits">서 있는 유닛을 벽처럼 돌아간다</param>
     /// <param name="OpenDoors">닫힌 문도 열린 것처럼 지나는 길을 찾는다. 갈 수 있는 길이 있는지 물을 때만 쓴다</param>
     /// <param name="Blind">인류가 본 적 없는 칸도 지난다</param>
-    public readonly record struct Rules(Room? Within = null, bool AvoidUnits = false, bool OpenDoors = false, bool Blind = false);
+    /// <param name="PastEnemies">적이 메운 길로도 간다. 실제로는 적 앞에서 멈춰 선다</param>
+    public readonly record struct Rules(
+        Room? Within = null, bool AvoidUnits = false, bool OpenDoors = false, bool Blind = false, bool PastEnemies = false);
 
     /// <summary>이미 그 목표에 와 서 있는지.</summary>
     public bool IsAt(Unit unit, PathGoal goal)
@@ -268,6 +276,9 @@ public sealed class Movement
         walk.Progress = 0.0;
         var step = next - unit.At;
         walk.Length = step.X != 0 && step.Y != 0 ? Diagonal : 1.0;
+        // 비켜 있는 시간은 비켜선 자리에 닿은 뒤부터 센다. 걷는 동안 다 써 버리면 곧바로 되돌아와 길을 다시 막는다.
+        if (_game.Time < walk.YieldUntil)
+            walk.YieldUntil = _game.Time + walk.Length / Math.Max(0.1, unit.Stats.MoveSpeed * walk.Haste) + YieldSeconds;
         unit.Facing = Facings.Of(new Vector2(step.X, step.Y)) ?? unit.Facing;
         dungeon.Occupy(body, unit);
         return true;
@@ -282,8 +293,9 @@ public sealed class Movement
         var tuning = _game.Tuning.Movement;
         if (unit.IsEnemyOf(other))
         {
-            // 적은 비켜 주지 않는다. 바로 다른 길을 찾고, 없으면 멈춰서 싸울지 정하게 한다.
-            Reroute(unit);
+            // 적은 비켜 주지 않는다. 바로 다른 길을 찾고, 없으면 멈춰서 싸울지 정하게 한다. 적이 있는 줄 알고 온 길이면 그 앞에 선다.
+            if (!walk.Rules.PastEnemies)
+                Reroute(unit);
             return;
         }
         if (_game.IsIdle(other))
@@ -368,23 +380,30 @@ public sealed class Movement
                 || (room is not null && _game.Dungeon.RoomAt(cell) is { } other && other != room) || _game.Time < behind.Walk.YieldUntil
                 || !Yield(behind, unit, line + 1))
                 continue;
-            Withdraw(unit, cell);
+            Withdraw(unit, [cell]);
             return true;
         }
         return false;
     }
 
-    private void Withdraw(Unit unit, Cell cell)
+    private void Withdraw(Unit unit, List<Cell> path)
     {
-        unit.Walk.YieldUntil = 0.0;
-        Go(unit, PathGoal.Exactly(cell));
+        Follow(unit, PathGoal.Exactly(path[^1]), default, path);
         unit.Walk.YieldUntil = _game.Time + YieldSeconds;
     }
 
-    /// <summary>지나갈 아군의 길에서 벗어난 옆 칸.</summary>
-    private Cell? AsideFrom(Unit idle, Unit passer, Func<CellRect, bool>? fits = null)
+    /// <summary>
+    /// 지나갈 아군의 길에서 벗어나는 걸음. 몇 걸음 안에 그럴 자리가 없으면 그나마 덜 걸리는 옆 칸으로 가고, 비어 있는 옆 칸도 없으면 null이다.
+    /// </summary>
+    /// <param name="fits">선 자리를 크게 벗어나면 안 될 때의 조건. 이때는 옆 칸만 본다</param>
+    private List<Cell>? AsideFrom(Unit idle, Unit passer, Func<CellRect, bool>? fits = null)
     {
         var room = _game.Dungeon.RoomAt(idle.At);
+        var way = passer.Walk.Path.Take(ClearedSteps).Select(c => new CellRect(c, passer.Definition.Size)).ToList();
+        var free = new FreePath(_game, idle, room);
+        if (_pathfinder.FindAny(idle.Body, IsClear, free, fits is null ? FarthestAside : Diagonal) is { } path)
+            return path;
+
         Cell? best = null;
         double bestScore = double.MaxValue;
         for (var side = Facing.North; side <= Facing.NorthWest; side++)
@@ -393,12 +412,14 @@ public sealed class Movement
             var body = new CellRect(cell, idle.Definition.Size);
             if (!CanStep(idle, side) || (room is not null && _game.Dungeon.RoomAt(cell) != room) || fits?.Invoke(body) == false)
                 continue;
-            double score = passer.Walk.Path.Take(6).Count(c => body.Overlaps(new CellRect(c, passer.Definition.Size))) * 10.0
-                + (side.IsDiagonal() ? 0.5 : 0.0) + (_game.Dungeon.DoorAt(cell) is null ? 0.0 : 5.0);
+            double score = way.Count(body.Overlaps) * 10.0 + (side.IsDiagonal() ? 0.5 : 0.0) + (_game.Dungeon.DoorAt(cell) is null ? 0.0 : 5.0);
             if (score < bestScore)
                 (best, bestScore) = (cell, score);
         }
-        return best;
+        return best is { } beside ? [beside] : null;
+
+        bool IsClear(CellRect body) =>
+            body != idle.Body && !way.Any(body.Overlaps) && _game.Dungeon.DoorAt(body.Corner) is null && fits?.Invoke(body) != false;
     }
 
     /// <summary>그쪽 옆 칸으로 바로 한 걸음 옮길 수 있는지. 비스듬히는 모서리에 걸리지 않아야 한다.</summary>
@@ -460,6 +481,16 @@ public sealed class Movement
         return length;
     }
 
+    /// <summary>길을 내줄 때의 규칙. 지금 비어 있는 같은 방의 칸으로만 걷는다.</summary>
+    private readonly struct FreePath(Game game, Unit unit, Room? room) : IPathRules
+    {
+        public double Enter(Cell cell) =>
+            (room is null || room.Area.Contains(cell)) && !game.Dungeon.IsBlocked(cell) && (game.Dungeon.UnitAt(cell) ?? unit) == unit
+            && !game.Traps.IsKnownAt(unit, new CellRect(cell, new CellSize(1, 1))) ? 0.0 : -1.0;
+
+        public bool IsSolid(Cell cell) => game.Dungeon.IsSolid(cell);
+    }
+
     /// <summary>한 유닛이 지날 수 있는 칸을 정하는 규칙.</summary>
     private readonly struct UnitPath(Game game, Unit unit, Rules rules) : IPathRules
     {
@@ -495,7 +526,7 @@ public sealed class Movement
                 cost += TrapCost;
             if (_dungeon.UnitAt(cell) is { } other && other != unit)
             {
-                if (other.IsEnemyOf(unit))
+                if (other.IsEnemyOf(unit) && !rules.PastEnemies)
                     return -1.0;
                 if (other.Walk.IsMoving)
                     cost += WalkingAllyCost;

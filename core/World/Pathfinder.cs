@@ -44,7 +44,15 @@ public sealed class Pathfinder(Dungeon dungeon)
     /// </summary>
     /// <param name="limit">드는 값이 이보다 크면 포기한다</param>
     public List<Cell>? Find<TRules>(CellRect body, PathGoal goal, TRules rules, double limit = double.MaxValue)
+        where TRules : IPathRules => Search(body, new Destination(dungeon, goal), rules, limit);
+
+    /// <summary>조건에 맞는 자리 가운데 걸어서 가장 가까운 곳까지 가는 길.</summary>
+    public List<Cell>? FindAny<TRules>(CellRect body, Func<CellRect, bool> fits, TRules rules, double limit)
+        where TRules : IPathRules => Search(body, new Anywhere(fits), rules, limit);
+
+    private List<Cell>? Search<TRules, TEnd>(CellRect body, TEnd end, TRules rules, double limit)
         where TRules : IPathRules
+        where TEnd : IPathEnd
     {
         _search++;
         _frontier.Clear();
@@ -58,7 +66,7 @@ public sealed class Pathfinder(Dungeon dungeon)
                 continue;
             _closed[current] = true;
             var cell = dungeon.CellAt(current);
-            if (IsGoal(new CellRect(cell, body.Size), goal))
+            if (end.IsReached(new CellRect(cell, body.Size)))
                 return Trace(current, start);
 
             for (var side = Facing.North; side <= Facing.NorthWest; side++)
@@ -77,7 +85,7 @@ public sealed class Pathfinder(Dungeon dungeon)
                 if (cost > limit || (_seen[index] == _search && _cost[index] <= cost))
                     continue;
                 Visit(index, cost, current);
-                _frontier.Enqueue(index, cost + Remaining(next, goal));
+                _frontier.Enqueue(index, cost + end.Remaining(next));
             }
         }
         return null;
@@ -127,22 +135,6 @@ public sealed class Pathfinder(Dungeon dungeon)
         _closed[index] = false;
     }
 
-    private bool IsGoal(CellRect body, PathGoal goal)
-    {
-        if (goal.IsExact)
-            return body.Corner == goal.Target.Corner;
-        int gap = body.GapTo(goal.Target);
-        return gap >= goal.Near && gap <= goal.Far && (!goal.NeedsSight || dungeon.HasSight(body, goal.Target));
-    }
-
-    private static double Remaining(CellRect body, PathGoal goal)
-    {
-        int dx = Math.Max(0, Math.Max(goal.Target.X - body.Right + 1, body.X - goal.Target.Right + 1));
-        int dy = Math.Max(0, Math.Max(goal.Target.Y - body.Bottom + 1, body.Y - goal.Target.Bottom + 1));
-        double distance = Math.Max(dx, dy) + (Diagonal - 1.0) * Math.Min(dx, dy);
-        return Math.Max(0.0, distance - goal.Far * Diagonal);
-    }
-
     private double Enter<TRules>(CellRect body, TRules rules)
         where TRules : IPathRules
     {
@@ -183,5 +175,40 @@ public sealed class Pathfinder(Dungeon dungeon)
             path.Add(dungeon.CellAt(index));
         path.Reverse();
         return path;
+    }
+
+    /// <summary>찾는 일이 끝나는 자리.</summary>
+    private interface IPathEnd
+    {
+        bool IsReached(CellRect body);
+
+        /// <summary>거기까지 적어도 더 걸어야 하는 거리(칸). 실제보다 크면 안 된다.</summary>
+        double Remaining(CellRect body);
+    }
+
+    private readonly struct Destination(Dungeon dungeon, PathGoal goal) : IPathEnd
+    {
+        public bool IsReached(CellRect body)
+        {
+            if (goal.IsExact)
+                return body.Corner == goal.Target.Corner;
+            int gap = body.GapTo(goal.Target);
+            return gap >= goal.Near && gap <= goal.Far && (!goal.NeedsSight || dungeon.HasSight(body, goal.Target));
+        }
+
+        public double Remaining(CellRect body)
+        {
+            int dx = Math.Max(0, Math.Max(goal.Target.X - body.Right + 1, body.X - goal.Target.Right + 1));
+            int dy = Math.Max(0, Math.Max(goal.Target.Y - body.Bottom + 1, body.Y - goal.Target.Bottom + 1));
+            double distance = Math.Max(dx, dy) + (Diagonal - 1.0) * Math.Min(dx, dy);
+            return Math.Max(0.0, distance - goal.Far * Diagonal);
+        }
+    }
+
+    private readonly struct Anywhere(Func<CellRect, bool> fits) : IPathEnd
+    {
+        public bool IsReached(CellRect body) => fits(body);
+
+        public double Remaining(CellRect body) => 0.0;
     }
 }

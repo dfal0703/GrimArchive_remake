@@ -12,6 +12,14 @@ public enum IntentKind
     TakeCover,
     Support,
     Alert,
+
+    /// <summary>놓친 적을 마지막으로 본 자리에서 찾는다</summary>
+    Search,
+
+    /// <summary>들은 소리를 확인한다</summary>
+    Listen,
+
+    /// <summary>처음 보는 것을 살펴본다</summary>
     Investigate,
     Return,
     Build,

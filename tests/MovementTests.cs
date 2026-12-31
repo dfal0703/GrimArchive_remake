@@ -72,6 +72,23 @@ public class MovementTests
     }
 
     [Fact]
+    public void 길을_내줄_때는_지나갈_길에서_완전히_벗어난다()
+    {
+        var game = Stage.Empty();
+        // 두 칸 높이의 틈을 사이에 두고, 몸이 두 칸인 유닛은 나와서 문으로 가려 하고 다른 유닛은 들어가려 한다.
+        // 틈의 바로 앞 칸들은 모두 나오는 길 위라서, 한 걸음만 비켜서는 끝나지 않는다.
+        foreach (var (x, y) in new[] { (11, 40), (11, 43), (11, 44), (11, 45), (12, 43) })
+            game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(x, y), Facing.South, game.Room("start"), Side.Dungeon);
+        Assert.Null(game.Do(new DoorCommand(FirstDoor(game).Id, true)));
+        var leaving = game.Put("ambulance", 10, 41);
+        var entering = game.Put("tumbler", 11, 42);
+        Assert.Null(game.Do(new MoveCommand([leaving.Id], new Cell(12, 36))));
+        Assert.Null(game.Do(new MoveCommand([entering.Id], new Cell(9, 44))));
+        Assert.True(game.RunUntil(() => leaving.Order is null && entering.Order is null, 15.0), $"{leaving.At} {entering.At}");
+        Assert.Equal((game.Room("workyard"), new Cell(9, 44)), (leaving.Room, entering.At));
+    }
+
+    [Fact]
     public void 한데_몰려_다녀도_몸이_겹치지_않는다()
     {
         var game = Stage.Empty(7);
@@ -108,7 +125,7 @@ public class MovementTests
         var game = Stage.Empty();
         var room = game.Room("start");
         for (int i = 0; i < 12; i++)
-            Assert.True(game.Drop(Corpse(game), new Cell(12, 40), room));
+            Assert.True(game.Drop(game.Corpse(), new Cell(12, 40), room));
         Assert.DoesNotContain(game.Dungeon.Items, i => room.Doors.Any(d => d.Threshold(1).Contains(i.At!.Value)));
         var walker = game.Put("tumbler", 9, 43);
         Assert.NotNull(game.Movement.Plan(walker, PathGoal.Exactly(new Cell(12, 40))));
@@ -120,7 +137,7 @@ public class MovementTests
         var game = Stage.Empty();
         var room = game.Room("start");
         for (int i = 0; i < 9; i++)
-            game.Drop(Corpse(game), new Cell(12, 43), room);
+            game.Drop(game.Corpse(), new Cell(12, 43), room);
         int cells = game.Dungeon.Items.Select(i => i.At).Distinct().Count();
         Assert.Equal(4, cells);
         Assert.Equal(9, game.Dungeon.Items.Count);
@@ -170,7 +187,4 @@ public class MovementTests
     }
 
     private static Door FirstDoor(Game game) => game.Dungeon.Doors.First(d => !d.IsPassage);
-
-    private static Item Corpse(Game game) =>
-        new(game.NextId(), ItemKind.Corpse, 3.0) { Of = game.Data.Unit("tumbler"), Side = Side.Wild };
 }

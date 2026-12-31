@@ -14,7 +14,7 @@ public sealed class Sighting
 }
 
 /// <summary>귀로 들은 싸움 소리. 어디쯤인지만 안다.</summary>
-public readonly record struct HeardNoise(Cell Cell, double Time, int Rank);
+public readonly record struct HeardNoise(Cell Cell, double Time, NoiseKind Kind);
 
 /// <summary>유닛 하나가 스스로 보고 들어 아는 것.</summary>
 public sealed class Awareness

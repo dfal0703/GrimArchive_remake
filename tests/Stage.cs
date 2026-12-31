@@ -72,6 +72,17 @@ internal static class Stage
         return party.Members;
     }
 
+    /// <summary>아직 아무 데도 놓지 않은 시체.</summary>
+    public static Item Corpse(this Game game) =>
+        new(game.NextId(), ItemKind.Corpse, 3.0) { Of = game.Data.Unit("tumbler"), Side = Side.Wild };
+
+    /// <summary>그 칸들을 시체로 막는다. 지나갈 수는 없지만 너머가 보인다.</summary>
+    public static void Barricade(this Game game, params (int X, int Y)[] cells)
+    {
+        foreach (var (x, y) in cells)
+            game.Dungeon.Put(game.Corpse(), new Cell(x, y));
+    }
+
     /// <summary>시간을 흘려보내며 일어난 일을 모은다.</summary>
     public static List<GameEvent> Run(this Game game, double seconds)
     {
@@ -96,7 +107,7 @@ internal static class Stage
         return done();
     }
 
-    /// <summary>생각하지 않고 가만히 있게 한다.</summary>
+    /// <summary>생각하지 않고 가만히 있게 한다. 적을 새로 보거나 맞으면 깨어난다.</summary>
     public static Unit Freeze(this Unit unit)
     {
         unit.Think = 1e9;

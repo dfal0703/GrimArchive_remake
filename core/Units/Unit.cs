@@ -195,6 +195,9 @@ public sealed class Unit
     /// <summary>한가할 때 다음에 두리번거리거나 서성일 때.</summary>
     internal double NextStroll { get; set; }
 
+    /// <summary>소리가 난 쪽을 이때까지 바라본다.</summary>
+    internal double ListensUntil { get; set; }
+
     public Status? Status(StatusKind kind)
     {
         foreach (var status in _statuses)

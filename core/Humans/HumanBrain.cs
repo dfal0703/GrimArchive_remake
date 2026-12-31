@@ -21,6 +21,9 @@ internal sealed class HumanBrain(Game game)
     /// <summary>조사하다 끊기면 잃는 진행의 비율.</summary>
     private const double InterruptLoss = 0.5;
 
+    /// <summary>소리를 한 번 확인한 뒤 이만큼은 다시 멈춰 서지 않는다(초). 옆방의 싸움이 길어져도 하던 일을 마치게 한다.</summary>
+    private const double ListenInterval = 12.0;
+
     internal void Think(Unit unit, double dt)
     {
         var mind = unit.Mind!;
@@ -42,6 +45,8 @@ internal sealed class HumanBrain(Game game)
             Guard(unit);
             return;
         }
+        if (IsCurious(unit, mind) && game.Senses.Listen(unit))
+            return;
 
         Talk(unit, mind);
         switch (squad.Stage)
@@ -90,18 +95,28 @@ internal sealed class HumanBrain(Game game)
     /// <summary>싸움이 끝난 뒤 잠시 둘러본다. 들려온 소리가 있으면 그쪽을 본다.</summary>
     private void Guard(Unit unit)
     {
+        if (game.Senses.Listen(unit))
+            return;
         unit.Intent = new Intent(IntentKind.Alert);
-        if (!TurnToNoise(unit))
-            Glance(unit, 1.2);
+        Glance(unit, 1.2);
     }
 
-    private bool TurnToNoise(Unit unit)
+    /// <summary>
+    /// 들려온 소리에 하던 일을 멈출지. 물건을 챙기거나 시설과 코어를 다루는 사람, 모이거나 문을 부수거나 돌아가는 무리는 하던 일을 잇는다.
+    /// 하던 조사는 함정이 움직인 소리로는 멈추지 않는다.
+    /// </summary>
+    private bool IsCurious(Unit unit, HumanMind mind)
     {
-        if (unit.Awareness.Heard is not { } heard || unit.Walk.IsMoving)
+        if (mind.Squad.Stage != SquadStage.Act || mind.Chore is not (null or LookChore or InvestigateChore))
             return false;
-        unit.Awareness.Heard = null;
-        unit.Facing = Facings.Of(heard.Cell.Center - unit.Position) ?? unit.Facing;
-        unit.NextStroll = game.Time + 2.0;
+        if (unit.Intent.Kind == IntentKind.Listen)
+            return true;
+        if (unit.Awareness.Heard is not { } heard || game.Time < mind.NextListen || (heard.Kind == NoiseKind.Trap && mind.Chore is InvestigateChore))
+            return false;
+        mind.NextListen = game.Time + ListenInterval;
+        // 여럿이 한꺼번에 같은 말을 하지 않는다.
+        if (!mind.Squad.Members.Any(m => m.Intent.Kind == IntentKind.Listen))
+            game.Say(unit, SpeechTopic.HeardNoise);
         return true;
     }
 
@@ -441,8 +456,7 @@ internal sealed class HumanBrain(Game game)
             game.Movement.Go(unit, PathGoal.Within(leader.Body, 2), new Movement.Rules(unit.Room));
             return;
         }
-        if (!TurnToNoise(unit))
-            Glance(unit, 1.5);
+        Glance(unit, 1.5);
     }
 
     // 할 일 찾기

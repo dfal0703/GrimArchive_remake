@@ -157,4 +157,7 @@ public sealed class Squad
 
     /// <summary>리더가 코어를 살펴보고 부수기로 했는지.</summary>
     internal bool KnowsCore { get; set; }
+
+    /// <summary>지금 방을 살피라는 명령이 내려졌는지.</summary>
+    internal bool IsSearching { get; set; }
 }

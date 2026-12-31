@@ -103,14 +103,21 @@ public sealed class Tactics
                 : a.Enemy.Id.CompareTo(b.Enemy.Id));
 
         double margin = unit.IsHuman ? _game.Tuning.Combat.HumanSwitchScale : 1.0;
-        int farthest = SwitchReach(unit.Definition.Role);
+        // 길이 끊기거나 아군이 메워 지금 상대에게 갈 수 없으면, 점수가 낮아도 칠 수 있는 적으로 바꾼다.
+        bool isHeld = current.Enemy is { } now && !CanHit(unit, now)
+            && (unit.Walk.Blocked > _game.Tuning.Movement.DetourAfter || !CanApproach(unit, now, within));
         int tries = 0;
         foreach (var (enemy, score) in _candidates)
         {
-            if (current.Enemy is not null && enemy != current.Enemy
-                && (score <= current.Score * margin || unit.Body.GapTo(enemy.Body) > farthest))
+            if (enemy == current.Enemy)
+            {
+                if (!isHeld)
+                    return enemy;
                 continue;
-            if (CanApproach(unit, enemy, within))
+            }
+            if (current.Enemy is not null && !isHeld && score <= current.Score * margin)
+                continue;
+            if (current.Enemy is null ? CanApproach(unit, enemy, within) : CanSwitch(unit, enemy, within))
                 return enemy;
             if (++tries >= 4)
                 break;
@@ -118,8 +125,17 @@ public sealed class Tactics
         return current.Enemy ?? _candidates[0].Enemy;
     }
 
-    /// <summary>지금 상대를 두고 다른 적으로 바꿀 때 움직여도 되는 거리(칸).</summary>
-    private static int SwitchReach(UnitRole role) => role == UnitRole.MeleeFighter ? 6 : 4;
+    /// <summary>지금 상대를 두고 바꿀 만한 적인지. 선 자리에서 칠 수 있거나, 비어 있는 길로 조금만 가면 칠 수 있어야 한다.</summary>
+    private bool CanSwitch(Unit unit, Unit enemy, Room? within)
+    {
+        double farthest = unit.Definition.Role == UnitRole.MeleeFighter ? 6.0 : 4.0;
+        return CanHit(unit, enemy)
+            || _game.Movement.Plan(unit, PathGoal.Within(enemy.Body, PreferredRange(unit)), new Movement.Rules(within, AvoidUnits: true), farthest) is not null;
+    }
+
+    /// <summary>선 자리에서 칠 수 있는 적인지.</summary>
+    private bool CanHit(Unit unit, Unit enemy) =>
+        _game.Dungeon.Reaches(unit.Body, enemy.Body, PreferredRange(unit)) && (unit.Awareness.Sees(enemy) || unit.Body.GapTo(enemy.Body) <= 1);
 
     /// <summary>공격하고 있는 적은 그렇지 않은 적보다 언제나 먼저다. 그 안에서는 역할과 종류로 견준다.</summary>
     private double Score(Unit unit, Unit enemy)
@@ -203,7 +219,10 @@ public sealed class Tactics
         if (unit.Mind is { } mind && ClearWay(unit, mind, target))
             return;
         double haste = unit.Definition.Trait(TraitKind.LightStep) is { } step && !HasEnemyBeside(unit) ? 1.0 + step.Value : 1.0;
-        _game.Movement.Go(unit, PathGoal.Within(target.Body, range), new Movement.Rules(within), haste);
+        var goal = PathGoal.Within(target.Body, range);
+        var rules = new Movement.Rules(within);
+        // 다른 적들이 길을 메우고 있으면 그 앞까지라도 간다.
+        _game.Movement.Go(unit, goal, _game.Movement.CanReach(unit, goal, rules) ? rules : rules with { PastEnemies = true }, haste);
     }
 
     /// <summary>
@@ -245,13 +264,14 @@ public sealed class Tactics
         return best;
     }
 
-    /// <summary>안 보이는 적은 마지막으로 본 자리까지 가 보고, 거기 없으면 잊는다.</summary>
+    /// <summary>안 보이는 적은 마지막으로 본 자리에 아직 있는 것처럼 다가가 보고, 거기 없으면 잊는다.</summary>
+    /// <remarks>돌아가는 길에서 등을 져 놓치는 일이 흔하다. 볼 때와 다른 곳으로 가면 돌아섰다 되돌아오기를 되풀이한다.</remarks>
     private void Seek(Unit unit, Unit target, Room? within)
     {
         if (!unit.Awareness.Enemies.TryGetValue(target, out var sighting))
             return;
-        unit.Intent = new Intent(IntentKind.Investigate, target, sighting.Cell);
-        var goal = new PathGoal(new CellRect(sighting.Cell.X, sighting.Cell.Y, 1, 1), 0, 2, true);
+        unit.Intent = new Intent(IntentKind.Search, target, sighting.Cell);
+        var goal = new PathGoal(new CellRect(sighting.Cell, target.Definition.Size), 0, PreferredRange(unit), true);
         unit.Facing = unit.Walk.IsMoving ? unit.Facing : Facings.Of(sighting.Cell.Center - unit.Position) ?? unit.Facing;
         if (_game.Movement.IsAt(unit, goal) && _game.Time - sighting.Time > 1.0)
             unit.Awareness.Forget(target);

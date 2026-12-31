@@ -375,7 +375,8 @@ public sealed class Expeditions
                     AfterGathering(squad);
                 break;
             case SquadStage.Rest:
-                if (IsRestored(squad) || squad.Elapsed >= Tuning.RestSeconds)
+                // 무슨 소리가 나면 그대로 일어난다. 남은 휴식은 다시 이어지지 않는다.
+                if (IsRestored(squad) || squad.Elapsed >= Tuning.RestSeconds || squad.Members.Any(m => m.Awareness.Heard is { Kind: not NoiseKind.Trap }))
                     OpenWay(squad);
                 break;
             case SquadStage.Breach:
@@ -405,7 +406,12 @@ public sealed class Expeditions
         if (squad.Members.Any(m => m.Mind!.EnterAt is not null || m.Room != squad.Room) && squad.Elapsed < StragglerSeconds)
             return;
         if (!IsWorkDone(squad) && squad.Elapsed < LongestStay)
+        {
+            if (!squad.IsSearching && !HasCoreWork(squad))
+                Command(squad, SpeechTopic.Search);
+            squad.IsSearching = true;
             return;
+        }
 
         var room = squad.Room;
         if (!room.IsHall && squad.Visited.Add(room))
@@ -610,7 +616,7 @@ public sealed class Expeditions
             latest = Math.Max(latest, Movement.Length(member.At, path) / Math.Max(0.1, member.Stats.MoveSpeed));
         }
         squad.Patience = PatienceFor(latest, Tuning);
-        Command(squad, SpeechTopic.Gather);
+        Command(squad, squad.Room.IsHall ? SpeechTopic.Gather : SpeechTopic.Advance);
     }
 
     /// <summary>모이라고 한 뒤 기다리는 시간(초). 늦는 사람이 있으면 그 사람이 올 때보다 조금 더 기다린다.</summary>
@@ -690,13 +696,15 @@ public sealed class Expeditions
             member.Mind!.Chore = null;
             member.Mind.GivenUp.Clear();
         }
+        var order = squad.Room.IsHall ? SpeechTopic.SetForth : SpeechTopic.EnterRoom;
         squad.Room = room;
+        squad.IsSearching = false;
         Begin(squad, SquadStage.Act);
-        Remember(squad, room);
+        Announce(squad, room, order);
     }
 
-    /// <summary>방에 들어서며, 기록으로 이미 아는 방이면 그 사실을 말한다. 던전이 배워 온 인류를 눈으로 보게 한다.</summary>
-    private void Remember(Squad squad, Room room)
+    /// <summary>방에 들어서며 명령을 내린다. 기록으로 이미 아는 방이면 그 사실을 말해, 던전이 배워 온 인류를 눈으로 보게 한다.</summary>
+    private void Announce(Squad squad, Room room, SpeechTopic order)
     {
         var briefing = squad.Party.Briefing;
         var speaker = squad.Scout;
@@ -705,7 +713,7 @@ public sealed class Expeditions
         else if (room.Area.Cells().All(c => briefing.Seen[_game.Dungeon.Index(c)]))
             _game.Say(speaker, SpeechTopic.WayRemembered, room.Name);
         else
-            Command(squad, SpeechTopic.EnterRoom);
+            Command(squad, order);
     }
 
     private void Command(Squad squad, SpeechTopic topic)

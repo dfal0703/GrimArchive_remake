@@ -56,7 +56,7 @@ internal sealed class MonsterBrain(Game game)
         }
         if (unit.Order is { } order && DoWork(unit, order, dt))
             return;
-        if (GoHome(unit))
+        if (game.Senses.Listen(unit) || GoHome(unit))
             return;
         Idle(unit);
     }
@@ -117,9 +117,10 @@ internal sealed class MonsterBrain(Game game)
     /// <summary>싸움이 끝나고 둘러본다. 들려오는 소리가 있으면 그쪽을 본다.</summary>
     private void Guard(Unit unit)
     {
+        if (game.Senses.Listen(unit))
+            return;
         unit.Intent = new Intent(IntentKind.Alert);
-        if (!TurnToNoise(unit))
-            Glance(unit, 1.6);
+        Glance(unit, 1.6);
     }
 
     // 플레이어의 명령
@@ -148,7 +149,8 @@ internal sealed class MonsterBrain(Game game)
         unit.Target = null;
         unit.Alert = 0.0;
         unit.Intent = new Intent(IntentKind.Move, null, move.Cell);
-        if (game.Movement.Go(unit, PathGoal.Exactly(move.Cell)))
+        var goal = PathGoal.Exactly(move.Cell);
+        if (game.Movement.CanReach(unit, goal, default) && game.Movement.Go(unit, goal))
         {
             // 누군가 그 칸에 자리를 잡았으면, 닿을 수 있는 가까운 빈자리로 바꾼다.
             if (unit.Body.GapTo(move.Cell) <= 1 && game.Dungeon.UnitAt(move.Cell) is { } other && other != unit && !other.Walk.IsMoving)
@@ -156,6 +158,9 @@ internal sealed class MonsterBrain(Game game)
             return true;
         }
         if (unit.Walk.LostAt == game.Time && Reseat(unit, move))
+            return true;
+        // 적이 길목을 메우고 있다. 그 앞까지라도 가서 닿는 적을 친다.
+        if (game.Movement.Go(unit, goal, new Movement.Rules(PastEnemies: true)))
             return true;
         // 길이 막혔다고 명령을 거두지는 않는다. 길이 열릴 때까지 기다리되, 아는 적이 있으면 싸우거나 몸을 숨긴다.
         return !unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable);
@@ -192,6 +197,9 @@ internal sealed class MonsterBrain(Game game)
             return false;
         }
         unit.Alert = 0.0;
+        // 노린 적에게 가는 길을 다른 적이 막고 섰으면 닿는 적부터 친다.
+        if (unit.Walk.Blocked > StuckSeconds && game.Tactics.FightFromHere(unit))
+            return true;
         return game.Tactics.Fight(unit, null, attack.Target.IsTargetable ? attack.Target : null);
     }
 
@@ -439,7 +447,7 @@ internal sealed class MonsterBrain(Game game)
     private void Idle(Unit unit)
     {
         unit.Intent = unit.Home is null ? Intent.Idle : new Intent(IntentKind.Guard);
-        if (TurnToNoise(unit) || unit.Walk.IsMoving)
+        if (unit.Walk.IsMoving)
             return;
         if (unit.Home is { } home && unit.At == home.Cell && unit.Side == Side.Dungeon)
         {
@@ -463,23 +471,6 @@ internal sealed class MonsterBrain(Game game)
             game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(unit.Room));
         // 다시 제자리로 걷지 않도록, 서성인 자리를 새 제자리로 삼지는 않고 잠시 머문다.
         unit.AsideUntil = unit.NextStroll;
-    }
-
-    /// <summary>들은 소리 쪽으로 고개를 돌린다. 같은 방에서 난 싸움 소리면 가서 본다.</summary>
-    private bool TurnToNoise(Unit unit)
-    {
-        if (unit.Awareness.Heard is not { } heard || unit.Walk.IsStepping)
-            return false;
-        unit.Facing = Facings.Of(heard.Cell.Center - unit.Position) ?? unit.Facing;
-        bool isNear = heard.Rank < Senses.FootstepRank && game.Dungeon.RoomAt(heard.Cell) == unit.Room;
-        var goal = new PathGoal(new CellRect(heard.Cell.X, heard.Cell.Y, 1, 1), 0, 2, true);
-        if (!isNear || game.Movement.IsAt(unit, goal) || !game.Movement.Go(unit, goal, new Movement.Rules(unit.Room)))
-        {
-            unit.Awareness.Heard = null;
-            return false;
-        }
-        unit.Intent = new Intent(IntentKind.Investigate, null, heard.Cell);
-        return true;
     }
 
     /// <summary>이쪽저쪽을 번갈아 본다.</summary>
