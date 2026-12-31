@@ -22,13 +22,8 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Codex)
+        if (Windows.Open(desk, ui, WindowKind.Codex, Windows.Wide, "인류 도감", Slice.Header) is not { } inner)
             return;
-        var area = ResearchWindow.Area;
-        ui.Panel("codex", area);
-        var inner = ui.Window(area, "인류 도감");
-        if (ui.CloseButton(area))
-            desk.Show(WindowKind.None);
         var known = desk.Data.Units.Values.Where(u => u.Side == Side.Human && Codex.Find(u) is not null).ToList();
         if (known.Count == 0)
         {

@@ -12,9 +12,6 @@ namespace Grim.Adapter.UI;
 /// <summary>연구 창. 네 갈래의 연구를 한눈에 펼치고, 아래에 연구시설의 사정을 보여 준다.</summary>
 internal sealed class ResearchWindow(Desk desk, Ui ui)
 {
-    /// <summary>던전을 덮는 창들이 함께 쓰는 자리.</summary>
-    public static readonly Rectangle Area = new(310f, 152f, 1300f, 832f);
-
     private const float CardHeight = 80f;
     private const float CardGap = 8f;
 
@@ -32,18 +29,13 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Research)
+        if (Windows.Open(desk, ui, WindowKind.Research, Windows.Wide, "연구", Slice.HeaderBlue) is not { } inner)
         {
             // 화면에 보인 것은 창을 닫을 때부터 새 소식이 아니다.
             _noticed.UnionWith(_shown);
             _shown.Clear();
             return;
         }
-        ui.Panel("research", Area);
-        var inner = ui.Window(Area, "연구", Slice.HeaderBlue);
-        if (ui.CloseButton(Area))
-            desk.Show(WindowKind.None);
-
         var categories = Enum.GetValues<ResearchCategory>();
         var trees = inner with { Height = inner.Height - 150f };
         for (int i = 0; i < categories.Length; i++)

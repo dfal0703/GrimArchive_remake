@@ -17,13 +17,8 @@ internal sealed class WorksWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Works)
+        if (Windows.Open(desk, ui, WindowKind.Works, new Rectangle(460f, 152f, 1000f, 720f), "작업 현황", Slice.HeaderBlue) is not { } inner)
             return;
-        var area = new Rectangle(460f, 152f, 1000f, 720f);
-        ui.Panel("works", area);
-        var inner = ui.Window(area, "작업 현황", Slice.HeaderBlue);
-        if (ui.CloseButton(area))
-            desk.Show(WindowKind.None);
         var sites = Game.Dungeon.Structures.Cast<IWorkSite>().Concat(Game.Dungeon.Doors).Where(s => s.Job is not null).ToList();
         if (sites.Count == 0)
         {

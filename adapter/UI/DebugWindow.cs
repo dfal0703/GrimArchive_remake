@@ -30,16 +30,11 @@ internal sealed class DebugWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Debug)
+        if (Windows.Open(desk, ui, WindowKind.Debug, Area, "디버그", Slice.HeaderBlue) is not { } inner)
         {
             _dragged = null;
             return;
         }
-        ui.Panel("debug", Area);
-        var inner = ui.Window(Area, "디버그", Slice.HeaderBlue);
-        if (ui.CloseButton(Area))
-            desk.Show(WindowKind.None);
-
         float y = inner.Y;
         Row("부르기", ref y, inner, (DebugAction.SendOccupiers, "점령 파티", NoteOccupiers), (DebugAction.HurryInvasion, "다음 침공", NoteInvasion));
         Row("1층", ref y, inner,
