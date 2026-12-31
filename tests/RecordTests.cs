@@ -16,7 +16,7 @@ public class RecordTests
         Command[] commands =
         [
             new MoveCommand([1, 2], new Cell(3, 4)), new AttackCommand([1], 9), new StopCommand([1]), new WorkCommand([1], 5),
-            new AssistCommand([1], new SiteId(true, 2)), new CollectCommand([1], 7), new DoorCommand(2, true),
+            new AssistCommand([1], new SiteId(true, 2)), new CollectCommand([1], 7), new DoorCommand(2, true), new BreakCommand([1, 2], 2),
             new PlanCommand("trap_box", new Cell(5, 6), Facing.NorthEast, []), new JobCommand(new SiteId(false, 3), JobKind.WidenDoor, [4]),
             new CancelJobCommand(new SiteId(false, 3)), new QueueUnitCommand(3, "tumbler", 5), new DequeueUnitCommand(3, -1),
             new SetPostCommand(1, new Cell(1, 2), Facing.West), new ClearPostCommand(1), new ApplyPostsCommand([1, 2]),

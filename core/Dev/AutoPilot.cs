@@ -249,11 +249,11 @@ public sealed class AutoPilot
 
     private void Build()
     {
-        foreach (var door in _game.Dungeon.Doors)
-        {
-            if (door is { IsStanding: false, Job: null } && door.A.IsCleared && door.B.IsCleared && Spare(door.Area) is { } smith)
-                _give(new JobCommand(SiteId.Of(door), JobKind.RebuildDoor, [smith.Id]));
-        }
+        double energy = _game.Treasury.Available.Energy;
+        // 문을 다시 세우는 것은 급하지 않다. 살림이 넉넉할 때만 한다.
+        if (energy >= 600.0 && _game.Dungeon.Doors.FirstOrDefault(d => d is { IsStanding: false, Job: null, A.IsCleared: true, B.IsCleared: true }) is { } gap
+            && Spare(gap.Area) is { } smith)
+            _give(new JobCommand(SiteId.Of(gap), JobKind.RebuildDoor, [smith.Id]));
         foreach (var structure in _game.Dungeon.Structures)
         {
             if (structure is { Owner: Side.Dungeon, Job: not null } && structure != _game.Core.Heart
@@ -263,7 +263,6 @@ public sealed class AutoPilot
         if (_game.Dungeon.Structures.Any(s => s is { Owner: Side.Dungeon, IsBuilt: false }) || Mine().Count() < 5)
             return;
 
-        double energy = _game.Treasury.Available.Energy;
         if ((_game.Core.WasActivated && Raise("popup_studio", 1, _game.Core.Heart.Room))
             || Raise("carousel", Mine().Count() < 13 ? 2 : 3, null)
             || (_game.Dungeon.Items.Count > 8 && Raise("workshop", 2, null))
@@ -400,6 +399,13 @@ public sealed class AutoPilot
         {
             foreach (var unit in home.Where(u => u is { Order: null, Target: null } && u.Room != staging).ToList())
                 _give(new MoveCommand([unit.Id], Middle(staging)));
+            return;
+        }
+        if (door is { IsShut: true, Owner: not Side.Dungeon })
+        {
+            // 남의 문은 부숴야 지나간다. 쳐들어갈 무리가 함께 두드린다.
+            if (army.All(u => u.Order is not BreakOrder))
+                _give(new BreakCommand([.. army.Where(u => u.Room == staging).Select(u => u.Id)], door.Id));
             return;
         }
         if (door.IsShut && _give(new DoorCommand(door.Id, true)) is not null)

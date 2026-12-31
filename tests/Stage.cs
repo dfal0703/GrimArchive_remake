@@ -12,7 +12,7 @@ internal static class Stage
 {
     public static GameData Data { get; } = Files.Load();
 
-    /// <summary>모든 방을 확보했고 아무도 없는 던전. 따로 정하지 않으면 침공도 오지 않는다.</summary>
+    /// <summary>모든 방을 확보하고 문도 모두 새로 세운, 아무도 없는 던전. 따로 정하지 않으면 침공도 오지 않는다.</summary>
     /// <param name="interval">침공이 오는 간격(초)</param>
     public static Game Empty(ulong seed = 1, double interval = 1e9)
     {
@@ -22,6 +22,8 @@ internal static class Stage
             game.Vanish(unit);
         foreach (var structure in game.Dungeon.Structures)
             structure.Line?.Clear();
+        foreach (var door in game.Dungeon.Doors)
+            door.Owner = Side.Dungeon;
         foreach (var room in game.Dungeon.Rooms.Skip(1))
         {
             room.Entered = true;

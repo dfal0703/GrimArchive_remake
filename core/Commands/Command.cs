@@ -25,6 +25,7 @@ public readonly record struct SiteId(bool IsDoor, int Id)
 [JsonDerivedType(typeof(AssistCommand), "assist")]
 [JsonDerivedType(typeof(CollectCommand), "collect")]
 [JsonDerivedType(typeof(DoorCommand), "door")]
+[JsonDerivedType(typeof(BreakCommand), "break")]
 [JsonDerivedType(typeof(PlanCommand), "plan")]
 [JsonDerivedType(typeof(JobCommand), "job")]
 [JsonDerivedType(typeof(CancelJobCommand), "cancelJob")]
@@ -56,7 +57,11 @@ public sealed record AssistCommand(IReadOnlyList<int> Units, SiteId Site) : Comm
 /// <summary>바닥의 물건을 거둔다. 여럿이면 가까운 다른 것도 나눠 거둔다.</summary>
 public sealed record CollectCommand(IReadOnlyList<int> Units, int Item) : Command;
 
+/// <summary>우리 문을 열거나 닫는다.</summary>
 public sealed record DoorCommand(int Door, bool Open) : Command;
+
+/// <summary>남의 문을 부순다.</summary>
+public sealed record BreakCommand(IReadOnlyList<int> Units, int Door) : Command;
 
 /// <summary>시설을 짓기로 한다.</summary>
 /// <param name="Workers">지을 유닛들. 비어 있으면 가까이에서 쉬는 유닛이 간다</param>

@@ -35,7 +35,7 @@ public enum Refusal
     /// <summary>확보한 방이 아니다</summary>
     NotOurRoom,
 
-    /// <summary>확보한 방에 붙은 문이 아니다</summary>
+    /// <summary>던전이 세운 문이 아니다</summary>
     NotOurDoor,
 
     /// <summary>코어가 있는 방에만 지을 수 있다</summary>

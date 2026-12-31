@@ -1,7 +1,9 @@
 using Grim.Core;
 using Grim.Core.Commands;
+using Grim.Core.Data;
 using Grim.Core.Economy;
 using Grim.Core.Geometry;
+using Grim.Core.Units;
 using Grim.Core.World;
 
 namespace Grim.Tests;
@@ -148,15 +150,100 @@ public class ConstructionTests
     }
 
     [Fact]
-    public void 확보하지_않은_방의_문은_까닭을_알리고_여닫지_않는다()
+    public void 처음부터_있던_문은_모두_야생의_것이라_확보한_방에_붙어_있어도_여닫지_못한다()
     {
         var game = new Game(Stage.Data, 1);
-        var far = game.Dungeon.Doors.First(d => !game.Territory.Owns(d));
-        Assert.Equal(Refusal.NotOurDoor, game.Do(new DoorCommand(far.Id, true)));
-        Assert.True(far.IsShut);
-        // 확보한 방에 붙은 문이면 건너편이 남의 방이어도 연다.
-        var near = game.Dungeon.Doors.First(d => game.Territory.Owns(d));
-        Assert.Null(game.Do(new DoorCommand(near.Id, true)));
+        Assert.All(game.Dungeon.Doors, d => Assert.Equal(Side.Wild, d.Owner));
+        var near = game.Dungeon.Doors.First(d => d.A.IsCleared || d.B.IsCleared);
+        Assert.Equal(Refusal.NotOurDoor, game.Do(new DoorCommand(near.Id, true)));
+        Assert.True(near.IsShut);
+        // 두 방을 모두 확보해도 문의 주인은 그대로다.
+        game.Territory.Clear(near.A);
+        game.Territory.Clear(near.B);
+        Assert.Equal(Side.Wild, near.Owner);
+        Assert.Equal(Refusal.NotOurDoor, game.Do(new DoorCommand(near.Id, true)));
+        Assert.Equal(Refusal.NotAvailable, game.Construction.Check(near, JobKind.WidenDoor));
+    }
+
+    [Fact]
+    public void 남의_문은_유닛에게_시켜_부수고_그_자리에_다시_세우면_우리_문이_된다()
+    {
+        var game = Ready();
+        var door = WildDoor(game);
+        var unit = game.Put("tumbler", 12, 43);
+        Assert.Equal(Refusal.NotAvailable, game.Construction.Check(door, JobKind.RebuildDoor));
+        Assert.Null(game.Do(new BreakCommand([unit.Id], door.Id)));
+        // 혼자서는 체력 300을 초당 20으로 깎는다.
+        game.Run(10.0);
+        Assert.True(door.IsShut);
+        Assert.Equal(IntentKind.Breach, unit.Intent.Kind);
+        Assert.True(game.RunUntil(() => !door.IsStanding, 10.0));
+        Assert.Equal(Side.Wild, door.Owner);
+        game.Run(0.5);
+        Assert.Null(unit.Order);
+        Assert.True(unit.Body.GapTo(door.Area) == 1);
+
+        Assert.Null(game.Do(new JobCommand(SiteId.Of(door), JobKind.RebuildDoor, [])));
+        Assert.True(game.RunUntil(() => door.IsStanding, 20.0));
+        Assert.Equal(Side.Dungeon, door.Owner);
+        Assert.Equal(door.MaxHealth, door.Health);
+        // 새 문은 열린 채로 선다. 세운 유닛이 비켜서면 닫을 수 있다.
+        Assert.True(door.IsOpen);
+        Assert.Equal(Refusal.UnitsNearDoor, game.Do(new DoorCommand(door.Id, false)));
+        Assert.Null(game.Do(new MoveCommand([unit.Id], new Cell(10, 45))));
+        Assert.True(game.RunUntil(() => game.Do(new DoorCommand(door.Id, false)) is null, 10.0));
+        Assert.True(door.IsShut);
+    }
+
+    [Fact]
+    public void 여럿이_두드리면_붙은_수만큼_빨리_부서지고_우리_문은_두드리지_않는다()
+    {
+        var game = Ready();
+        var door = WildDoor(game);
+        int[] units = [.. Enumerable.Range(11, 4).Select(x => game.Put("tumbler", x, 40).Id)];
+        Assert.Null(game.Do(new BreakCommand(units, door.Id)));
+        Assert.True(game.RunUntil(() => !door.IsStanding, 5.0));
+        Assert.Equal(Refusal.NotAvailable, game.Do(new BreakCommand(units, door.Id)));
+        Assert.Equal(Refusal.NotAvailable, game.Do(new BreakCommand(units, game.Dungeon.Doors[1].Id)));
+    }
+
+    [Fact]
+    public void 문을_부수다가도_방에_적이_들어오면_싸우고_마저_부순다()
+    {
+        var game = Ready();
+        var door = WildDoor(game);
+        var unit = game.Put("tumbler", 12, 41);
+        Assert.Null(game.Do(new BreakCommand([unit.Id], door.Id)));
+        game.Run(3.0);
+        var foe = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 13, 43))[0];
+        Assert.True(game.RunUntil(() => unit.Target == foe, 5.0));
+        Assert.True(door.IsShut);
+        game.Vanish(foe);
+        Assert.True(game.RunUntil(() => !door.IsStanding, 40.0));
+    }
+
+    [Fact]
+    public void 뚫린_문턱을_누르면_그_너머_방으로_간다()
+    {
+        var game = Ready();
+        var door = WildDoor(game);
+        door.Health = 0.0;
+        game.Dungeon.NoteChange();
+        var unit = game.Put("tumbler", 12, 43);
+        Assert.Null(game.Do(new MoveCommand([unit.Id], door.Area.Corner)));
+        Assert.True(game.RunUntil(() => unit.Order is null, 10.0));
+        Assert.Equal("workyard", unit.Room.Definition.Id);
+        Assert.Null(game.Do(new MoveCommand([unit.Id], door.Area.Corner)));
+        Assert.True(game.RunUntil(() => unit.Order is null, 10.0));
+        Assert.Equal("start", unit.Room.Definition.Id);
+    }
+
+    /// <summary>첫 문을 처음처럼 야생의 것으로 되돌린다.</summary>
+    private static Door WildDoor(Game game)
+    {
+        var door = game.Dungeon.Doors[0];
+        door.Owner = Side.Wild;
+        return door;
     }
 
     private static Game Ready() => Stage.Empty().Rich();

@@ -16,9 +16,6 @@ public sealed class Territory
 
     internal Territory(Game game) => _game = game;
 
-    /// <summary>던전이 다룰 수 있는 문인지. 확보한 방에 붙은 문이다.</summary>
-    public bool Owns(Door door) => door.A.IsCleared || door.B.IsCleared;
-
     /// <summary>문 앞뒤 두 줄에 누군가의 몸이 있는지. 그러면 문을 닫지 못한다.</summary>
     public bool HasBodiesNear(Door door)
     {

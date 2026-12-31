@@ -202,22 +202,8 @@ internal sealed class HumanBrain(Game game)
         if (game.Movement.Plan(unit, goal, new Movement.Rules(OpenDoors: true, Blind: true)) is not { } path
             || path.Select(game.Dungeon.DoorAt).FirstOrDefault(d => d is { IsShut: true }) is not { } door)
             return false;
-        StrikeAt(unit, door, door.Area, null, haste, dt);
+        game.Demolition.Assault(unit, door, null, haste, dt);
         return true;
-    }
-
-    /// <summary>맞닿을 자리를 찾아가 두드린다. 자리가 없으면 뒤에서 기다린다.</summary>
-    private void StrikeAt(Unit unit, IWorkSite site, CellRect area, Room? within, double haste, double dt)
-    {
-        if (!unit.Walk.IsStepping && game.Dungeon.Reaches(unit.Body, area, 1))
-        {
-            game.Movement.Stop(unit);
-            game.Demolition.Strike(unit, site, dt);
-            return;
-        }
-        var goal = PathGoal.Within(area, 1);
-        if (!game.Movement.Go(unit, goal, new Movement.Rules(within, AvoidUnits: true), haste) && unit.Body.GapTo(area) > 3)
-            game.Movement.Go(unit, goal, new Movement.Rules(within), haste);
     }
 
     /// <summary>지도에 적힌 길을 따라 걸을 때 빨라지는 배율.</summary>
@@ -294,7 +280,7 @@ internal sealed class HumanBrain(Game game)
         if (squad.Door is not { IsShut: true } door)
             return;
         unit.Intent = new Intent(IntentKind.Breach, null, door.Area.Corner);
-        StrikeAt(unit, door, door.Area, squad.Room, 1.0, dt);
+        game.Demolition.Assault(unit, door, squad.Room, 1.0, dt);
     }
 
     // 제 할 일
@@ -464,7 +450,7 @@ internal sealed class HumanBrain(Game game)
         if (game.FindStructure(target.Id) is null || RoomLeft(unit) < 1.0)
             return false;
         unit.Intent = new Intent(IntentKind.Demolish, null, target.Area.Corner);
-        StrikeAt(unit, target, target.Area, mind.Squad.Room, 1.0, dt);
+        game.Demolition.Assault(unit, target, mind.Squad.Room, 1.0, dt);
         return true;
     }
 
@@ -612,7 +598,7 @@ internal sealed class HumanBrain(Game game)
             return true;
         }
         unit.Intent = new Intent(IntentKind.Demolish, null, heart.Area.Corner);
-        StrikeAt(unit, heart, heart.Area, squad.Room, 1.0, dt);
+        game.Demolition.Assault(unit, heart, squad.Room, 1.0, dt);
         return true;
     }
 

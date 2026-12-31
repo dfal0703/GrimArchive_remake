@@ -3,7 +3,7 @@ namespace Grim.Core.World;
 /// <summary>두 방 사이의 문. 부서져도 뚫린 자리는 남아, 같은 자리에 다시 세울 수 있다.</summary>
 public sealed class Door : IWorkSite
 {
-    internal Door(int id, CellRect area, Room a, Room b, double health)
+    internal Door(int id, CellRect area, Room a, Room b, double health, Side owner)
     {
         Id = id;
         Area = area;
@@ -11,12 +11,18 @@ public sealed class Door : IWorkSite
         B = b;
         MaxHealth = health;
         Health = health;
+        Owner = owner;
     }
 
     public int Id { get; }
     public CellRect Area { get; private set; }
     public Room A { get; }
     public Room B { get; }
+
+    /// <summary>
+    /// 이 문을 여닫는 쪽. 양쪽 방을 누가 차지하든 바뀌지 않는다. 남의 문은 부순 뒤 그 자리에 다시 세워야 제 것이 된다.
+    /// </summary>
+    public Side Owner { get; internal set; }
 
     /// <summary>위아래로 지나는 문인지. 거짓이면 왼쪽과 오른쪽을 잇는다.</summary>
     public bool IsVertical => Area.Width >= Area.Height;

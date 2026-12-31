@@ -161,9 +161,10 @@ internal sealed class MapInput(Desk desk)
     /// <summary>가리킨 것에 맞는 일을 시킨다.</summary>
     private void Order()
     {
-        if (Pointed is Door { IsStanding: true, Job: null } shutter && Aim(shutter) is null)
+        // 우리 문은 누구도 고르지 않고 여닫는다. 남의 문은 부술 유닛을 골라야 하므로, 없으면 여닫을 수 없는 까닭을 알린다.
+        if (Pointed is Door { IsStanding: true, Job: null } door && Aim(door) is null)
         {
-            desk.Do(new DoorCommand(shutter.Id, !shutter.IsOpen));
+            desk.Do(new DoorCommand(door.Id, !door.IsOpen));
             return;
         }
         int[] units = desk.Selection.Commandable;
@@ -172,7 +173,7 @@ internal sealed class MapInput(Desk desk)
         var command = Aim(Pointed) ?? new MoveCommand(units, Cell);
         var color = command switch
         {
-            AttackCommand => Canvas.Rgb(0xff6a5a),
+            AttackCommand or BreakCommand => Canvas.Rgb(0xff6a5a),
             MoveCommand => Canvas.Rgb(0x8fe0ff),
             _ => Canvas.Rgb(0xffd27a),
         };
@@ -189,6 +190,7 @@ internal sealed class MapInput(Desk desk)
         return target switch
         {
             Unit { Side: not Side.Dungeon } enemy => new AttackCommand(units, enemy.Id),
+            Door { IsStanding: true, Owner: not Side.Dungeon } door => new BreakCommand(units, door.Id),
             Item { Kind: ItemKind.Corpse or ItemKind.Salvage or ItemKind.CoreShard } item => new CollectCommand(units, item.Id),
             IWorkSite { Job: not null } site => new AssistCommand(units, SiteId.Of(site)),
             Structure { Owner: Side.Dungeon, Workplace: not null } place => new WorkCommand(units, place.Id),

@@ -46,6 +46,7 @@ internal sealed class Marks(Desk desk, Theme theme)
             {
                 MoveOrder move => (new CellRect(move.Cell, unit.Definition.Size).Center, Canvas.Rgb(0x8fe0ff)),
                 AttackOrder attack => (attack.Target.Position, Canvas.Rgb(0xff7a6a)),
+                BreakOrder smash => (smash.Door.Area.Center, Canvas.Rgb(0xff7a6a)),
                 BuildOrder build => (build.Site.Area.Center, Canvas.Rgb(0xffd27a)),
                 WorkOrder work => (work.Structure.Area.Center, Canvas.Rgb(0xffd27a)),
                 CollectOrder { Item.At: { } at } => (at.Center, Canvas.Rgb(0xffd27a)),
@@ -193,7 +194,7 @@ internal sealed class Marks(Desk desk, Theme theme)
         if (door.Job is { } job)
             DrawJob(job, door, at, width);
         if (door.IsStanding && (isMarked || door.Health < door.MaxHealth - 0.5))
-            DrawBar(new Rectangle(MathF.Round(at.X - width / 2f), MathF.Round(at.Y - 34f * Zoom), width, MathF.Round(7f * Zoom)), (float)(door.Health / door.MaxHealth), HealthOf(Side.Dungeon));
+            DrawBar(new Rectangle(MathF.Round(at.X - width / 2f), MathF.Round(at.Y - 34f * Zoom), width, MathF.Round(7f * Zoom)), (float)(door.Health / door.MaxHealth), HealthOf(door.Owner));
     }
 
     /// <summary>현장 작업. 아직 아무도 오지 않았으면 기다리는 중이라고 알린다.</summary>

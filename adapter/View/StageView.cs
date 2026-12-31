@@ -507,6 +507,13 @@ internal sealed class StageView : IDisposable
             if (lit > 0.01f)
                 map.Glow(torch.At + new Vector2(0f, 0.9f), 4.6f * torch.Flicker(_time), Canvas.Rgb(0xff9a48).WithAlpha(0.6f * lit));
         }
+        foreach (var door in _game.Dungeon.Doors)
+        {
+            if (!door.IsStanding || !IsKnown(door))
+                continue;
+            foreach (var lamp in DungeonView.LampsOf(door))
+                map.Glow(lamp, 0.8f, Tints.Of(door.Owner).WithAlpha(0.6f));
+        }
         foreach (var figure in _figures.Values)
         {
             if (IsVisible(figure.Unit) && figure.Unit.Side == Side.Dungeon)

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Grim.Adapter.Play;
+using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Combat;
 using Grim.Core.Commands;
@@ -584,13 +585,16 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
 
     private void Doorway(Door door)
     {
-        bool isOurs = Game.Territory.Owns(door);
+        bool isOurs = door is { IsStanding: true, Owner: Side.Dungeon };
         Title(door.IsWidened ? "넓은 문" : "문", isOurs);
         ui.Label(Take(26f), $"{door.A.Name} – {door.B.Name}", 21f, Palette.Dim);
         ui.Label(Take(28f), !door.IsStanding ? "부서짐" : door.IsOpen ? "열림" : "닫힘", 24f, door.IsStanding ? Palette.Text : Palette.Danger);
         if (door.IsStanding)
+        {
+            Line("소유", Words.Of(door.Owner), Tints.Of(door.Owner));
             Gauge(door.Health, door.MaxHealth, Slice.BarRed);
-        if (isOurs && door is { IsStanding: true, Job: null })
+        }
+        if (isOurs && door.Job is null)
         {
             bool isBlocked = door.IsOpen && Game.Territory.HasBodiesNear(door);
             bool isAble = Game.Core.LetsFacilitiesRun && !isBlocked;
