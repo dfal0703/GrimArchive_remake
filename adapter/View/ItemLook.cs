@@ -38,9 +38,9 @@ internal static class ItemLook
     {
         if (item.Of is not { } definition)
             return;
-        var sheet = sprites.Sheet($"units/{definition.Look.Sheet}");
+        var sheet = sprites.SheetOf(definition);
         // 몫으로 나뉜 시체는 그만큼 작다.
-        float size = Figure.SheetSize * (float)definition.Look.Scale * definition.Size.Width * (float)Math.Sqrt(item.Share) * scale;
+        float size = UnitSprite.SizeOf(definition) * (float)Math.Sqrt(item.Share) * scale;
         var color = Canvas.Rgb(0xb4aab0);
         if (sheet.Has("death"))
             sheet.Draw("death", at + new Vector2(0f, 0.3f * scale), size * 0.92f, item.Id % 2 == 0, color);
@@ -65,12 +65,14 @@ internal static class ItemLook
     {
         float r = 0.34f * scale;
         at.Y += MathF.Sin(time * 2f) * 0.04f;
-        var light = Canvas.Mix(Canvas.Rgb(0xffb04a), Canvas.Rgb(0xffe9b0), 0.5f + 0.5f * MathF.Sin(time * 3f));
-        Canvas.Polygon([at + new Vector2(0f, -r * 1.3f), at + new Vector2(r * 0.62f, -r * 0.2f), at + new Vector2(r * 0.3f, r), at + new Vector2(-r * 0.4f, r * 0.9f), at + new Vector2(-r * 0.6f, -r * 0.3f)], Canvas.Rgb(0x3a2018));
+        DrawStone(at, r, Canvas.Rgb(0x3a2018));
         r *= 0.84f;
-        Canvas.Polygon([at + new Vector2(0f, -r * 1.3f), at + new Vector2(r * 0.62f, -r * 0.2f), at + new Vector2(r * 0.3f, r), at + new Vector2(-r * 0.4f, r * 0.9f), at + new Vector2(-r * 0.6f, -r * 0.3f)], light);
+        DrawStone(at, r, Canvas.Mix(Canvas.Rgb(0xffb04a), Canvas.Rgb(0xffe9b0), 0.5f + 0.5f * MathF.Sin(time * 3f)));
         Canvas.Polygon([at + new Vector2(0f, -r * 1.3f), at + new Vector2(r * 0.12f, r * 0.2f), at + new Vector2(-r * 0.4f, r * 0.9f), at + new Vector2(-r * 0.6f, -r * 0.3f)], Canvas.Rgb(0xd87a2c));
     }
+
+    private static void DrawStone(Vector2 at, float r, Color color) =>
+        Canvas.Polygon([at + new Vector2(0f, -r * 1.3f), at + new Vector2(r * 0.62f, -r * 0.2f), at + new Vector2(r * 0.3f, r), at + new Vector2(-r * 0.4f, r * 0.9f), at + new Vector2(-r * 0.6f, -r * 0.3f)], color);
 
     /// <summary>인류가 코어에 결합하는 장치. 차가운 빛이 도는 상자다.</summary>
     private static void DrawDevice(Vector2 at, float time, float scale)

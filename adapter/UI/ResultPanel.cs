@@ -59,9 +59,8 @@ internal static class ResultPanel
         }
 
         var buttons = new Rectangle(area.X + 80f, area.Y + area.Height - 100f, area.Width - 160f, 60f);
-        float width = (buttons.Width - 20f) / 2f;
-        if (ui.Button(buttons with { Width = width }, isWon ? "계속하기" : "다시 시작", size: 28f))
+        if (ui.Button(buttons.Column(0, 2, 20f), isWon ? "계속하기" : "다시 시작", size: 28f))
             return isWon ? Choice.Continue : Choice.Restart;
-        return ui.Button(new Rectangle(buttons.X + width + 20f, buttons.Y, width, buttons.Height), "타이틀로", size: 28f) ? Choice.Title : Choice.None;
+        return ui.Button(buttons.Column(1, 2, 20f), "타이틀로", size: 28f) ? Choice.Title : Choice.None;
     }
 }

@@ -20,7 +20,17 @@ internal sealed class HumanMap(Desk desk, Ui ui)
 
     private static readonly Color Paper = Canvas.Rgb(0xd2c19a);
     private static readonly Color Ink = Canvas.Rgb(0x3a2a1c);
+    private static readonly Color RedInk = Canvas.Rgb(0x9a2f2a);
     private static readonly Color Floor = Canvas.Rgb(0xb79f72);
+
+    /// <summary>시설과 계단의 그림에 곱하는 색.</summary>
+    private static readonly Color Faded = Canvas.Rgb(0xe8dcc0);
+
+    /// <summary>지도가 그려진 종이.</summary>
+    private Rectangle _paper;
+
+    /// <summary>종이 위 오른쪽의 정보 칸.</summary>
+    private Rectangle _side;
 
     private Vector2? _center;
     private float _scale;
@@ -36,25 +46,27 @@ internal sealed class HumanMap(Desk desk, Ui ui)
     {
         // 던전 입구는 누구나 아는 곳이라 넣지 않는다.
         var rooms = Game.Dungeon.Rooms.Where(r => !r.IsHall && Archive.KnownRatio(r) > 0.0).ToList();
+        _paper = area.Inset(4f);
+        _side = new Rectangle(area.X + area.Width - 316f, area.Y + 16f, 300f, area.Height - 32f);
         if (ui.IsDrawing)
         {
             Canvas.Rect(area, Canvas.Rgb(0x4a3826));
-            Canvas.Rect(new Rectangle(area.X + 4f, area.Y + 4f, area.Width - 8f, area.Height - 8f), Paper);
+            Canvas.Rect(_paper, Paper);
         }
         if (rooms.Count == 0)
         {
             if (ui.IsDrawing)
-                Canvas.Text("아직 전해진 지형이 없습니다.", new Vector2(area.X + area.Width / 2f, area.Y + area.Height / 2f - 14f), 26f, Ink, TextAlign.Center);
+                Canvas.Text("아직 전해진 지형이 없습니다.", _paper.Center - new Vector2(0f, 14f), 26f, Ink, TextAlign.Center);
             return;
         }
         if (_center is null)
             Fit(area, rooms);
-        var paper = new Rectangle(area.X + 4f, area.Y + 4f, area.Width - 8f, area.Height - 8f);
         if (!ui.IsDrawing)
-            Handle(paper, rooms);
+            Handle(rooms);
         else
-            Draw(paper, rooms);
-        Panel(area, rooms[0].Floor);
+            Draw(rooms);
+        ui.Label(new Rectangle(area.X + 24f, area.Y + 18f, 200f, 34f), rooms[0].Floor.Name, 28f, Ink, bold: true);
+        Side();
     }
 
     private void Fit(Rectangle area, List<Room> rooms)
@@ -67,89 +79,81 @@ internal sealed class HumanMap(Desk desk, Ui ui)
         _scale = Math.Clamp(Math.Min((area.Width - 360f) / (right - left + 6f), (area.Height - 60f) / (bottom - top + 6f)), Farthest, 34f);
     }
 
-    private Vector2 ToScreen(Rectangle area, Vector2 at) => (at - _center!.Value) * _scale + new Vector2(area.X + area.Width / 2f, area.Y + area.Height / 2f);
+    private Vector2 ToScreen(Vector2 at) => (at - _center!.Value) * _scale + _paper.Center;
 
-    private Vector2 ToDungeon(Rectangle area, Vector2 at) => (at - new Vector2(area.X + area.Width / 2f, area.Y + area.Height / 2f)) / _scale + _center!.Value;
+    /// <summary>칸으로 잰 네모를 지도 위의 네모로 바꾼다.</summary>
+    private Rectangle ToScreen(float x, float y, float width, float height) =>
+        new(ToScreen(new Vector2(x, y)), width * _scale, height * _scale);
+
+    private Vector2 ToDungeon(Vector2 at) => (at - _paper.Center) / _scale + _center!.Value;
 
     // 조작
 
-    private void Handle(Rectangle area, List<Room> rooms)
+    private void Handle(List<Room> rooms)
     {
         var input = desk.Host.Input;
-        if (ui.IsOver(area) && input.Wheel != 0f)
+        if (ui.IsOver(_paper) && input.Wheel != 0f)
         {
-            var before = ToDungeon(area, ui.Mouse);
+            var before = ToDungeon(ui.Mouse);
             _scale = Math.Clamp(_scale * MathF.Pow(1.14f, input.Wheel), Farthest, Closest);
-            _center += before - ToDungeon(area, ui.Mouse);
+            _center += before - ToDungeon(ui.Mouse);
         }
-        var side = PanelOf(area);
-        if (ui.Clicked(area) && !Raylib.CheckCollisionPointRec(ui.Mouse, side))
+        if (ui.Clicked(_paper) && !Raylib.CheckCollisionPointRec(ui.Mouse, _side))
         {
-            _grab = ToDungeon(area, ui.Mouse);
+            _grab = ToDungeon(ui.Mouse);
             _pressedAt = ui.Mouse;
         }
         if (_grab is { } held)
-            _center += held - ToDungeon(area, ui.Mouse);
+            _center += held - ToDungeon(ui.Mouse);
         if (input.Left.Released && _grab is not null)
         {
             // 끌지 않고 뗐으면 그 방을 고른 것이다.
             if (Vector2.Distance(_pressedAt, ui.Mouse) < 8f)
-            {
-                var cell = ToDungeon(area, ui.Mouse);
-                _room = rooms.FirstOrDefault(r => r.Area.Contains(Cell.At(cell)));
-            }
+                _room = rooms.FirstOrDefault(r => r.Area.Contains(Cell.At(ToDungeon(ui.Mouse))));
             _grab = null;
         }
     }
 
-    private static Rectangle PanelOf(Rectangle area) => new(area.X + area.Width - 316f, area.Y + 16f, 300f, area.Height - 32f);
-
     // 그리기
 
-    private void Draw(Rectangle area, List<Room> rooms)
+    private void Draw(List<Room> rooms)
     {
-        Canvas.BeginClip(area);
-        Rectangle Box(float x, float y, float width, float height)
-        {
-            var from = ToScreen(area, new Vector2(x, y));
-            return new Rectangle(from.X, from.Y, width * _scale, height * _scale);
-        }
-
+        Canvas.BeginClip(_paper);
         foreach (var room in rooms)
         {
             foreach (var cell in room.Area.Cells())
             {
                 if (Archive.HasSeen(Game.Dungeon.Index(cell)))
-                    Canvas.Rect(Box(cell.X, cell.Y, 1.02f, 1.02f), Floor);
+                    Canvas.Rect(ToScreen(cell.X, cell.Y, 1.02f, 1.02f), Floor);
             }
-            DrawEdges(room, Box);
+            DrawEdges(room);
             if (room.Stairs is { } stairs)
-                ui.Sprites.Image("tiles/stairs_up").Crisp().Draw(Box(stairs.Center.X - 0.5f, stairs.Center.Y - 0.5f, 1f, 1f), Canvas.Rgb(0xe8dcc0));
+                ui.Sprites.Image("tiles/stairs_up").Crisp().Draw(ToScreen(stairs.Center.X - 0.5f, stairs.Center.Y - 0.5f, 1f, 1f), Faded);
             if (room == _room)
-                Canvas.Frame(Box(room.Area.X - 0.15f, room.Area.Y - 0.15f, room.Area.Width + 0.3f, room.Area.Height + 0.3f), 3f, Canvas.Rgb(0x9a2f2a));
+                Canvas.Frame(ToScreen(room.Area.X - 0.15f, room.Area.Y - 0.15f, room.Area.Width + 0.3f, room.Area.Height + 0.3f), 3f, RedInk);
         }
         foreach (var door in Game.Dungeon.Doors)
         {
             if (!door.Area.Cells().Any(c => Archive.HasSeen(Game.Dungeon.Index(c))))
                 continue;
-            Canvas.Rect(Box(door.Area.X, door.Area.Y, door.Area.Width, door.Area.Height), Canvas.Rgb(0x7a5a34));
+            Canvas.Rect(ToScreen(door.Area.X, door.Area.Y, door.Area.Width, door.Area.Height), Canvas.Rgb(0x7a5a34));
             foreach (var beyond in (Room[])[door.A, door.B])
             {
                 if (Archive.KnownRatio(beyond) <= 0.0)
-                    DrawUnknown(area, door, beyond);
+                    DrawUnknown(door, beyond);
             }
         }
         foreach (var (corner, id) in Archive.Buildings)
-            DrawBuilding(Game.Data.Structure(id), corner, Box);
+            DrawBuilding(Game.Data.Structure(id), corner);
         foreach (var trap in Archive.Traps)
-            DrawTrap(ToScreen(area, trap.Key.Center), _scale * 0.34f);
+            Icons.Cross(ToScreen(trap.Key.Center), _scale * 0.34f, _scale * 0.34f * 0.45f, RedInk);
         foreach (var room in rooms)
-            DrawMonsters(room, area);
+            DrawMonsters(room);
         if (_showsProgress)
         {
             foreach (var room in rooms)
             {
-                var at = ToScreen(area, new Vector2(room.Area.Center.X, room.Area.Y + 0.4f));
+                var at = ToScreen(new Vector2(room.Area.Center.X, room.Area.Y + 0.4f));
                 double known = Archive.KnownRatio(room);
                 Canvas.OutlinedText(known >= 0.95 ? "확인 완료" : "일부 확인", at, 21f, Canvas.Rgb(known >= 0.95 ? 0xcfe8b0u : 0xffd890u), Ink, TextAlign.Center);
             }
@@ -158,65 +162,54 @@ internal sealed class HumanMap(Desk desk, Ui ui)
     }
 
     /// <summary>벽과 맞닿은 쪽에만 줄을 긋는다. 아직 못 본 쪽은 열어 둔다.</summary>
-    private void DrawEdges(Room room, Func<float, float, float, float, Rectangle> box)
+    private void DrawEdges(Room room)
     {
         foreach (var cell in room.Area.Cells())
         {
             if (!Archive.HasSeen(Game.Dungeon.Index(cell)))
                 continue;
             if (cell.Y == room.Area.Y)
-                Canvas.Rect(box(cell.X, cell.Y - 0.08f, 1.02f, 0.14f), Ink);
+                Canvas.Rect(ToScreen(cell.X, cell.Y - 0.08f, 1.02f, 0.14f), Ink);
             if (cell.Y == room.Area.Bottom - 1)
-                Canvas.Rect(box(cell.X, cell.Y + 0.94f, 1.02f, 0.14f), Ink);
+                Canvas.Rect(ToScreen(cell.X, cell.Y + 0.94f, 1.02f, 0.14f), Ink);
             if (cell.X == room.Area.X)
-                Canvas.Rect(box(cell.X - 0.08f, cell.Y, 0.14f, 1.02f), Ink);
+                Canvas.Rect(ToScreen(cell.X - 0.08f, cell.Y, 0.14f, 1.02f), Ink);
             if (cell.X == room.Area.Right - 1)
-                Canvas.Rect(box(cell.X + 0.94f, cell.Y, 0.14f, 1.02f), Ink);
+                Canvas.Rect(ToScreen(cell.X + 0.94f, cell.Y, 0.14f, 1.02f), Ink);
         }
     }
 
     /// <summary>문 너머를 아직 모른다는 표시. 짧은 선 끝에 물음표를 단다.</summary>
-    private void DrawUnknown(Rectangle area, Door door, Room beyond)
+    private void DrawUnknown(Door door, Room beyond)
     {
         var from = door.Area.Center;
         var away = door.IsVertical
             ? new Vector2(0f, beyond.Area.Center.Y < from.Y ? -1f : 1f)
             : new Vector2(beyond.Area.Center.X < from.X ? -1f : 1f, 0f);
-        var a = ToScreen(area, from + away * 0.6f);
-        var b = ToScreen(area, from + away * 1.7f);
-        Canvas.Line(a, b, 3f, Ink);
-        var mark = ToScreen(area, from + away * 2.4f);
+        Canvas.Line(ToScreen(from + away * 0.6f), ToScreen(from + away * 1.7f), 3f, Ink);
+        var mark = ToScreen(from + away * 2.4f);
         Canvas.Text("?", mark - new Vector2(0f, _scale * 0.6f), _scale * 1.2f, Ink, TextAlign.Center, bold: true);
     }
 
-    private void DrawBuilding(StructureDefinition structure, Cell corner, Func<float, float, float, float, Rectangle> box)
+    private void DrawBuilding(StructureDefinition structure, Cell corner)
     {
         if (structure.Kind == StructureKind.Wall)
         {
-            Canvas.Rect(box(corner.X, corner.Y, 1f, 1f), Canvas.Rgb(0x6d5842));
+            Canvas.Rect(ToScreen(corner.X, corner.Y, 1f, 1f), Canvas.Rgb(0x6d5842));
             return;
         }
         // 돌려 지은 시설은 가로세로가 다를 수 있지만, 지도에서는 자리만 알면 된다.
-        var area = box(corner.X, corner.Y, structure.Size.Width, structure.Size.Height);
+        var area = ToScreen(corner.X, corner.Y, structure.Size.Width, structure.Size.Height);
         if (structure.Kind == StructureKind.Tower)
         {
-            ui.Sprites.Sheet($"units/{structure.Look}").Draw("idle", new Vector2(area.X + area.Width / 2f, area.Y + area.Height), area.Height, false, Canvas.Rgb(0xe8dcc0));
+            ui.Sprites.Sheet(StructureLook.PathOf(structure)).Draw("idle", new Vector2(area.X + area.Width / 2f, area.Y + area.Height), area.Height, false, Faded);
             return;
         }
-        var image = ui.Sprites.Image(StructureLook.PathOf(structure));
-        float scale = Math.Min(area.Width / image.Width, area.Height / image.Height);
-        image.Draw(new Rectangle(area.X + (area.Width - image.Width * scale) / 2f, area.Y + (area.Height - image.Height * scale) / 2f, image.Width * scale, image.Height * scale), Canvas.Rgb(0xe8dcc0));
-    }
-
-    private static void DrawTrap(Vector2 at, float r)
-    {
-        var red = Canvas.Rgb(0x9a2f2a);
-        Canvas.Line(at + new Vector2(-r, -r), at + new Vector2(r, r), r * 0.45f, red);
-        Canvas.Line(at + new Vector2(r, -r), at + new Vector2(-r, r), r * 0.45f, red);
+        ui.Sprites.Image(StructureLook.PathOf(structure)).DrawFitted(area, Faded);
     }
 
     /// <summary>그 방에서 보았다는 몬스터. 자리까지는 전해지지 않으므로, 보고된 땅의 빈 곳에 늘어놓는다.</summary>
-    private void DrawMonsters(Room room, Rectangle area)
+    private void DrawMonsters(Room room)
     {
         var seen = Archive.SeenIn(room).Where(m => !m.Structure).ToList();
         if (seen.Count == 0)
@@ -224,9 +217,10 @@ internal sealed class HumanMap(Desk desk, Ui ui)
         var spots = Spots(room, seen.Count);
         for (int i = 0; i < spots.Count; i++)
         {
-            var foot = ToScreen(area, spots[i].Center + new Vector2(0f, 0.6f));
-            ui.Sprites.Sheet($"units/{seen[i].Look.Sheet}").DrawOutline("idle", foot, _scale * 1.35f, false, Paper, 2f);
-            ui.Sprites.Sheet($"units/{seen[i].Look.Sheet}").Draw("idle", foot, _scale * 1.35f);
+            var foot = ToScreen(spots[i].Center + new Vector2(0f, 0.6f));
+            var sheet = ui.Sprites.SheetOf(seen[i]);
+            sheet.DrawOutline("idle", foot, _scale * 1.35f, false, Paper, 2f);
+            sheet.Draw("idle", foot, _scale * 1.35f);
         }
     }
 
@@ -260,11 +254,9 @@ internal sealed class HumanMap(Desk desk, Ui ui)
 
     // 정보
 
-    private void Panel(Rectangle area, Floor floor)
+    private void Side()
     {
-        var side = PanelOf(area);
-        ui.Label(new Rectangle(area.X + 24f, area.Y + 18f, 200f, 34f), floor.Name, 28f, Ink, bold: true);
-        if (ui.Button(side with { Height = 44f }, "탐사 상태 보기", active: _showsProgress, size: 22f))
+        if (ui.Button(_side with { Height = 44f }, "탐사 상태 보기", active: _showsProgress, size: 22f))
             _showsProgress = !_showsProgress;
         if (_room is not { } room)
             return;
@@ -278,7 +270,7 @@ internal sealed class HumanMap(Desk desk, Ui ui)
             ("함정", [.. traps.Select(t => Name(t.Id, t.Name, 1))]),
         }.Where(l => l.Items.Count > 0).ToList();
         float height = 66f + (lines.Count == 0 ? 34f : lines.Sum(l => 34f + l.Items.Count * 28f));
-        var box = new Rectangle(side.X, side.Y + 56f, side.Width, height);
+        var box = new Rectangle(_side.X, _side.Y + 56f, _side.Width, height);
         ui.Frame(Slice.Panel, box);
         ui.Label(new Rectangle(box.X + 20f, box.Y + 14f, box.Width - 40f, 32f), room.Name, 25f, Palette.BronzeLight, bold: true);
         float y = box.Y + 52f;

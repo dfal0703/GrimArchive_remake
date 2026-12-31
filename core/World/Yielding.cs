@@ -186,11 +186,11 @@ internal sealed class Yielding(Game game)
     /// <summary>
     /// 지나갈 아군의 길에서 벗어나는 걸음. 몇 걸음 안에 그럴 자리가 없으면 그 길에서 더 나중에 지날 옆 칸으로 물러서고, 그런 칸도 없으면 null이다.
     /// </summary>
-    /// <param name="fits">선 자리를 크게 벗어나면 안 될 때의 조건. 이때는 옆 칸만 본다</param>
+    /// <param name="fits">선 자리를 크게 벗어나면 안 될 때의 조건. 이때는 한 걸음만 옮긴다</param>
     private List<Cell>? AsideFrom(Unit idle, Unit passer, Func<CellRect, bool>? fits = null)
     {
         var way = passer.Walk.Path.Take(ClearedSteps).Select(passer.BodyAt).ToList();
-        if (game.Routes.Nearby(idle, IsClear, fits is null ? FarthestAside : Walk.Diagonal) is { } path)
+        if (game.Routes.Nearby(idle, IsClear, fits is null ? FarthestAside : 1.0) is { } path)
             return path;
 
         var room = game.Dungeon.RoomAt(idle.At);

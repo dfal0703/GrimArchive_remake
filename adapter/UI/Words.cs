@@ -176,7 +176,7 @@ internal static class Words
 
     // 인류
 
-    public static string Of(MissionKind mission, UnitDefinition? quarry = null) => mission switch
+    public static string Of(MissionKind mission, UnitDefinition? quarry) => mission switch
     {
         MissionKind.Hide => "은신처 찾기",
         MissionKind.Explore => "탐색",

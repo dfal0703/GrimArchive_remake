@@ -1,3 +1,4 @@
+using Grim.Adapter.View;
 using Grim.Core.Data;
 
 namespace Grim.Adapter;
@@ -22,12 +23,12 @@ public sealed record GameContext(GameData Data, IReadOnlyDictionary<string, Fiel
     private static void CheckDrawings(GameData data)
     {
         foreach (var unit in data.Units.Values)
-            Need($"유닛 '{unit.Id}'", $"units/{unit.Look.Sheet}");
+            Need($"유닛 '{unit.Id}'", UnitSprite.PathOf(unit));
         foreach (var structure in data.Structures.Values)
         {
-            Need($"시설 '{structure.Id}'", View.StructureLook.PathOf(structure));
+            Need($"시설 '{structure.Id}'", StructureLook.PathOf(structure));
             if (structure.Kind == StructureKind.Wall)
-                Need($"시설 '{structure.Id}'", View.StructureLook.PartsOf(structure));
+                Need($"시설 '{structure.Id}'", StructureLook.PartsOf(structure));
         }
 
         static void Need(string what, string picture)

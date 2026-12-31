@@ -129,7 +129,7 @@ public sealed class TitleScene(GameContext context) : Scene
 
     private bool Restart()
     {
-        bool? answer = Menus.Confirm(_ui, "새로 시작", "하던 판은 지워집니다.", "새로 시작");
+        bool? answer = Menus.Confirm(_ui, "새로 시작", "하던 판은 지워집니다.");
         if (answer == true)
             Host.SwitchTo(PlayScene.Begin(context));
         return answer is not null;

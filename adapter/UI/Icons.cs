@@ -69,6 +69,13 @@ internal static class Icons
         Canvas.Circle(at, r * 0.3f, Palette.Ink);
     }
 
+    /// <summary>가위표</summary>
+    public static void Cross(Vector2 at, float r, float thickness, Color color)
+    {
+        Canvas.Line(at + new Vector2(-r, -r), at + new Vector2(r, r), thickness, color);
+        Canvas.Line(at + new Vector2(r, -r), at + new Vector2(-r, r), thickness, color);
+    }
+
     // 기술
 
     /// <summary>기술의 움직임을 본뜬 그림.</summary>
@@ -145,7 +152,7 @@ internal static class Icons
 
     // 상태
 
-    public static Color ColorOf(StatusKind kind) => Canvas.Rgb(kind switch
+    private static Color ColorOf(StatusKind kind) => Canvas.Rgb(kind switch
     {
         StatusKind.Stun or StatusKind.Stagger => 0xffe08au,
         StatusKind.Root or StatusKind.Caught => 0xff8a5au,
@@ -213,9 +220,7 @@ internal static class Icons
         ui.Frame(Slice.Slot, slot);
         if (!ui.IsDrawing)
             return;
-        var sheet = ui.Sprites.Sheet($"units/{unit.Look.Sheet}");
-        float size = slot.Height * 1.02f;
-        sheet.Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), size, mirrored: true, color);
+        ui.Sprites.SheetOf(unit).Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height * 1.02f, mirrored: true, color);
     }
 
     /// <summary>칸 안에 담은 시설의 모습.</summary>
@@ -226,14 +231,9 @@ internal static class Icons
             return;
         if (structure.Kind == StructureKind.Tower)
         {
-            ui.Sprites.Sheet($"units/{structure.Look}").Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height, false, color);
+            ui.Sprites.Sheet(StructureLook.PathOf(structure)).Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height, false, color);
             return;
         }
-        var image = ui.Sprites.Image(StructureLook.PathOf(structure));
-        float room = Math.Min(slot.Width, slot.Height) * 0.84f;
-        float scale = Math.Min(room / image.Width, room / image.Height);
-        float width = image.Width * scale;
-        float height = image.Height * scale;
-        image.Draw(new Rectangle(slot.X + (slot.Width - width) / 2f, slot.Y + (slot.Height - height) / 2f, width, height), color);
+        ui.Sprites.Image(StructureLook.PathOf(structure)).DrawFitted(slot.Inset(slot.Width * 0.08f), color);
     }
 }

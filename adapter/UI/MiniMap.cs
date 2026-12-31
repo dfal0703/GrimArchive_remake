@@ -2,6 +2,7 @@ using System.Numerics;
 using Grim.Adapter.Play;
 using Grim.Adapter.View;
 using Grim.Core;
+using Grim.Core.Data;
 using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
@@ -20,11 +21,10 @@ internal sealed class MiniMap(Desk desk, Ui ui)
 
     public void Run()
     {
-        ui.Panel("minimap", Area);
-        ui.Frame(Slice.Panel, Area);
+        ui.Panel("minimap", Area, Slice.Panel);
         var (origin, scale) = Fit();
         // 누르거나 끌면 그 자리로 화면이 옮겨 간다. 부대는 움직이지 않는다.
-        if (ui.Dragging("minimap", new Rectangle(Area.X + 8f, Area.Y + 8f, Area.Width - 16f, Area.Height - 16f)))
+        if (ui.Dragging("minimap", Area.Inset(8f)))
             desk.Rig.JumpTo((ui.Mouse - origin) / scale);
         if (ui.IsDrawing)
             Draw(origin, scale);
@@ -34,8 +34,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
     private (Vector2 Origin, float Scale) Fit()
     {
         float scale = MathF.Min(Size / Floor.Area.Width, Size / Floor.Area.Height);
-        var center = new Vector2(Area.X + Area.Width / 2f, Area.Y + Area.Height / 2f);
-        return (center - Floor.Area.Center * scale, scale);
+        return (Area.Center - Floor.Area.Center * scale, scale);
     }
 
     private void Draw(Vector2 origin, float scale)
@@ -56,7 +55,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         foreach (var structure in Game.Dungeon.Structures)
         {
             // 지형인 벽과 이정표만 그린다. 다른 시설과 함정은 넣지 않는다.
-            if (structure.Definition.Kind == Core.Data.StructureKind.Wall && IsShown(structure.Room) && structure.IsBuilt)
+            if (structure.Definition.Kind == StructureKind.Wall && IsShown(structure.Room) && structure.IsBuilt)
                 Canvas.Rect(Box(structure.Area), Canvas.Rgb(territory.IsLit(structure.Room) ? 0x8a8098u : 0x4c4656u));
         }
         foreach (var door in Game.Dungeon.Doors)
@@ -69,18 +68,18 @@ internal sealed class MiniMap(Desk desk, Ui ui)
             if (room.Stairs is not { } stairs || !territory.IsKnown(room))
                 continue;
             if (room.IsHall)
-                DrawStairs(origin + stairs.Center * scale, 6.5f);
+                DrawStairs(origin + stairs.Center * scale);
             else
-                DrawArrow(origin + stairs.Center * scale, 6f);
+                DrawArrow(origin + stairs.Center * scale);
         }
         foreach (var structure in Game.Dungeon.Structures)
         {
             if (!IsShown(structure.Room))
                 continue;
             var center = origin + structure.Area.Center * scale;
-            if (structure.Definition.Kind == Core.Data.StructureKind.Stairs)
-                DrawStairs(center, 6.5f);
-            else if (structure.Definition.Kind == Core.Data.StructureKind.Core)
+            if (structure.Definition.Kind == StructureKind.Stairs)
+                DrawStairs(center);
+            else if (structure.Definition.Kind == StructureKind.Core)
                 DrawCore(center);
         }
         foreach (var unit in Game.Units)
@@ -90,7 +89,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
             float r = desk.Selection.Contains(unit) ? 4.5f : 3.4f;
             var at = origin + unit.Position * scale;
             Canvas.Circle(at, r + 1.2f, Canvas.Rgb(0x120e16));
-            Canvas.Circle(at, r, desk.Selection.Contains(unit) ? Canvas.Rgb(0xfff0b0) : Tints.Of(unit.Side));
+            Canvas.Circle(at, r, desk.Selection.Contains(unit) ? Tints.Picked : Tints.Of(unit.Side));
         }
         DrawSight(origin, scale);
     }
@@ -108,11 +107,15 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         Canvas.Frame(new Rectangle(left, top, right - left, bottom - top), 2f, Palette.BronzeLight.WithAlpha(0.8f));
     }
 
-    private static void DrawArrow(Vector2 at, float r) =>
-        Canvas.Polygon([at + new Vector2(r, 0f), at + new Vector2(-r * 0.7f, r), at + new Vector2(-r * 0.7f, -r)], Canvas.Rgb(0xd8e8ff));
-
-    private static void DrawStairs(Vector2 at, float r)
+    private static void DrawArrow(Vector2 at)
     {
+        const float r = 6f;
+        Canvas.Polygon([at + new Vector2(r, 0f), at + new Vector2(-r * 0.7f, r), at + new Vector2(-r * 0.7f, -r)], Canvas.Rgb(0xd8e8ff));
+    }
+
+    private static void DrawStairs(Vector2 at)
+    {
+        const float r = 6.5f;
         Canvas.Rect(at.X - r, at.Y - r, r * 2f, r * 2f, Canvas.Rgb(0x1a141e));
         for (int i = 0; i < 3; i++)
             Canvas.Rect(at.X - r + 1.5f, at.Y - r + 2f + i * r * 0.62f, (r * 2f - 3f) * (1f - i * 0.28f), r * 0.34f, Canvas.Rgb(0xd8c8a8));

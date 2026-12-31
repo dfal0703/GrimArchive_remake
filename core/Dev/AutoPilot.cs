@@ -181,7 +181,7 @@ public sealed class AutoPilot
                 .OrderBy(u => u.Body.GapTo(core.Heart.Area)).ThenBy(u => u.Id).Take(3).Select(u => u.Id)];
             if (core.Heart.Job is null)
                 _give(new JobCommand(SiteId.Of(core.Heart), JobKind.Restore, hands));
-            else if (!Mine().Any(u => u.Order is BuildOrder order && order.Site == core.Heart))
+            else if (!_game.Units.BuildersOf(core.Heart).Any())
                 _give(new AssistCommand(hands, SiteId.Of(core.Heart)));
         }
     }
@@ -244,7 +244,7 @@ public sealed class AutoPilot
         {
             if (place is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true, IsIdleStudio: false })
                 continue;
-            var crew = Mine().Where(u => u.Order is WorkOrder order && order.Structure == place).ToList();
+            var crew = _game.Units.WorkersOf(place).ToList();
             if (place.Definition.Kind == StructureKind.Resource && _game.Treasury.Available.Energy > PlentyEnergy)
             {
                 // 쓸 만큼 쌓였으면 일꾼도 싸움에 보탠다.
@@ -269,7 +269,7 @@ public sealed class AutoPilot
         foreach (var structure in _game.Dungeon.Structures)
         {
             if (structure is { Owner: Side.Dungeon, Job: not null } && structure != _game.Core.Heart
-                && !Mine().Any(u => u.Order is BuildOrder order && order.Site == structure) && Spare(structure.Area) is { } hand)
+                && !_game.Units.BuildersOf(structure).Any() && Spare(structure.Area) is { } hand)
                 _give(new AssistCommand([hand.Id], SiteId.Of(structure)));
         }
         if (_game.Dungeon.Structures.Any(s => s is { Owner: Side.Dungeon, IsBuilt: false }) || Mine().Count() < 5)

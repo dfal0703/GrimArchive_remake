@@ -1,5 +1,6 @@
 using System.Numerics;
 using Grim.Adapter.Play;
+using Grim.Adapter.View;
 using Grim.Core.Codex;
 using Grim.Core.Data;
 using Grim.Engine;
@@ -21,13 +22,8 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Codex)
+        if (Windows.Open(desk, ui, WindowKind.Codex, Windows.Wide, "인류 도감", Slice.Header) is not { } inner)
             return;
-        var area = ResearchWindow.Area;
-        ui.Panel("codex", area);
-        var inner = ui.Window(area, "인류 도감");
-        if (ui.CloseButton(area))
-            desk.Show(WindowKind.None);
         var known = desk.Data.Units.Values.Where(u => u.Side == Side.Human && Codex.Find(u) is not null).ToList();
         if (known.Count == 0)
         {
@@ -45,13 +41,11 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
     {
         const float Row = 66f;
         ui.Frame(Slice.Inset, area);
-        var rows = new Rectangle(area.X + 8f, area.Y + 8f, area.Width - 16f, area.Height - 16f);
-        float content = units.Count * Row;
-        float y = ui.BeginScroll(rows, _list, content);
-        foreach (var unit in units)
+        var rows = ui.BeginScroll(area.Inset(8f), _list, units.Count * Row);
+        for (int i = 0; i < units.Count; i++)
         {
-            var row = new Rectangle(rows.X, y, rows.Width - (content > rows.Height ? 14f : 0f), Row - 6f);
-            y += Row;
+            var unit = units[i];
+            var row = rows with { Y = rows.Y + i * Row, Height = Row - 6f };
             if (ui.Row(row, selected: unit == _chosen))
             {
                 _chosen = unit;
@@ -59,7 +53,7 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
             }
             if (ui.IsDrawing)
             {
-                ui.Sprites.Sheet($"units/{unit.Look.Sheet}").Draw("idle", new Vector2(row.X + 34f, row.Y + 57f), 58f, mirrored: true);
+                ui.Sprites.SheetOf(unit).Draw("idle", new Vector2(row.X + 34f, row.Y + 57f), 58f, mirrored: true);
                 if (Codex.Fresh.Contains(unit.Id))
                     Canvas.Circle(new Vector2(row.X + row.Width - 14f, row.Y + 14f), 5f, Palette.Warning);
             }
@@ -88,7 +82,7 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
         // 아직 겪지 못한 기술은 몇 가지가 더 있는지도 알리지 않는다.
         var skills = unit.Skills.Where(record.Shows).ToList();
         float content = skills.Count * 92f + (showsStats ? unit.Traits.Count * 66f : 0f);
-        float y = ui.BeginScroll(body, _page, content);
+        float y = ui.BeginScroll(body, _page, content).Y;
         foreach (var skill in skills)
         {
             var row = new Rectangle(body.X, y, body.Width - 16f, 84f);
@@ -121,10 +115,9 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
             ("마력", $"{stats.Magic:0}"), ("치명타", $"{stats.Critical:0}%"),
             ("마법 방어", $"{stats.MagicDefense:0}"), ("마나", $"{stats.Mana:0}"),
         ];
-        float half = (area.Width - 40f) / 2f;
         for (int i = 0; i < cells.Length; i++)
         {
-            var cell = new Rectangle(area.X + i % 2 * (half + 40f), area.Y + i / 2 * 34f, half, 30f);
+            var cell = new Rectangle(area.X, area.Y + i / 2 * 34f, area.Width, 30f).Column(i % 2, 2, 40f);
             ui.Label(cell, cells[i].Name, 22f, Palette.Dim);
             ui.Label(cell, cells[i].Value, 22f, Palette.Text, TextAlign.Right);
         }

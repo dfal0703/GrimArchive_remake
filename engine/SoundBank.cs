@@ -36,7 +36,7 @@ public sealed class SoundBank : IDisposable
             Raylib.SetMasterVolume(Math.Clamp(volume, 0f, 1f));
     }
 
-    public void Play(string name, float volume = 1f, float pitch = 1f)
+    public void Play(string name, float volume = 1f)
     {
         if (!_ready || volume <= 0.01f || !_sounds.TryGetValue(name, out var entry))
             return;
@@ -45,7 +45,6 @@ public sealed class SoundBank : IDisposable
             return;
         _sounds[name] = (entry.Sound, now);
         Raylib.SetSoundVolume(entry.Sound, volume);
-        Raylib.SetSoundPitch(entry.Sound, pitch);
         Raylib.PlaySound(entry.Sound);
     }
 

@@ -46,7 +46,7 @@ internal sealed class SpeechView
 
     public void Draw(WorldView camera, Func<Figure, bool> isVisible)
     {
-        float zoom = Math.Clamp(camera.Scale / 72f, 0.75f, 1.25f);
+        float zoom = Math.Clamp(camera.Zoom, 0.75f, 1.25f);
         foreach (var bubble in _bubbles.Values.OrderBy(b => b.Line.Rank).ThenBy(b => b.Speaker.Foot.Y))
         {
             if (isVisible(bubble.Speaker))
@@ -81,7 +81,7 @@ internal sealed class SpeechView
 
         float line = (bubble.Line.IsCommand ? 3.5f : 2.5f) * scale;
         Canvas.Polygon([new Vector2(tip.X - 8f * scale, box.Y + box.Height - 2f), new Vector2(tip.X + 8f * scale, box.Y + box.Height - 2f), tip], edge);
-        Raylib.DrawRectangleRounded(new Rectangle(box.X - line, box.Y - line, box.Width + line * 2f, box.Height + line * 2f), 0.45f, 6, edge);
+        Raylib.DrawRectangleRounded(box.Inset(-line), 0.45f, 6, edge);
         Raylib.DrawRectangleRounded(box, 0.4f, 6, paper);
         Canvas.Polygon([new Vector2(tip.X - 5f * scale, box.Y + box.Height - 1f), new Vector2(tip.X + 5f * scale, box.Y + box.Height - 1f), tip - new Vector2(0f, 4f * scale)], paper);
         if (open > 0.8f)
