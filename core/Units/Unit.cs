@@ -121,6 +121,9 @@ public sealed class Unit
     /// <summary>마지막으로 다친 때.</summary>
     public double LastHurt { get; internal set; } = double.NegativeInfinity;
 
+    /// <summary>마지막으로 이 유닛을 다치게 한 유닛.</summary>
+    internal Unit? LastAttacker { get; set; }
+
     /// <summary>마지막으로 치료받은 때.</summary>
     public double LastHealed { get; internal set; } = double.NegativeInfinity;
 

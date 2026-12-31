@@ -407,7 +407,7 @@ public sealed class Expeditions
             return;
         if (!IsWorkDone(squad) && squad.Elapsed < LongestStay)
         {
-            if (!squad.IsSearching && !HasCoreWork(squad))
+            if (!squad.IsSearching && !HasCoreWork(squad) && squad.Leader?.Room == squad.Room)
                 Command(squad, SpeechTopic.Search);
             squad.IsSearching = true;
             return;

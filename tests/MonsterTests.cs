@@ -2,6 +2,7 @@ using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Geometry;
+using Grim.Core.Units;
 using Grim.Core.World;
 
 namespace Grim.Tests;
@@ -42,6 +43,23 @@ public class MonsterTests
         Assert.False(game.Population.CanAdmit(game.Room("workyard"), 1));
         Assert.True(game.RunUntil(() => game.Units.Any(u => u.Definition.Id == "signalman" && u.Side == Side.Wild), 2.0));
         Assert.True(game.RunUntil(() => game.Room("workyard").IsCleared, 30.0));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 방_밖에서_맞을_때만_몸을_숨긴다(bool isHurtFromOutside)
+    {
+        var game = Stage.Empty();
+        game.Do(new DoorCommand(game.Dungeon.Doors.First(d => !d.IsPassage).Id, true));
+        var mine = game.Put("tumbler", 12, 37);
+        var outside = game.Send(MissionKind.Explore, ("escort", 12, 42))[0].Freeze();
+        var inside = game.Put("signalman", 13, 37, Side.Wild).Freeze();
+        game.Fighting.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
+        game.Vanish(inside);
+        bool hid = game.RunUntil(() => mine.Intent.Kind == IntentKind.TakeCover, 2.0);
+        Assert.Contains(outside, mine.Awareness.Enemies.Keys);
+        Assert.Equal(isHurtFromOutside, hid);
     }
 
     [Fact]

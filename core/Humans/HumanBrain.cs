@@ -45,7 +45,7 @@ internal sealed class HumanBrain(Game game)
             Guard(unit);
             return;
         }
-        if (IsCurious(unit, mind) && game.Senses.Listen(unit))
+        if (TakesNotice(unit, mind) && game.Senses.Listen(unit))
             return;
 
         Talk(unit, mind);
@@ -105,7 +105,7 @@ internal sealed class HumanBrain(Game game)
     /// 들려온 소리에 하던 일을 멈출지. 물건을 챙기거나 시설과 코어를 다루는 사람, 모이거나 문을 부수거나 돌아가는 무리는 하던 일을 잇는다.
     /// 하던 조사는 함정이 움직인 소리로는 멈추지 않는다.
     /// </summary>
-    private bool IsCurious(Unit unit, HumanMind mind)
+    private bool TakesNotice(Unit unit, HumanMind mind)
     {
         if (mind.Squad.Stage != SquadStage.Act || mind.Chore is not (null or LookChore or InvestigateChore))
             return false;

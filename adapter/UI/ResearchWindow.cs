@@ -28,8 +28,8 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
 
     private Game Game => desk.Game;
 
-    /// <summary>새로 드러났는데 아직 보지 않은 연구가 있는지.</summary>
-    public bool HasNews => desk.Data.Research.Values.Any(r => !_noticed.Contains(r.Id) && Game.Laboratory.IsRevealed(r));
+    /// <summary>새로 드러났는데 아직 보지 않은 연구가 있는지. 코어를 깨우기 전에는 연구할 수 없으니 알리지 않는다.</summary>
+    public bool HasNews => Game.Core.WasActivated && desk.Data.Research.Values.Any(r => !_noticed.Contains(r.Id) && Game.Laboratory.IsRevealed(r));
 
     public void Run()
     {

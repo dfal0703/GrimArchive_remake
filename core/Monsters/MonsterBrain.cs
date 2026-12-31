@@ -86,7 +86,7 @@ internal sealed class MonsterBrain(Game game)
     /// </summary>
     private bool TakeCover(Unit unit)
     {
-        if (game.Time - unit.LastHurt > CoverSeconds)
+        if (game.Time - unit.LastHurt > CoverSeconds || unit.LastAttacker is not { IsTargetable: true } attacker || attacker.Room == unit.Room)
             return false;
         var shooters = unit.Awareness.Enemies.Keys.Where(e => e.IsTargetable && e.Room != unit.Room).Select(e => e.Body).ToList();
         if (shooters.Count == 0)

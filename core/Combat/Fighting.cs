@@ -537,6 +537,7 @@ public sealed class Fighting
 
         target.LastFought = _game.Time;
         target.LastHurt = _game.Time;
+        target.LastAttacker = attacker ?? target.LastAttacker;
         if (damage >= target.Base.MaxHealth * 0.1)
             _game.Senses.Noise(target.Eye, NoiseKind.Cry, target);
         if (damage >= target.Health && target.Shells > 1)
