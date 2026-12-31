@@ -17,14 +17,20 @@ F=ma의 규칙을 이 저장소에 맞게 옮긴 것이다. PR은 쓰지 않고 
 - 버전은 `MAJOR.MINOR.PATCH`, 태그는 `v0.1.0` 형식이다. 정식으로 내기 전까지는 `0.x`를 쓴다.
 - 초기 구현까지는 `main`에 직접 커밋했고, 그 끝(`v0.1.0`)에서 `develop`을 나눴다. 아래 철칙은 그다음부터 적용한다.
 
+## 원격 저장소
+
+[dfal0703/GrimArchive](https://github.com/dfal0703/GrimArchive)를 쓴다. 누구나 볼 수 있다.
+
+- 작업을 시작할 때 `git pull`로 받고, 머지한 뒤 `git push`로 올린다. `main`과 `develop`, 버전 태그만 올리고 `feature/` 같은 작업 브랜치는 올리지 않는다.
+- 기획 메모(`문서/기획메모`)와 드라이브 원문 사본(`문서/원문사본`)은 올리지 않는다.
+- 커밋 기록의 앞부분은 [Unity 판](https://github.com/Noupu03/GrimArchive/tree/ssh.09.15)의 것이고, 그 마지막 커밋 뒤로 이 게임의 기록이 이어진다. 0.3.0을 내보낸 뒤(2027-01-01)에 이어 붙이면서 커밋 번호가 바뀌어, 0.3.0까지의 실행 파일에 적힌 커밋 번호는 이 저장소에 없다.
+
 ## 철칙
 
 1. `main`과 `develop`에는 직접 커밋하지 않는다. 머지 커밋만 들어간다.
 2. 머지는 항상 `--no-ff`로 해서 브랜치가 있었다는 기록을 남긴다.
-3. 원격을 두게 되면 `main`과 `develop`에는 `push --force`를 쓰지 않는다.
+3. `main`과 `develop`에는 `push --force`를 쓰지 않는다.
 4. 머지가 끝난 브랜치는 지운다.
-
-아직 원격 저장소가 없다. 두게 되면 작업을 시작할 때 `git pull`로 받고, 머지한 뒤 `git push`로 올린다.
 
 ## 일반 작업 (feature)
 
@@ -60,12 +66,15 @@ git tag -a v0.2.0 -m "0.2.0"
 git switch develop
 git merge --no-ff release/0.2.0
 git branch -d release/0.2.0
+git switch main
 dotnet publish adapter       # 배포 파일은 태그를 붙인 main에서 만든다
+git push origin main develop v0.2.0
+gh release create v0.2.0 dist/GrimArchive-0.2.0-win-x64.zip --verify-tag
 ```
 
 ## 긴급 수정 (hotfix)
 
-내보낸 버전에 문제가 생겼을 때만 쓴다. 일반 버그는 `feature/`로 고친다.
+내보낸 버전에 문제가 생겼을 때만 쓴다. 일반 버그는 `feature/`로 고친다. 문서만 고칠 때는 버전을 올리지 않고 태그도 붙이지 않는다.
 
 ```
 git switch -c hotfix/save-crash main
