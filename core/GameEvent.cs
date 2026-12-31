@@ -43,6 +43,10 @@ public sealed record Shifted(Unit Unit, Vector2 From, StrikeResult? Cause) : Gam
 
 public sealed record Spawned(Unit Unit) : GameEvent;
 
+/// <summary>계단을 건너 다른 층에 나타났다.</summary>
+/// <param name="From">건너기 전에 서 있던 자리</param>
+public sealed record Climbed(Unit Unit, Vector2 From) : GameEvent;
+
 /// <param name="Killer">쓰러뜨린 유닛. 함정이나 독이면 null이다</param>
 public sealed record Died(Unit Unit, Unit? Killer) : GameEvent;
 
@@ -122,6 +126,10 @@ public sealed record ItemRuined(Item Item, Cell At, Unit By) : GameEvent;
 
 public sealed record ResearchFinished(ResearchDefinition Research) : GameEvent;
 
+/// <summary>침공해 올 파티들이 던전 입구에 나타나 줄을 서기 시작했다.</summary>
+public sealed record InvasionGathered(int Number, IReadOnlyList<Party> Parties) : GameEvent;
+
+/// <summary>기다리던 파티들이 1층으로 내려가기 시작했다.</summary>
 public sealed record InvasionArrived(int Number, IReadOnlyList<Party> Parties) : GameEvent;
 
 /// <summary>파티의 마지막 사람까지 죽거나 던전을 나갔다.</summary>

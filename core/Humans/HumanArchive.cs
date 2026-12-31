@@ -91,6 +91,9 @@ public sealed class HumanArchive
         _dungeon = dungeon;
         _learningScale = learningScale;
         _seen = new BitArray(dungeon.Width * dungeon.Height);
+        // 던전 입구는 누구나 드나들어 처음부터 안다.
+        foreach (var cell in dungeon.Hall.Area.Cells())
+            _seen[dungeon.Index(cell)] = true;
     }
 
     /// <summary>한 가지 일에 대해 지금까지 들어온 말과, 그것으로 이미 바꾼 값.</summary>

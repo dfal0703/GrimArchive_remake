@@ -42,7 +42,7 @@ internal static class Words
         Refusal.NotOurDoor => "확보한 방에 붙은 문만 여닫을 수 있습니다.",
         Refusal.CoreRoomOnly => "코어가 있는 방에만 지을 수 있습니다.",
         Refusal.NoSpace => "공간이 부족합니다.",
-        Refusal.BlocksDoor => "문 앞을 막을 수 없습니다.",
+        Refusal.BlocksDoor => "문이나 계단 앞을 막을 수 없습니다.",
         Refusal.BlocksWay => "지나다닐 길을 막을 수 없습니다.",
         Refusal.RoomFull => "인원수 초과로 해당 명령이 불가능합니다.",
         Refusal.FacilityFull => "시설에 들어갈 자리가 없습니다.",

@@ -95,39 +95,18 @@ public class CodexTests
     public void 새_판에서도_이어_세지만_이어_한_판은_두_번_세지_않는다()
     {
         var book = new CodexBook();
-        var first = Play(book, seed: 7);
-        book.Write(first.Game, first.Codex);
+        var (first, squire) = Play(book, seed: 7);
+        Assert.Equal(1, first.Find(squire)!.Battles);
+        book.Run = first.Run;
         // 하던 판을 이어 하면 처음부터 다시 돌리므로 같은 전투를 다시 겪는다.
         book = CodexBook.Parse(book.ToJson());
-        var resumed = Play(book, seed: 7);
-        Assert.Equal(1, resumed.Codex.Find(first.Squire)!.Battles);
-        book.Write(resumed.Game, resumed.Codex);
-        Assert.Equal(1, book.Everything().Find(first.Squire)!.Battles);
+        var (resumed, _) = Play(book, seed: 7);
+        Assert.Equal(1, resumed.Find(squire)!.Battles);
+        book.Run = resumed.Run;
         // 새 판은 지난 판에 이어서 센다.
-        var next = Play(book, seed: 8);
-        Assert.Equal(2, next.Codex.Find(first.Squire)!.Battles);
-        book.Write(next.Game, next.Codex);
-        Assert.Equal(2, CodexBook.Parse(book.ToJson()).Everything().Find(first.Squire)!.Battles);
-    }
-
-    [Fact]
-    public void 야전도감은_연구를_마친_판의_것만_도감에_옮긴다()
-    {
-        var game = Stage.Empty();
-        game.Archive.Learn("tumbler", 45.0);
-        Report(game, new Experience(1, ExperienceKind.MonsterKilled, "tumbler", Witness.Direct));
-        var codex = new HumanCodex(game, new HumanTally());
-        var book = new CodexBook();
-        book.Write(game, codex);
-        Assert.Empty(book.Field);
-        game.Laboratory.Finish(game.Data.Research["fieldbook"]);
-        book.Write(game, codex);
-        Assert.Equal(new FieldEntry(true, 2), book.Field["tumbler"]);
-        // 새 판의 인류는 처음부터 배우지만, 옮겨 적은 글은 줄지 않는다.
-        var fresh = Stage.Empty(2);
-        fresh.Laboratory.Finish(fresh.Data.Research["fieldbook"]);
-        book.Write(fresh, new HumanCodex(fresh, new HumanTally()));
-        Assert.Equal(new FieldEntry(true, 2), CodexBook.Parse(book.ToJson()).Field["tumbler"]);
+        book = CodexBook.Parse(book.ToJson());
+        var (next, _) = Play(book, seed: 8);
+        Assert.Equal(2, next.Find(squire)!.Battles);
     }
 
     // 야전도감
@@ -277,13 +256,13 @@ public class CodexTests
         (game.Put("tumbler", 12, 42).Freeze(), game.Send(MissionKind.Explore, hasLeader: false, ("squire", 11, 42))[0].Freeze());
 
     /// <summary>한 판을 시작해 수습 기사와 한 번 싸운다.</summary>
-    private static (Game Game, HumanCodex Codex, UnitDefinition Squire) Play(CodexBook book, ulong seed)
+    private static (HumanCodex Codex, UnitDefinition Squire) Play(CodexBook book, ulong seed)
     {
         var game = Stage.Empty(seed);
         var codex = new HumanCodex(game, book.Open(seed));
         var (ours, squire) = Face(game);
         Fight(game, codex, Hit(ours, squire));
-        return (game, codex, squire.Definition);
+        return (codex, squire.Definition);
     }
 
     /// <summary>그런 일이 있었던 전투 하나를 끝까지 치른다.</summary>

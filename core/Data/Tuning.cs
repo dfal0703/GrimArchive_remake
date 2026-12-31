@@ -95,7 +95,8 @@ public sealed record Tuning(
     /// <param name="LearningScale">싸우고 시체를 살펴 얻는 이해도의 배율. 1이면 문서의 표 그대로다</param>
     /// <param name="WipeDanger">한 명도 돌아오지 못한 파티마다 오르는 던전의 위험도</param>
     /// <param name="MusterSeconds">침공 이만큼 전에 누가 떠날지 정해진다(초)</param>
-    /// <param name="PartyGap">한 침공의 파티들이 들어오는 간격(초)</param>
+    /// <param name="HallSeconds">침공 이만큼 전에 파티들이 던전 입구에 나타나 줄을 선다(초)</param>
+    /// <param name="PartyGap">한 침공의 파티들이 1층으로 내려가는 간격(초)</param>
     /// <param name="DelaySeconds">연구로 침공을 늦추는 시간(초)</param>
     /// <param name="WeakenRatio">연구로 침공의 체력이나 정신력을 깎는 비율</param>
     public sealed record HumanTuning(
@@ -104,5 +105,5 @@ public sealed record Tuning(
         double RetreatHealth, double RetreatMorale, double OccupierHealth, double OccupierMorale, double WithdrawHealth,
         double RestHealth, double RestMorale, double RestSeconds, double FleeHaste,
         double Capacity, double InvestigateSeconds, double PickUpSeconds, double LearningScale, double WipeDanger,
-        double MusterSeconds, double PartyGap, double DelaySeconds, double WeakenRatio);
+        double MusterSeconds, double HallSeconds, double PartyGap, double DelaySeconds, double WeakenRatio);
 }

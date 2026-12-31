@@ -58,7 +58,8 @@ internal sealed class Effects(SpriteBank sprites)
         }
     }
 
-    private void Add(float life, Action<float> draw, float delay = 0f) => _shapes.Add(new Shape(life, draw, delay));
+    /// <param name="draw">0에서 1까지 흐르는 시간을 받아 그린다</param>
+    public void Add(float life, Action<float> draw, float delay = 0f) => _shapes.Add(new Shape(life, draw, delay));
 
     // 글자
 

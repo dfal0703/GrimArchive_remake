@@ -29,32 +29,53 @@ public sealed class Expeditions
     /// <summary>리더가 될 수 있는 가장 낮은 기본 통솔력.</summary>
     private const double LeaderLeadership = 10.0;
 
+    /// <summary>던전 입구에서 앞줄과 뒷줄 사이의 거리(칸).</summary>
+    private const int RowGap = 2;
+
+    /// <summary>던전 입구에서 앞 파티와 뒤 파티 사이의 거리(칸).</summary>
+    private const int LineGap = 5;
+
     private readonly Game _game;
     private readonly List<Party> _parties = [];
     private double _next;
 
     internal Expeditions(Game game) => _game = game;
 
-    /// <summary>던전에 있거나 들어오는 중인 파티들.</summary>
+    /// <summary>던전에 있거나 던전 입구에 온 파티들.</summary>
     public IReadOnlyList<Party> Parties => _parties;
 
     private Tuning.HumanTuning Tuning => _game.Tuning.Humans;
 
-    /// <summary>파티가 던전으로 떠난다. 이때까지의 기록을 받아 간다.</summary>
-    internal Party Send(PartyPlan plan, int wave, double startAt, double healthScale, double morale)
+    /// <summary>파티가 던전 입구로 떠난다. 이때까지의 기록을 받아 간다. 거기서 줄을 서서, 내려가도 될 때를 기다린다.</summary>
+    /// <param name="line">함께 온 파티들 가운데 몇 번째로 줄을 서는지. 맨 앞이 0이다</param>
+    internal Party Send(PartyPlan plan, int wave, int line)
     {
         double goal = MissionMath.GoalOf(plan.Mission, _game.Archive.Successes(plan.Mission));
-        var party = new Party(_game.NextId(), wave, plan, goal, _game.Archive.Brief())
-        {
-            StartAt = startAt,
-            HealthScale = healthScale,
-            StartMorale = morale,
-        };
+        var party = new Party(_game.NextId(), wave, line, plan, goal, _game.Archive.Brief()) { StartMorale = Tuning.Morale };
         foreach (var member in plan.Members)
             party.Coming.Enqueue(member);
         party.Investigated.UnionWith(party.Briefing.Investigated);
         _parties.Add(party);
         return party;
+    }
+
+    /// <summary>파티에게 1층으로 내려가도 되는 때를 정해 준다. 던전의 방해가 있었으면 그만큼 약해진 채 내려간다.</summary>
+    internal void Launch(Party party, double at, double healthScale, double morale)
+    {
+        party.EntersAt = at;
+        party.HealthScale = healthScale;
+        party.StartMorale = morale;
+        foreach (var unit in party.Present)
+            Ready(unit, party);
+    }
+
+    /// <summary>1층에 내려가기 전의 몸과 마음으로 맞춘다.</summary>
+    private void Ready(Unit unit, Party party)
+    {
+        unit.HealthScale = party.HealthScale;
+        unit.Morale = party.StartMorale;
+        _game.Refresh(unit);
+        unit.Health = unit.Base.MaxHealth;
     }
 
     internal void Step(double dt)
@@ -66,8 +87,7 @@ public sealed class Expeditions
         for (int i = 0; i < _parties.Count; i++)
         {
             var party = _parties[i];
-            if (_game.Time >= party.StartAt)
-                Admit(party);
+            Admit(party);
             NoticeFlight(party);
             FindSuccessor(party);
             foreach (var squad in party.Squads.ToList())
@@ -82,22 +102,26 @@ public sealed class Expeditions
 
     // 들어오고 나가기
 
+    /// <summary>던전 밖의 어둠 속에서 줄을 맞춰 걸어 나온다. 줄을 서지 않는 파티는 내려갈 때가 되어서야 계단 앞에 나타난다.</summary>
     private void Admit(Party party)
     {
+        if (party.Coming.Count == 0 || (party.Plan.SkipsHall && !(_game.Time >= party.EntersAt)))
+            return;
         var hall = _game.Dungeon.Hall;
-        var exit = _game.Dungeon.Definition.Exit;
+        var (_, outside, stairs) = _game.Dungeon.Definition.Hall;
+        var places = PlacesOf(party.Plan.Members, party.Line);
+        // 맨 앞줄이 어둠의 끝에서 나타나도록 모두 같은 거리만큼 물러난 곳에서 시작한다.
+        var march = new Cell(FrontRow - (outside.Right - 2), 0);
         while (party.Coming.TryPeek(out var kind))
         {
-            var gate = new Cell(exit.X, exit.Y + exit.Height / 2);
-            if (_game.NearestFree(gate, kind.Size, hall) is not { } cell || new CellRect(cell, kind.Size).GapTo(exit) > 2)
+            var place = places[party.Members.Count];
+            var start = party.Plan.SkipsHall ? new Cell(stairs.X - 1, place.Y) : place - march;
+            if (_game.NearestFree(start, kind.Size, hall) is not { } cell)
                 return;
             party.Coming.Dequeue();
             var unit = _game.Spawn(kind, Side.Human, cell, Facing.East);
-            unit.Mind = new HumanMind(_game.Dungeon, party, party.Briefing, _game.Time);
-            unit.HealthScale = party.HealthScale;
-            unit.Morale = party.StartMorale;
-            _game.Refresh(unit);
-            unit.Health = unit.Base.MaxHealth;
+            unit.Mind = new HumanMind(_game.Dungeon, party, party.Briefing) { Slot = party.Plan.SkipsHall ? null : place };
+            Ready(unit, party);
             bool isFirst = party.Members.Count == 0;
             party.Members.Add(unit);
             if (isFirst && party.Plan.HasLeader)
@@ -106,9 +130,34 @@ public sealed class Expeditions
                 unit.Load.Add(new Item(_game.NextId(), ItemKind.Device, Tuning.Capacity));
 
             if (party.Leader is null || isFirst)
-                party.Squads.Add(new Squad(party, party.Leader, hall));
+                party.Squads.Add(new Squad(party, party.Leader, hall) { Stage = SquadStage.Gather });
             Join(party.Squads[^1], unit);
         }
+    }
+
+    /// <summary>맨 앞 파티의 앞줄이 서는 세로줄. 던전 입구를 볼 때 화면의 한가운데다.</summary>
+    private int FrontRow => (int)_game.Dungeon.Hall.Floor.Area.Center.X;
+
+    /// <summary>
+    /// 던전 입구에서 저마다 설 자리. 앞에서 싸우는 사람이 앞줄에, 멀리서 싸우는 사람이 뒷줄에 계단을 가운데 두고 늘어선다.
+    /// </summary>
+    private Cell[] PlacesOf(IReadOnlyList<UnitDefinition> members, int line)
+    {
+        var area = _game.Dungeon.Hall.Area;
+        int middle = (int)_game.Dungeon.Entrance.Upper.Area.Center.Y - 1;
+        var places = new Cell[members.Count];
+        foreach (var row in Enumerable.Range(0, members.Count).GroupBy(i => members[i].Role is UnitRole.RangedAttacker or UnitRole.RangedSupport))
+        {
+            int x = FrontRow - line * LineGap - (row.Key ? RowGap : 0);
+            int gap = row.Count() * 2 <= area.Height ? 2 : 1;
+            int y = middle - (row.Count() - 1) * gap / 2;
+            foreach (int i in row)
+            {
+                places[i] = new Cell(x, y);
+                y += gap;
+            }
+        }
+        return places;
     }
 
     private static void Join(Squad squad, Unit unit)
@@ -297,13 +346,15 @@ public sealed class Expeditions
             {
                 if (!member.IsAlive)
                     continue;
-                var mind = member.Mind!;
-                var own = new Squad(party, null, mind.EnterAt is null ? member.Room : squad.Room);
+                var own = new Squad(party, null, HeadingOf(member));
                 party.Squads.Add(own);
                 Join(own, member);
             }
         }
     }
+
+    /// <summary>일하던 방. 문이나 계단을 지나던 중이면 들어서려던 방이다.</summary>
+    private static Room HeadingOf(Unit unit) => unit.Mind is { EnterAt: not null } mind ? mind.Squad.Room : unit.Room;
 
     private void FindSuccessor(Party party)
     {
@@ -323,7 +374,7 @@ public sealed class Expeditions
 
         party.SuccessionAt = null;
         party.Leader = next;
-        var squad = new Squad(party, next, next.Room);
+        var squad = new Squad(party, next, HeadingOf(next));
         foreach (var old in party.Squads.ToList())
         {
             foreach (var member in old.Members.Where(m => m.IsAlive && !m.Mind!.IsAlone).ToList())
@@ -363,6 +414,13 @@ public sealed class Expeditions
         squad.Elapsed += Interval;
         switch (squad.Stage)
         {
+            case SquadStage.Gather when squad.Room.IsHall:
+                WaitInLine(squad);
+                break;
+            case SquadStage.Act when squad.Room.IsHall:
+                // 돌아 나오던 길에 이끄는 사람을 잃었다. 다시 내려가지 않고 그대로 떠난다.
+                GoHome(squad);
+                break;
             case SquadStage.Act:
                 Act(squad);
                 break;
@@ -399,6 +457,23 @@ public sealed class Expeditions
         squad.Elapsed = 0.0;
     }
 
+    /// <summary>던전 입구에서 줄을 서 있다가, 침공할 때가 되면 계단을 내려간다. 늦는 사람을 마냥 기다리지는 않는다.</summary>
+    private void WaitInLine(Squad squad)
+    {
+        // 어둠에서 걸어 나온 뒤에 외쳐야 보인다.
+        if (!squad.HasCalled && _game.Territory.CanSee(squad.Scout))
+        {
+            squad.HasCalled = true;
+            Command(squad, SpeechTopic.Gather);
+        }
+        if (squad.Party.EntersAt is not { } at || _game.Time < at)
+            return;
+        if (!squad.Members.All(IsInPlace) && _game.Time - at < Tuning.GatherSeconds)
+            return;
+        var (room, stairs) = _game.Dungeon.Entrance.Lower;
+        GoIn(squad, room, stairs, SpeechTopic.SetForth);
+    }
+
     private void Act(Squad squad)
     {
         if (squad.Elapsed < ShortestStay)
@@ -407,14 +482,14 @@ public sealed class Expeditions
             return;
         if (!IsWorkDone(squad) && squad.Elapsed < LongestStay)
         {
-            if (!squad.IsSearching && !HasCoreWork(squad) && squad.Leader?.Room == squad.Room)
+            if (!squad.HasCalled && !HasCoreWork(squad) && squad.Leader?.Room == squad.Room)
                 Command(squad, SpeechTopic.Search);
-            squad.IsSearching = true;
+            squad.HasCalled = true;
             return;
         }
 
         var room = squad.Room;
-        if (!room.IsHall && squad.Visited.Add(room))
+        if (squad.Visited.Add(room))
         {
             foreach (var member in squad.Members)
             {
@@ -437,8 +512,6 @@ public sealed class Expeditions
     private bool IsWorkDone(Squad squad)
     {
         var room = squad.Room;
-        if (room.IsHall)
-            return true;
         if (squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore) || HasCoreWork(squad))
             return false;
         bool isSeen = room.Area.Cells().All(c => HumanBrain.IsSeen(squad, _game.Dungeon.Index(c)) || squad.Scout.Mind!.GivenUp.Contains(c));
@@ -543,7 +616,7 @@ public sealed class Expeditions
             foreach (var door in room.Doors)
             {
                 var next = door.Other(room);
-                if (next.IsHall || squad.Abandoned.Contains(door) || _game.Territory.IsClosedToHumans(next)
+                if (squad.Abandoned.Contains(door) || _game.Territory.IsClosedToHumans(next)
                     || !squad.Members.Any(m => m.Mind!.Knows(door)))
                     continue;
                 double length = here.Distance + Vector2.Distance(here.At, door.Area.Center);
@@ -616,7 +689,7 @@ public sealed class Expeditions
             latest = Math.Max(latest, Movement.Length(member.At, path) / Math.Max(0.1, member.Stats.MoveSpeed));
         }
         squad.Patience = PatienceFor(latest, Tuning);
-        Command(squad, squad.Room.IsHall ? SpeechTopic.Gather : SpeechTopic.Advance);
+        Command(squad, SpeechTopic.Advance);
     }
 
     /// <summary>모이라고 한 뒤 기다리는 시간(초). 늦는 사람이 있으면 그 사람이 올 때보다 조금 더 기다린다.</summary>
@@ -674,16 +747,22 @@ public sealed class Expeditions
         PassThrough(squad);
     }
 
-    /// <summary>문이 열렸다. 앞에서 싸우는 사람부터 한 명씩 지나, 안쪽 자리부터 채운다.</summary>
+    /// <summary>문이 열렸다. 다음 방으로 들어간다.</summary>
     private void PassThrough(Squad squad)
     {
         var door = squad.Door!;
-        var room = door.Other(squad.Room);
+        GoIn(squad, door.Other(squad.Room), door.Area, SpeechTopic.EnterRoom);
+    }
+
+    /// <summary>문이나 계단으로, 앞에서 싸우는 사람부터 한 명씩 지나 안쪽 자리부터 채운다.</summary>
+    /// <param name="gate">들어서는 방의 벽에 난 문이나 계단</param>
+    private void GoIn(Squad squad, Room room, CellRect gate, SpeechTopic order)
+    {
         var line = squad.Members.Where(m => m.Room == squad.Room).OrderBy(OrderOf).ThenByDescending(m => m.HealthRatio).ThenBy(m => m.Id).ToList();
-        var cells = door.Threshold(3).Cells()
+        var cells = gate.Thicken(3).Cells()
             .Where(c => room.Area.Contains(c) && !_game.Dungeon.IsBlocked(c) && _game.Dungeon.StructureAt(c) is null)
-            .OrderByDescending(c => new CellRect(c.X, c.Y, 1, 1).GapTo(door.Area))
-            .ThenBy(c => Vector2.DistanceSquared(c.Center, door.Area.Center)).ThenBy(c => c.Y).ThenBy(c => c.X)
+            .OrderByDescending(c => new CellRect(c.X, c.Y, 1, 1).GapTo(gate))
+            .ThenBy(c => Vector2.DistanceSquared(c.Center, gate.Center)).ThenBy(c => c.Y).ThenBy(c => c.X)
             .ToList();
         for (int i = 0; i < line.Count; i++)
         {
@@ -696,9 +775,8 @@ public sealed class Expeditions
             member.Mind!.Chore = null;
             member.Mind.GivenUp.Clear();
         }
-        var order = squad.Room.IsHall ? SpeechTopic.SetForth : SpeechTopic.EnterRoom;
         squad.Room = room;
-        squad.IsSearching = false;
+        squad.HasCalled = false;
         Begin(squad, SquadStage.Act);
         Announce(squad, room, order);
     }

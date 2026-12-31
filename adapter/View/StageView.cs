@@ -13,6 +13,7 @@ namespace Grim.Adapter.View;
 internal sealed class StageView : IDisposable
 {
     private readonly Game _game;
+    private readonly CameraRig _rig;
     private readonly SpriteBank _sprites;
     private readonly SoundBank _sounds;
     private readonly DungeonView _dungeon;
@@ -26,9 +27,10 @@ internal sealed class StageView : IDisposable
     private float _time;
     private float _dust;
 
-    public StageView(Game game, SpriteBank sprites, SoundBank sounds)
+    public StageView(Game game, CameraRig rig, SpriteBank sprites, SoundBank sounds)
     {
         _game = game;
+        _rig = rig;
         _sprites = sprites;
         _sounds = sounds;
         _dungeon = new DungeonView(game, sprites);
@@ -40,16 +42,17 @@ internal sealed class StageView : IDisposable
         IsFaded = !game.Units.Any(u => u is { Side: Side.Wild, Definition.Boss: true });
     }
 
-    public WorldView Camera { get; } = new();
-
     /// <summary>왕이 쓰러져 환각이 걷혔는지. 장난감들의 빛이 바랜다.</summary>
     public bool IsFaded { get; private set; }
 
     public Figure? FigureOf(Unit unit) => _figures.GetValueOrDefault(unit);
 
-    public bool IsVisible(Unit unit) => unit.IsPresent && _game.Territory.CanSee(unit);
+    /// <summary>지금 비추는 층에 있고, 플레이어에게 보이는지.</summary>
+    public bool IsVisible(Unit unit) => unit.IsPresent && unit.Room.Floor == _rig.Floor && _game.Territory.CanSee(unit);
 
     public StructureView Structures => _structures;
+
+    private WorldView Camera => _rig.Camera;
 
     // 시간
 
@@ -150,7 +153,12 @@ internal sealed class StageView : IDisposable
             case Died died when _figures.TryGetValue(died.Unit, out var fallen) && _game.Territory.IsLit(died.Unit.Room):
                 OnDied(fallen);
                 break;
-            case Vanished vanished when _game.Dungeon.RoomAt(Cell(vanished.At)) is { } place && _game.Territory.IsLit(place):
+            case Climbed climbed when _figures.TryGetValue(climbed.Unit, out var climber):
+                var stairway = _game.Dungeon.Entrance;
+                var arrived = climbed.Unit.Room.Floor;
+                climber.Climb(_effects, stairway.Beyond(arrived).Area.Center, stairway.On(arrived).Area.Center);
+                break;
+            case Vanished vanished when _game.Dungeon.RoomAt(Cell.At(vanished.At)) is { } place && _game.Territory.IsLit(place):
                 _effects.Smoke(vanished.At, 7, Canvas.Rgb(0xd8c8e8), 0.32f);
                 break;
             case Said said when Sees(said.Speaker) is { } speaker:
@@ -162,7 +170,7 @@ internal sealed class StageView : IDisposable
             case DoorBroken broken when IsKnown(broken.Door):
                 foreach (var cell in broken.Door.Area.Cells())
                     _effects.Debris(cell.Center, Canvas.Rgb(0x7a5434), 10);
-                _shake.Kick(0.45f);
+                Shake(broken.Door.Area.Center, 0.45f);
                 Hear(GameSounds.DoorBreak, broken.Door.Area.Center);
                 break;
             case DoorBuilt built:
@@ -201,7 +209,7 @@ internal sealed class StageView : IDisposable
                 break;
             case IllusionLifted:
                 IsFaded = true;
-                _shake.Kick(1f);
+                Shake(_game.Core.Heart.Area.Center, 1f);
                 break;
         }
     }
@@ -264,7 +272,8 @@ internal sealed class StageView : IDisposable
                     _effects.Dust(cell.Center, 8);
                     _effects.Debris(cell.Center, Canvas.Rgb(0x9a8878), 5);
                 }
-                _shake.Kick(IsOnScreen(caster.Position) ? 0.3f : 0f);
+                if (IsOnScreen(caster.Position))
+                    Shake(caster.Position, 0.3f);
                 Hear(GameSounds.Smash, caster.Position);
                 break;
             case Swing.Shot:
@@ -300,7 +309,8 @@ internal sealed class StageView : IDisposable
                 break;
             case Swing.Call:
                 _effects.Circle(caster.Foot, 0.9f, look.Color);
-                _shake.Kick(look.Weight > 2f ? 0.7f : 0f);
+                if (look.Weight > 2f)
+                    Shake(caster.Position, 0.7f);
                 break;
         }
     }
@@ -324,7 +334,7 @@ internal sealed class StageView : IDisposable
                     target.Head, $"{struck.Damage:0}{note}",
                     isBig ? Canvas.Rgb(0xffcf4a) : struck.Target.Side == Side.Dungeon ? Canvas.Rgb(0xff9a8a) : Color.White, isBig ? 34f : 26f);
                 if (isBig && IsOnScreen(target.Position))
-                    _shake.Kick(0.22f);
+                    Shake(target.Position, 0.22f);
                 Hear(weight > 1.5f ? GameSounds.HeavyHit : GameSounds.Hit, target.Position);
                 break;
             case StrikeResult.Guarded:
@@ -396,7 +406,7 @@ internal sealed class StageView : IDisposable
             _effects.Debris(fallen.Chest, Canvas.Rgb(0xd0a860), 9);
         _effects.Icon("vfx/skull", fallen.Head, Canvas.Rgb(isHuman ? 0xf0dcdcu : 0xe0d0f0u), 0.42f, 1.0f);
         if (fallen.Unit.Definition.Boss || fallen.Unit.Definition.Size.Width > 1)
-            _shake.Kick(0.9f);
+            Shake(fallen.Position, 0.9f);
         Hear(isHuman ? GameSounds.HumanDown : GameSounds.ToyDown, fallen.Position);
     }
 
@@ -420,7 +430,8 @@ internal sealed class StageView : IDisposable
         {
             case TrapKind.Blast:
                 _effects.Blast(at, 1.3f);
-                _shake.Kick(IsOnScreen(at) ? 0.6f : 0f);
+                if (IsOnScreen(at))
+                    Shake(at, 0.6f);
                 Hear(GameSounds.Blast, at);
                 break;
             case TrapKind.Bind:
@@ -453,23 +464,34 @@ internal sealed class StageView : IDisposable
             case CoreChange.Activated or CoreChange.Restored:
                 for (int i = 0; i < 4; i++)
                     _effects.Ring(at, 7f, Canvas.Rgb(0xffd27a), 1.2f, 0.5f, i * 0.18f);
-                _shake.Kick(0.7f);
+                Shake(at, 0.7f);
                 break;
             case CoreChange.Destroyed:
                 _effects.Blast(at, 2.6f);
-                _shake.Kick(1f);
+                Shake(at, 1f);
                 break;
         }
     }
 
-    // 소리
+    // 소리와 흔들림
 
-    /// <summary>화면 가운데에서 멀수록 작게 들린다. 보이지 않는 방에서 난 소리는 들리지 않는다.</summary>
+    /// <summary>화면 가운데에서 멀수록 작게 들린다. 보이지 않는 방이나 다른 층에서 난 소리는 들리지 않는다.</summary>
     private void Hear(string sound, Vector2 at, float volume = 1f)
     {
+        if (!IsHere(at))
+            return;
         float distance = Vector2.Distance(at, Camera.Center) * Camera.Scale / (Canvas.Width / 2f);
         _sounds.Play(sound, volume * Math.Clamp(1.25f - distance * 0.7f, 0f, 1f));
     }
+
+    private void Shake(Vector2 at, float strength)
+    {
+        if (IsHere(at))
+            _shake.Kick(strength);
+    }
+
+    /// <summary>비추고 있는 층의 일인지.</summary>
+    private bool IsHere(Vector2 at) => _game.Dungeon.FloorAt(Cell.At(at)) == _rig.Floor;
 
     private bool IsOnScreen(Vector2 at) => Raylib.CheckCollisionPointRec(at, Camera.Visible);
 
@@ -714,8 +736,6 @@ internal sealed class StageView : IDisposable
     // 도우미
 
     private bool IsKnown(Door door) => _game.Territory.IsKnown(door.A) || _game.Territory.IsKnown(door.B);
-
-    private static Cell Cell(Vector2 at) => new((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y));
 
     private static Vector2 Average(IReadOnlyList<Cell> cells) => cells.Aggregate(Vector2.Zero, (sum, c) => sum + c.Center) / cells.Count;
 

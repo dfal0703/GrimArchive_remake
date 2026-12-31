@@ -17,17 +17,25 @@ public sealed record UnitPlacement(string Unit, Cell At, Facing Facing, Side Sid
 /// <summary>야생 생산 시설이 방을 열기 전부터 만들고 있는 유닛.</summary>
 public sealed record WildProduction(string Structure, string Unit, double Seconds);
 
-/// <param name="Hall">인류가 드나드는 바깥 통로. 몬스터는 들어가지 못한다</param>
-/// <param name="Entrance">통로와 첫 방을 잇는, 문이 없는 입구</param>
-/// <param name="Exit">인류가 나타나고 사라지는 칸들</param>
+/// <summary>던전 입구. 인류가 1층으로 내려가기 전에 줄을 서는 층이다. 몬스터는 올라가지 못한다.</summary>
+/// <param name="Outside">던전 밖으로 치는 왼쪽 끝. 늘 어둠에 덮여 있고, 인류는 여기서 나타나고 여기로 걸어 나간다</param>
+/// <param name="Stairs">1층으로 내려가는 계단이 차지한 칸들</param>
+public sealed record HallDefinition(CellRect Area, CellRect Outside, CellRect Stairs)
+{
+    /// <summary>어둠에 덮이지 않은 칸들.</summary>
+    public CellRect Inside => new(Outside.Right, Area.Y, Area.Right - Outside.Right, Area.Height);
+}
+
+/// <summary>던전 입구로 올라가는 계단. 그 방의 벽 한 줄에 박혀 있다.</summary>
+public sealed record EntranceDefinition(string Room, CellRect Area);
+
 public sealed record FloorDefinition(
     string Id,
     string Name,
     int Width,
     int Height,
-    CellRect Hall,
-    CellRect Exit,
-    DoorDefinition Entrance,
+    HallDefinition Hall,
+    EntranceDefinition Entrance,
     IReadOnlyList<RoomDefinition> Rooms,
     IReadOnlyList<DoorDefinition> Doors,
     IReadOnlyList<StructurePlacement> Structures,

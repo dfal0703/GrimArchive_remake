@@ -6,16 +6,18 @@ namespace Grim.Core.Humans;
 /// <summary>누가 무엇을 하러 올지. 떠나기 전에 정해진다.</summary>
 /// <param name="Quarry">정해진 종을 사냥하러 오면 그 종</param>
 /// <param name="Members">맨 앞이 리더다</param>
+/// <param name="SkipsHall">던전 입구에서 줄을 서지 않고, 때가 되면 계단 앞에 나타나 바로 내려온다</param>
 public sealed record PartyPlan(
-    string Name, MissionKind Mission, UnitDefinition? Quarry, IReadOnlyList<UnitDefinition> Members, bool HasLeader);
+    string Name, MissionKind Mission, UnitDefinition? Quarry, IReadOnlyList<UnitDefinition> Members, bool HasLeader, bool SkipsHall = false);
 
 /// <summary>한 임무를 받아 함께 던전에 들어온 사람들.</summary>
 public sealed class Party
 {
-    internal Party(int id, int wave, PartyPlan plan, double goal, Briefing briefing)
+    internal Party(int id, int wave, int line, PartyPlan plan, double goal, Briefing briefing)
     {
         Id = id;
         Wave = wave;
+        Line = line;
         Plan = plan;
         Goal = goal;
         Briefing = briefing;
@@ -25,6 +27,9 @@ public sealed class Party
 
     /// <summary>몇 번째 침공에 왔는지. 1부터 센다.</summary>
     public int Wave { get; }
+
+    /// <summary>함께 온 파티들이 던전 입구에 줄을 서는 차례. 맨 앞이 0이다.</summary>
+    internal int Line { get; }
 
     public PartyPlan Plan { get; }
     public string Name => Plan.Name;
@@ -42,7 +47,7 @@ public sealed class Party
 
     public bool IsGoalMet => Goal > 0.0 && Done >= Goal;
 
-    /// <summary>들어온 사람 모두. 죽거나 나간 사람도 남아 있다.</summary>
+    /// <summary>던전 입구에 나타난 사람 모두. 죽거나 나간 사람도 남아 있다.</summary>
     public List<Unit> Members { get; } = [];
 
     /// <summary>아직 던전에 있는 사람들.</summary>
@@ -54,7 +59,7 @@ public sealed class Party
     /// <summary>살아서 나간 사람의 수.</summary>
     public int Survivors { get; internal set; }
 
-    /// <summary>아직 들어오지 않은 사람들.</summary>
+    /// <summary>아직 던전 입구에 나타나지 않은 사람들.</summary>
     internal Queue<UnitDefinition> Coming { get; } = [];
 
     internal List<Squad> Squads { get; } = [];
@@ -71,13 +76,13 @@ public sealed class Party
     /// <summary>적을 보았다고 다시 외칠 수 있는 때.</summary>
     internal double NextShout { get; set; }
 
-    /// <summary>던전에 들어서는 때.</summary>
-    internal double StartAt { get; init; }
+    /// <summary>1층으로 내려가도 되는 때. 침공이 시작되기 전에는 null이다.</summary>
+    internal double? EntersAt { get; set; }
 
     /// <summary>던전의 방해로 약해진 채 오면 1보다 작다.</summary>
-    internal double HealthScale { get; init; } = 1.0;
+    internal double HealthScale { get; set; } = 1.0;
 
-    internal double StartMorale { get; init; }
+    internal double StartMorale { get; set; }
 
     /// <summary>쓰러뜨린 종과 그 수.</summary>
     internal Dictionary<UnitDefinition, int> Slain { get; } = [];
@@ -100,7 +105,7 @@ public enum SquadStage
     /// <summary>방 안에서 저마다 할 일을 한다</summary>
     Act,
 
-    /// <summary>다음 문 앞에 모인다</summary>
+    /// <summary>다음 문 앞에 모인다. 던전 입구에서는 계단을 보고 줄을 선다</summary>
     Gather,
 
     /// <summary>모인 자리에서 쉰다</summary>
@@ -158,6 +163,6 @@ public sealed class Squad
     /// <summary>리더가 코어를 살펴보고 부수기로 했는지.</summary>
     internal bool KnowsCore { get; set; }
 
-    /// <summary>지금 방을 살피라는 명령이 내려졌는지.</summary>
-    internal bool IsSearching { get; set; }
+    /// <summary>지금 방에서 무엇을 할지 리더가 이미 외쳤는지.</summary>
+    internal bool HasCalled { get; set; }
 }

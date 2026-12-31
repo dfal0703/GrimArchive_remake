@@ -5,6 +5,9 @@ namespace Grim.Core.Geometry;
 /// <summary>타일 한 칸의 자리. y는 아래로 갈수록 커진다.</summary>
 public readonly record struct Cell(int X, int Y)
 {
+    /// <summary>그 점이 들어 있는 칸.</summary>
+    public static Cell At(Vector2 point) => new((int)MathF.Floor(point.X), (int)MathF.Floor(point.Y));
+
     public Vector2 Center => new(X + 0.5f, Y + 0.5f);
 
     public Vector2 ToVector() => new(X, Y);
@@ -45,6 +48,11 @@ public readonly record struct CellRect(int X, int Y, int Width, int Height)
         other.X < Right && other.Right > X && other.Y < Bottom && other.Bottom > Y;
 
     public CellRect Grow(int cells) => new(X - cells, Y - cells, Width + cells * 2, Height + cells * 2);
+
+    /// <summary>납작한 네모의 앞뒤로 그만큼의 줄을 더한다. 벽에 난 문과 계단의 앞자리를 셀 때 쓴다.</summary>
+    public CellRect Thicken(int rows) => Width >= Height
+        ? new(X, Y - rows, Width, Height + rows * 2)
+        : new(X - rows, Y, Width + rows * 2, Height);
 
     /// <summary>대각선도 한 칸으로 센 거리. 겹치면 0, 맞닿으면 1이다.</summary>
     public int GapTo(CellRect other)

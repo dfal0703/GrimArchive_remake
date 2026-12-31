@@ -83,7 +83,7 @@ public sealed class AutoPilot
             _guardsMarch = false;
         else if (quiet > LongQuiet)
             _guardsMarch = true;
-        var intruders = raiders.Where(r => r.Room.IsCleared && !r.Room.IsHall).ToList();
+        var intruders = raiders.Where(r => r.Room.IsCleared).ToList();
         if (intruders.Count > 0)
         {
             // 지키는 무리로 막을 만하거나 이미 쳐들어간 뒤면, 나머지는 하던 공격을 잇는다. 아니면 모두 돌아와 막는다.
@@ -115,7 +115,8 @@ public sealed class AutoPilot
 
     private static bool IsBusy(Unit unit) => unit.Order is WorkOrder or BuildOrder or CollectOrder || unit.Inside is not null;
 
-    private IEnumerable<Unit> Raiders() => _game.Units.Where(u => u.IsHuman && _game.Territory.CanSee(u));
+    /// <summary>1층에 들어와 있는 인류. 던전 입구에는 손이 닿지 않으니 아직 오지 않은 것으로 친다.</summary>
+    private IEnumerable<Unit> Raiders() => _game.Units.Where(u => u.IsHuman && !u.Room.IsHall && _game.Territory.CanSee(u));
 
     /// <summary>쳐들어갈 때 쓰는 무리.</summary>
     private List<Unit> Army() => [.. Mine().Where(u => !IsBusy(u) && (_guardsMarch || !_guards.Contains(u)))];
@@ -250,7 +251,7 @@ public sealed class AutoPilot
     {
         foreach (var door in _game.Dungeon.Doors)
         {
-            if (door is { IsPassage: false, IsStanding: false, Job: null } && door.A.IsCleared && door.B.IsCleared && Spare(door.Area) is { } smith)
+            if (door is { IsStanding: false, Job: null } && door.A.IsCleared && door.B.IsCleared && Spare(door.Area) is { } smith)
                 _give(new JobCommand(SiteId.Of(door), JobKind.RebuildDoor, [smith.Id]));
         }
         foreach (var structure in _game.Dungeon.Structures)
@@ -296,7 +297,7 @@ public sealed class AutoPilot
         var definition = _game.Data.Structure(id);
         if (_game.Construction.CountOf(definition) >= most || !_game.Industry.IsUnlocked(definition))
             return false;
-        var gate = _game.Dungeon.Hall.Doors[0].Area.Center;
+        var gate = _game.Dungeon.Entrance.Lower.Area.Center;
         foreach (var room in _game.Dungeon.Rooms.Where(r => r.IsCleared && (only is null ? r != Entry : r == only)))
         {
             if (Spare(room.Area) is not { } hand)
@@ -414,7 +415,7 @@ public sealed class AutoPilot
         double bestOdds = AttackMargin;
         foreach (var room in _game.Dungeon.Rooms)
         {
-            if (room.IsHall || room.IsCleared || room.Doors.FirstOrDefault(d => d.Other(room).IsCleared) is not { } door)
+            if (room.IsCleared || room.Doors.FirstOrDefault(d => d.Other(room).IsCleared) is not { } door)
                 continue;
             double ours = army.OrderByDescending(Power).Take(room.Definition.Capacity).Sum(Power);
             double odds = ours / Math.Max(1.0, Strength(room));

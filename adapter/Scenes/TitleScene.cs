@@ -13,13 +13,11 @@ public sealed class TitleScene(GameContext context) : Scene
     {
         Main,
         Restart,
-        Codex,
         Settings,
         Keys,
     }
 
     private Ui _ui = null!;
-    private TitleCodex _codex = null!;
     private Action[] _layers = null!;
     private GameRecord? _saved;
     private Page _page;
@@ -29,7 +27,6 @@ public sealed class TitleScene(GameContext context) : Scene
     {
         GameSounds.Register(Host.Sounds);
         _ui = new Ui(Host);
-        _codex = new TitleCodex(_ui, context);
         _saved = context.Save.LoadGame();
         _layers = [Main, Over];
     }
@@ -72,7 +69,7 @@ public sealed class TitleScene(GameContext context) : Scene
         const float Width = 380f;
         const float Height = 60f;
         // 이어 할 판이 있을 때만 이어하기가 맨 위에 선다.
-        var names = new List<string> { "새로 시작", "도감", "설정", "키 가이드", "종료" };
+        var names = new List<string> { "새로 시작", "설정", "키 가이드", "종료" };
         if (_saved is not null)
             names.Insert(0, "이어하기");
         float height = names.Count * (Height + 12f) - 12f;
@@ -102,9 +99,6 @@ public sealed class TitleScene(GameContext context) : Scene
             case "새로 시작":
                 Host.SwitchTo(PlayScene.Begin(context));
                 break;
-            case "도감":
-                _page = Page.Codex;
-                break;
             case "설정":
                 _page = Page.Settings;
                 break;
@@ -125,7 +119,6 @@ public sealed class TitleScene(GameContext context) : Scene
         bool isClosed = _page switch
         {
             Page.Restart => Restart(),
-            Page.Codex => _codex.Run(),
             Page.Settings => Menus.Settings(_ui, Host),
             Page.Keys => Menus.Keys(_ui),
             _ => false,

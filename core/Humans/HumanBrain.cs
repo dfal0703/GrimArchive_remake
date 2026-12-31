@@ -135,11 +135,7 @@ internal sealed class HumanBrain(Game game)
         unit.Target = null;
         unit.Alert = 0.0;
         mind.Chore = null;
-        var exit = game.Dungeon.Definition.Exit;
-        unit.Intent = new Intent(mind.IsFleeing ? IntentKind.Flee : IntentKind.Retreat, null, exit.Corner);
-        if (TryLeave(unit))
-            return;
-        if (Travel(unit, new PathGoal(exit, 0, 1, false), mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
+        if (HeadOut(unit, mind.IsFleeing ? IntentKind.Flee : IntentKind.Retreat, mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
             return;
         // 적이 길을 막아섰다. 살려면 싸우는 수밖에 없다.
         if (!game.Tactics.Fight(unit, null))
@@ -152,9 +148,7 @@ internal sealed class HumanBrain(Game game)
         if (mind.Chore is PickUpChore chore ? DoPickUp(unit, mind, chore, dt) : FindDropped(unit, mind) is { } item && Start(mind, new PickUpChore(item)))
             return;
         mind.Chore = null;
-        var exit = game.Dungeon.Definition.Exit;
-        unit.Intent = new Intent(IntentKind.Leave, null, exit.Corner);
-        if (TryLeave(unit) || Travel(unit, new PathGoal(exit, 0, 1, false), WalkHaste(mind), dt))
+        if (HeadOut(unit, IntentKind.Leave, WalkHaste(mind), dt))
             return;
         if (!Fight(unit, mind, null))
             game.Movement.Stop(unit);
@@ -166,11 +160,35 @@ internal sealed class HumanBrain(Game game)
         return true;
     }
 
-    private bool TryLeave(Unit unit)
+    /// <summary>
+    /// 던전 밖으로 향한다. 계단을 올라, 던전 입구의 어둠 속으로 걸어 들어가면 나간 것이다. 갈 길이 없으면 거짓이다.
+    /// </summary>
+    private bool HeadOut(Unit unit, IntentKind why, double haste, double dt)
     {
-        if (unit.Body.GapTo(game.Dungeon.Definition.Exit) > 1 || unit.Walk.IsStepping)
-            return false;
-        game.Expeditions.Leave(unit);
+        if (!unit.Room.IsHall)
+        {
+            unit.Intent = new Intent(why, null, game.Dungeon.Entrance.On(unit.Room.Floor).Area.Corner);
+            return TakeStairs(unit, haste, dt);
+        }
+        var outside = game.Dungeon.Definition.Hall.Outside;
+        unit.Intent = new Intent(why, null, new Cell(outside.Right - 1, unit.At.Y));
+        if (outside.Contains(unit.Body) && !unit.Walk.IsStepping)
+        {
+            game.Expeditions.Leave(unit);
+            return true;
+        }
+        return Travel(unit, new PathGoal(outside.Grow(-1), 0, 1, false), haste, dt);
+    }
+
+    /// <summary>계단으로 가서 다른 층으로 건너간다. 건너편이 붐비면 자리가 날 때까지 곁에서 기다린다. 갈 길이 없으면 거짓이다.</summary>
+    private bool TakeStairs(Unit unit, double haste, double dt)
+    {
+        var stairway = game.Dungeon.Entrance;
+        var stairs = stairway.On(unit.Room.Floor).Area;
+        if (unit.Walk.IsStepping || unit.Body.GapTo(stairs) > 1)
+            return Travel(unit, new PathGoal(stairs, 1, 1, false), haste, dt);
+        if (!game.Movement.Climb(unit, stairway))
+            game.Movement.Stop(unit);
         return true;
     }
 
@@ -205,10 +223,10 @@ internal sealed class HumanBrain(Game game)
     /// <summary>지도에 적힌 길을 따라 걸을 때 빨라지는 배율.</summary>
     private static double WalkHaste(HumanMind mind) => 1.0 + mind.Briefing.Perks.Haste;
 
-    // 문 지나기
+    // 문과 계단 지나기
 
     /// <summary>
-    /// 차례가 되면 문을 지나 안쪽 자리까지 간다. 문을 지나는 일은 싸움보다 먼저지만, 들어선 근접 유닛은 바로 싸워도 된다.
+    /// 차례가 되면 문이나 계단을 지나 안쪽 자리까지 간다. 지나는 일은 싸움보다 먼저지만, 들어선 근접 유닛은 바로 싸워도 된다.
     /// </summary>
     private bool Cross(Unit unit, HumanMind mind, double dt)
     {
@@ -233,6 +251,11 @@ internal sealed class HumanBrain(Game game)
                 return true;
             unit.Intent = new Intent(IntentKind.Rally);
             return true;
+        }
+        if (unit.Room.Floor != room.Floor)
+        {
+            unit.Intent = new Intent(IntentKind.Enter, null, game.Dungeon.Entrance.On(unit.Room.Floor).Area.Corner);
+            return TakeStairs(unit, 1.0, dt) || Fight(unit, mind, null);
         }
         unit.Intent = new Intent(IntentKind.Enter, null, mind.Slot);
         if (mind.Slot is { } slot && game.Movement.Go(unit, PathGoal.Exactly(slot), walk))
@@ -261,8 +284,8 @@ internal sealed class HumanBrain(Game game)
             return;
         if (unit.Walk.IsMoving)
             return;
-        if (squad.Door is { } door)
-            unit.Facing = Facings.Of(door.Area.Center - unit.Position) ?? unit.Facing;
+        if ((squad.Door?.Area ?? squad.Room.Stairs) is { } ahead)
+            unit.Facing = Facings.Of(ahead.Center - unit.Position) ?? unit.Facing;
     }
 
     private void Breach(Unit unit, HumanMind mind, double dt)
@@ -290,8 +313,6 @@ internal sealed class HumanBrain(Game game)
 
     private Chore? ChooseChore(Unit unit, HumanMind mind)
     {
-        if (mind.Squad.Room.IsHall)
-            return null;
         if ((FindDropped(unit, mind) ?? FindItem(unit, mind)) is { } item)
         {
             item.ClaimedBy = unit;

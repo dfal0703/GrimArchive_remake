@@ -13,7 +13,7 @@ internal sealed class Muster(Game game)
     private int _repeats;
 
     internal PartyPlan Fixed(FixedParty party) => new(
-        party.Name, party.Mission, null, [.. party.Members.Select(game.Data.Unit)], party.HasLeader);
+        party.Name, party.Mission, null, [.. party.Members.Select(game.Data.Unit)], party.HasLeader, party.SkipsHall);
 
     /// <summary>이번 침공에 보낼 파티의 수.</summary>
     internal int CountParties(double danger) =>

@@ -43,7 +43,7 @@ public sealed class Construction
         }
         if (!definition.IsWalkable)
         {
-            if (room.Doors.Any(d => d.Threshold(1).Overlaps(area)))
+            if (room.Gates.Any(g => g.Overlaps(area)))
                 return Refusal.BlocksDoor;
             if (!_game.Dungeon.KeepsWay(room, area, needsAccess: definition.Kind != StructureKind.Wall))
                 return Refusal.BlocksWay;

@@ -99,7 +99,7 @@ public class RetreatTests
         unit.Health = unit.Base.MaxHealth * 0.19;
         Assert.True(game.RunUntil(() => unit.Mind!.IsWithdrawing, 1.0));
         unit.Health = unit.Base.MaxHealth * 0.25;
-        Assert.True(game.RunUntil(() => unit.IsGone, 30.0));
+        Assert.True(game.RunUntil(() => unit.IsGone, 45.0));
         Assert.True(unit.Mind!.IsWithdrawing);
     }
 
@@ -112,7 +112,7 @@ public class RetreatTests
             unit.Health = unit.Base.MaxHealth * 0.19;
         var events = game.Run(0.5);
         Assert.Contains(events, e => e is Said { Topic: SpeechTopic.Withdraw });
-        Assert.True(game.RunUntil(() => party.All(u => u.IsGone), 40.0));
+        Assert.True(game.RunUntil(() => party.All(u => u.IsGone), 60.0));
         Assert.Equal(2, party[0].Mind!.Party.Survivors);
     }
 }

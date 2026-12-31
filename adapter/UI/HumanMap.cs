@@ -34,7 +34,8 @@ internal sealed class HumanMap(Desk desk, Ui ui)
 
     public void Run(Rectangle area)
     {
-        var rooms = Game.Dungeon.Rooms.Where(r => Archive.KnownRatio(r) > 0.0).ToList();
+        // 던전 입구는 누구나 아는 곳이라 넣지 않는다.
+        var rooms = Game.Dungeon.Rooms.Where(r => !r.IsHall && Archive.KnownRatio(r) > 0.0).ToList();
         if (ui.IsDrawing)
         {
             Canvas.Rect(area, Canvas.Rgb(0x4a3826));
@@ -53,7 +54,7 @@ internal sealed class HumanMap(Desk desk, Ui ui)
             Handle(paper, rooms);
         else
             Draw(paper, rooms);
-        Panel(area);
+        Panel(area, rooms[0].Floor);
     }
 
     private void Fit(Rectangle area, List<Room> rooms)
@@ -95,7 +96,7 @@ internal sealed class HumanMap(Desk desk, Ui ui)
             if (Vector2.Distance(_pressedAt, ui.Mouse) < 8f)
             {
                 var cell = ToDungeon(area, ui.Mouse);
-                _room = rooms.FirstOrDefault(r => r.Area.Contains(new Cell((int)MathF.Floor(cell.X), (int)MathF.Floor(cell.Y))));
+                _room = rooms.FirstOrDefault(r => r.Area.Contains(Cell.At(cell)));
             }
             _grab = null;
         }
@@ -122,6 +123,8 @@ internal sealed class HumanMap(Desk desk, Ui ui)
                     Canvas.Rect(Box(cell.X, cell.Y, 1.02f, 1.02f), Floor);
             }
             DrawEdges(room, Box);
+            if (room.Stairs is { } stairs)
+                ui.Sprites.Image("tiles/stairs_up").Crisp().Draw(Box(stairs.Center.X - 0.5f, stairs.Center.Y - 0.5f, 1f, 1f), Canvas.Rgb(0xe8dcc0));
             if (room == _room)
                 Canvas.Frame(Box(room.Area.X - 0.15f, room.Area.Y - 0.15f, room.Area.Width + 0.3f, room.Area.Height + 0.3f), 3f, Canvas.Rgb(0x9a2f2a));
         }
@@ -257,10 +260,10 @@ internal sealed class HumanMap(Desk desk, Ui ui)
 
     // 정보
 
-    private void Panel(Rectangle area)
+    private void Panel(Rectangle area, Floor floor)
     {
         var side = PanelOf(area);
-        ui.Label(new Rectangle(area.X + 24f, area.Y + 18f, 200f, 34f), "1층", 28f, Ink, bold: true);
+        ui.Label(new Rectangle(area.X + 24f, area.Y + 18f, 200f, 34f), floor.Name, 28f, Ink, bold: true);
         if (ui.Button(side with { Height = 44f }, "탐사 상태 보기", active: _showsProgress, size: 22f))
             _showsProgress = !_showsProgress;
         if (_room is not { } room)
