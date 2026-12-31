@@ -19,7 +19,7 @@ F=ma의 규칙을 이 저장소에 맞게 옮긴 것이다. PR은 쓰지 않고 
 
 ## 원격 저장소
 
-[dfal0703/GrimArchive](https://github.com/dfal0703/GrimArchive)를 쓴다. 누구나 볼 수 있다.
+[dfal0703/GrimArchive_remake](https://github.com/dfal0703/GrimArchive_remake)를 쓴다. 누구나 볼 수 있다.
 
 - 작업을 시작할 때 `git pull`로 받고, 머지한 뒤 `git push`로 올린다. `main`과 `develop`, 버전 태그만 올리고 `feature/` 같은 작업 브랜치는 올리지 않는다.
 - 기획 메모(`문서/기획메모`)와 드라이브 원문 사본(`문서/원문사본`)은 올리지 않는다.

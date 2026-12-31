@@ -35,7 +35,7 @@
 
 ## 실행
 
-만들어 둔 실행 파일은 [릴리스](https://github.com/dfal0703/GrimArchive/releases)에서 받습니다. zip을 풀고 `GrimArchive.exe`를 켜면 됩니다.
+만들어 둔 실행 파일은 [릴리스](https://github.com/dfal0703/GrimArchive_remake/releases)에서 받습니다. zip을 풀고 `GrimArchive.exe`를 켜면 됩니다.
 
 직접 빌드하려면 .NET SDK 10이 필요합니다. 엔진 바탕인 raylib은 NuGet에서 자동으로 받습니다. 글자는 [LevelUp](./resources/fonts/COPYRIGHT.txt) 글꼴(SIL OFL 1.1)로 그리고, `resources/fonts`에 함께 들어 있습니다.
 
