@@ -54,6 +54,9 @@ internal sealed class Herald(Desk desk)
             case Died { Unit: { Side: Side.Dungeon, Summoner: null, Definition.Structure: false } } died:
                 Say($"{Korean.With(died.Unit.Name, "이", "가")} 쓰러졌습니다", Palette.Warning, died.Unit.Position);
                 break;
+            case RelicSeized seized:
+                Say($"인류가 {Korean.With(seized.Relic.Name, "을", "를")} 뜯어냈습니다", Palette.Danger, seized.Relic.Area.Center);
+                break;
             case RelicTaken:
                 Say("유물을 빼앗겼습니다", Palette.Danger, null);
                 break;

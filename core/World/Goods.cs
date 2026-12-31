@@ -77,7 +77,7 @@ internal sealed class Goods(Game game)
     internal void TakeRelic(Unit unit, Structure relic)
     {
         game.Dungeon.Remove(relic);
-        game.Emit(new StructureLost(relic, Dismantled: false));
+        game.Emit(new RelicSeized(relic));
         unit.Load.Add(new Item(game.NextId(), ItemKind.Relic, 1.0));
         game.Units.Refresh(unit);
     }

@@ -102,6 +102,10 @@ internal sealed class Reactions(
                 if (!lost.Dismantled)
                     Hear(GameSounds.Collapse, lost.Structure.Area.Center);
                 break;
+            case RelicSeized seized:
+                effects.Smoke(seized.Relic.Area.Center, 6, Canvas.Rgb(0xd8c8a8), 0.3f);
+                Hear(GameSounds.Crack, seized.Relic.Area.Center);
+                break;
             case TrapSprung sprung:
                 OnTrap(sprung);
                 break;
