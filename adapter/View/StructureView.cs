@@ -28,6 +28,8 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
     /// <summary>그림이 놓이는 네모. 아래 끝이 차지한 칸의 아래 끝에 닿고, 높은 시설은 위로 솟는다.</summary>
     public Rectangle BoxOf(StructureDefinition definition, CellRect area)
     {
+        if (definition.Kind == StructureKind.Wall)
+            return new Rectangle(area.X, area.Bottom - WallLook.Height, area.Width, WallLook.Height);
         var (width, height) = PictureSize(definition);
         float scale = definition.Kind == StructureKind.Stairs
             ? 1f
@@ -50,21 +52,35 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         return (image.Width, image.Height);
     }
 
+    /// <summary>그 자리에 그릴 그림과 놓일 네모. 성벽은 이웃한 성벽과 이어지는 조각을 고른다.</summary>
+    /// <param name="isPlan">아직 짓지 않은 자리인지. 계획은 다른 계획과도 이어 보여 준다</param>
+    private (SpriteImage Image, Rectangle Source, Rectangle Target) PictureAt(StructureDefinition definition, CellRect area, bool isPlan)
+    {
+        if (definition.Kind == StructureKind.Wall)
+        {
+            var (source, target) = WallLook.PartAt(area.Corner, cell =>
+                game.Dungeon.StructureAt(cell) is { Definition.Kind: StructureKind.Wall } wall && (isPlan || wall.IsBuilt));
+            return (sprites.Image(StructureLook.PartsOf(definition)), source, target);
+        }
+        var image = sprites.Image(StructureLook.PathOf(definition));
+        return (image, new Rectangle(0f, 0f, image.Width, image.Height), BoxOf(definition, area));
+    }
+
     public void Draw(Structure structure, float time, bool faded, float alpha = 1f)
     {
         // 다 지은 망루는 싸우는 몸이 그림을 대신한다.
         if (structure.Turret is not null)
             return;
         var definition = structure.Definition;
-        var box = BoxOf(definition, structure.Area);
         if (!structure.IsBuilt)
         {
             float progress = structure.Job is { Started: true } job ? (float)job.Progress : 0f;
             DrawPlan(definition, structure.Area, Hologram, structure.IsPlan ? 0.5f : 0.35f);
             if (!structure.IsPlan)
-                DrawRising(definition, box, progress);
+                DrawRising(definition, structure.Area, progress);
             return;
         }
+        var (image, source, box) = PictureAt(definition, structure.Area, false);
 
         var color = Shade(structure, faded).WithAlpha(alpha);
         if (IsRunning(structure))
@@ -82,7 +98,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
                 DrawKeyed(definition, box, WorkshopKey, IsRunning(structure) ? time * 3f : 0f, color);
                 break;
             default:
-                sprites.Image(StructureLook.PathOf(definition)).Draw(box, color);
+                image.Draw(source, box, color);
                 break;
         }
     }
@@ -103,7 +119,6 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
     /// <summary>아직 짓지 않은 자리의 비치는 모습. 지을 곳을 고를 때도 쓴다.</summary>
     public void DrawPlan(StructureDefinition definition, CellRect area, Color color, float alpha)
     {
-        var box = BoxOf(definition, area);
         Canvas.Rect(DungeonView.Box(area), color.WithAlpha(0.16f));
         Canvas.Frame(DungeonView.Box(area), 0.05f, color.WithAlpha(0.8f));
         if (definition.Kind == StructureKind.Tower)
@@ -113,20 +128,20 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
             sheet.DrawBlended("idle", foot, 1.9f, false, color.WithAlpha(0.5f), Color.White.WithAlpha(alpha));
             return;
         }
-        var image = sprites.Image(StructureLook.PathOf(definition));
-        image.Draw(box, Color.White.WithAlpha(alpha));
-        image.DrawShape(box, color.WithAlpha(alpha * 0.45f));
+        var (image, source, box) = PictureAt(definition, area, true);
+        image.Draw(source, box, Color.White.WithAlpha(alpha));
+        image.DrawShape(source, box, color.WithAlpha(alpha * 0.45f));
     }
 
     /// <summary>공사 중인 시설은 아래에서부터 올라온다.</summary>
-    private void DrawRising(StructureDefinition definition, Rectangle box, float progress)
+    private void DrawRising(StructureDefinition definition, CellRect area, float progress)
     {
         if (definition.Kind == StructureKind.Tower)
             return;
-        var image = sprites.Image(StructureLook.PathOf(definition));
+        var (image, source, box) = PictureAt(definition, area, true);
         float shown = 0.12f + 0.88f * progress;
         image.Draw(
-            new Rectangle(0f, image.Height * (1f - shown), image.Width, image.Height * shown),
+            source with { Y = source.Y + source.Height * (1f - shown), Height = source.Height * shown },
             new Rectangle(box.X, box.Y + box.Height * (1f - shown), box.Width, box.Height * shown));
         Canvas.Rect(box.X, box.Y + box.Height * (1f - shown) - 0.02f, box.Width, 0.05f, Hologram.WithAlpha(0.9f));
     }

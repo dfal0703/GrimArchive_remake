@@ -133,10 +133,10 @@ public sealed class SpriteImage : IDisposable
             Texture, source, new Rectangle(center.X, center.Y, size.X, size.Y), size / 2f, degrees, color ?? Color.White);
 
     /// <summary>모양만 단색으로 그린다.</summary>
-    public void DrawShape(Rectangle target, Color color, bool mirrored = false)
+    public void DrawShape(Rectangle source, Rectangle target, Color color)
     {
         _shader.Begin(new Color(color.R, color.G, color.B, (byte)255));
-        Draw(target, Color.White.WithAlpha(color.A / 255f), mirrored);
+        Draw(source, target, Color.White.WithAlpha(color.A / 255f));
         TintShader.End();
     }
 
