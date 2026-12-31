@@ -21,7 +21,6 @@ internal sealed class SelectionPanel
     private readonly UnitPanel _units;
     private readonly StructurePanel _structures;
     private readonly SitePanel _sites;
-    private float _height = 300f;
 
     public SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
     {
@@ -37,18 +36,25 @@ internal sealed class SelectionPanel
 
     public void Run()
     {
-        var selection = _desk.Selection;
-        if (selection.IsEmpty || _desk.Tool == ToolKind.Placement)
+        if (_desk.Selection.IsEmpty || _desk.Tool == ToolKind.Placement)
             return;
-        var area = new Rectangle(Canvas.Width - Hud.Margin - Width, Top, Width, _height);
-        _ui.Panel("selection", area, Slice.Panel);
+        // 틀은 내용보다 먼저 그리므로, 내용이 얼마나 긴지 미리 놓아 본다.
+        var area = new Rectangle(Canvas.Width - Hud.Margin - Width, Top, Width, 0f);
+        _ui.Measure(() => Fill(area));
+        _ui.Panel("selection", area with { Height = _stack.Height }, Slice.Panel);
+        Fill(area);
+    }
+
+    /// <summary>고른 것에 맞는 내용을 위에서부터 쌓는다.</summary>
+    private void Fill(Rectangle area)
+    {
         _stack.Begin(area);
-        switch (selection)
+        switch (_desk.Selection)
         {
             case { Units: [var unit] }:
                 _units.One(unit);
                 break;
-            case { Units.Count: > 1 }:
+            case { Units.Count: > 1 } selection:
                 _units.Many(selection.Units);
                 break;
             case { Structure: { } structure }:
@@ -61,9 +67,6 @@ internal sealed class SelectionPanel
                 Show(item);
                 break;
         }
-        // 이번에 쌓은 높이로 다음 틀을 그린다. 누르는 차례가 늘 그리는 차례보다 먼저라 어긋나지 않는다.
-        if (!_ui.IsDrawing)
-            _height = _stack.Height;
     }
 
     private void Show(Door door)

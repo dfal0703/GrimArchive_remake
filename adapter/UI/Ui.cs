@@ -55,6 +55,16 @@ internal sealed class Ui(GameHost host)
             note.Note.Draw(Theme, note.Anchor);
     }
 
+    /// <summary>그리지도 누르지도 않고 자리만 놓아 본다. 내용의 길이에 맞춰 틀을 그리는 패널이 먼저 부른다.</summary>
+    public void Measure(Action layout)
+    {
+        var (wasDrawing, panel) = (IsDrawing, _panel);
+        // 마우스가 있을 수 없는 이름의 패널이라 아무것도 눌리지 않는다.
+        (IsDrawing, _panel) = (false, "measure");
+        layout();
+        (IsDrawing, _panel) = (wasDrawing, panel);
+    }
+
     // 층과 포인터
 
     /// <summary>여기부터 그리는 것이 들어갈 패널. 이 네모 위의 마우스는 아래 층에 닿지 않는다.</summary>
