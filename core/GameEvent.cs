@@ -149,6 +149,9 @@ public enum CoreChange
 
 public sealed record CoreChanged(CoreChange Change) : GameEvent;
 
+/// <summary>인류가 유물을 뜯어내 들었다. 들고 던전을 나가기 전에는 되찾을 수 있다.</summary>
+public sealed record RelicSeized(Structure Relic) : GameEvent;
+
 /// <summary>인류가 유물을 던전 밖으로 가져갔다.</summary>
 public sealed record RelicTaken : GameEvent;
 

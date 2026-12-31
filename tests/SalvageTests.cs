@@ -13,9 +13,13 @@ public class SalvageTests
     public void 회수_파티는_유물을_뜯어내_던전_밖으로_가져간다()
     {
         var game = Unguarded();
+        var relic = Relic(game)!;
         var thief = Steal(game);
         Assert.Null(Relic(game));
-        game.TakeEvents();
+        // 뜯어낸 것은 부서진 것이 아니다. 들고 나가기 전에는 되찾을 수 있으므로 따로 알린다.
+        var events = game.TakeEvents();
+        Assert.Contains(new RelicSeized(relic), events);
+        Assert.DoesNotContain(new StructureLost(relic, Dismantled: false), events);
         game.Expeditions.Leave(thief);
         Assert.Contains(game.TakeEvents(), e => e is RelicTaken);
         Assert.DoesNotContain(game.Dungeon.Items, i => i.Kind == ItemKind.Relic);
