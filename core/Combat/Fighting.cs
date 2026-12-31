@@ -231,7 +231,7 @@ public sealed class Fighting
                     _game.Summon(unit, summon);
                     break;
                 case CommandEffect when cast.Target is { } prey:
-                    foreach (var doll in _game.Units.Where(u => u.IsAlive && u.Summoner == unit))
+                    foreach (var doll in _game.Units.Where(u => IsDollOf(u, unit)))
                         Afflict(doll, new StatusEffect(StatusKind.Taunt, skill.Cooldown, 0.0), prey);
                     break;
             }
@@ -504,6 +504,7 @@ public sealed class Fighting
             return;
 
         target.LastFought = _game.Time;
+        target.LastHurt = _game.Time;
         if (damage >= target.Base.MaxHealth * 0.1)
             _game.Senses.Noise(target.Eye, NoiseKind.Cry, target);
         if (damage >= target.Health && target.Shells > 1)
@@ -578,7 +579,7 @@ public sealed class Fighting
         target.Apply(new Status(effect.Status, seconds, effect.Value, source));
         if (target.IsHuman && target.IsEnemyOf(source))
             _game.Witness(ExperienceKind.Afflicted, source.Definition.Id, target, target.At);
-        if (effect.Status is StatusKind.Stun or StatusKind.Lock)
+        if (effect.Status is StatusKind.Stun or StatusKind.Caught or StatusKind.Lock)
             Cancel(target);
         _game.Refresh(target);
         _game.Emit(new StatusApplied(target, effect.Status));
@@ -752,8 +753,11 @@ public sealed class Fighting
     }
 
     private Unit? NearestDoll(Unit master) => _game.Units
-        .Where(u => u.IsPresent && u.Summoner == master && u.Lifetime is not null)
+        .Where(u => u.IsPresent && IsDollOf(u, master))
         .MinBy(u => u.Body.GapTo(master.Body));
+
+    /// <summary>그 유닛이 불러낸 일반 인형인지. 필살기로 부른 골렘은 스스로 싸우고, 대신 맞지도 않는다.</summary>
+    internal static bool IsDollOf(Unit unit, Unit master) => unit.IsAlive && unit.Summoner == master && unit.Lifetime is not null;
 
     /// <summary>움직이는 상대는 곧 들어설 칸을 노린다.</summary>
     private static CellRect AimedBody(Unit target) =>

@@ -118,6 +118,9 @@ public sealed class Unit
     /// <summary>마지막으로 때리거나 맞은 때.</summary>
     public double LastFought { get; internal set; } = double.NegativeInfinity;
 
+    /// <summary>마지막으로 다친 때.</summary>
+    public double LastHurt { get; internal set; } = double.NegativeInfinity;
+
     /// <summary>마지막으로 치료받은 때.</summary>
     public double LastHealed { get; internal set; } = double.NegativeInfinity;
 
@@ -206,7 +209,7 @@ public sealed class Unit
     public bool IsTargetable => IsPresent && !Has(StatusKind.PlayDead);
 
     /// <summary>경직이나 기절처럼 아무것도 할 수 없는 상태인지.</summary>
-    public bool IsHelpless => Has(StatusKind.Stagger) || Has(StatusKind.Stun) || Has(StatusKind.PlayDead);
+    public bool IsHelpless => Has(StatusKind.Stagger) || Has(StatusKind.Stun) || Has(StatusKind.Caught) || Has(StatusKind.PlayDead);
 
     public bool CanMove => !IsHelpless && Cast is null && Recovery <= 0.0 && Inside is null
         && !Has(StatusKind.Root) && !Has(StatusKind.Lock) && Stats.MoveSpeed > 0.0;

@@ -14,6 +14,9 @@ public sealed class Expeditions
     /// <summary>리더가 상황을 다시 살피는 간격(초).</summary>
     private const double Interval = 0.2;
 
+    /// <summary>방에 들어서서 적어도 이만큼은 둘러본 뒤에 다음 일을 정한다(초).</summary>
+    private const double ShortestStay = 1.0;
+
     /// <summary>한 방에서 아무 일 없이 이만큼 지나면 볼일이 끝난 것으로 친다(초).</summary>
     private const double LongestStay = 40.0;
 
@@ -350,7 +353,7 @@ public sealed class Expeditions
         if (squad.Stage == SquadStage.Withdraw || ShouldWithdraw(squad) || squad.Stage == SquadStage.Leave)
             return;
 
-        if (squad.Members.Any(IsFighting))
+        if (squad.Members.Any(IsEngaged))
         {
             // 싸우는 동안에는 기다리는 시간이 흐르지 않고, 쉬던 일은 그만둔다.
             if (squad.Stage == SquadStage.Rest)
@@ -362,6 +365,10 @@ public sealed class Expeditions
         {
             case SquadStage.Act:
                 Act(squad);
+                break;
+            case SquadStage.Gather or SquadStage.Rest when squad.Members.Any(IsUnderFire):
+                // 문 너머에서 날아오는 것을 맞고 서 있느니 곧바로 들어간다.
+                OpenWay(squad);
                 break;
             case SquadStage.Gather:
                 if (squad.Members.All(IsInPlace) || squad.Elapsed >= squad.Patience)
@@ -393,6 +400,8 @@ public sealed class Expeditions
 
     private void Act(Squad squad)
     {
+        if (squad.Elapsed < ShortestStay)
+            return;
         if (squad.Members.Any(m => m.Mind!.EnterAt is not null || m.Room != squad.Room) && squad.Elapsed < StragglerSeconds)
             return;
         if (!IsWorkDone(squad) && squad.Elapsed < LongestStay)
@@ -474,8 +483,7 @@ public sealed class Expeditions
             Begin(squad, SquadStage.Withdraw);
             return true;
         }
-        var (health, morale) = Condition(squad.Members);
-        if (health > Tuning.RetreatHealth && morale > Tuning.RetreatMorale)
+        if (!MustRetreat(Condition(squad.Members), squad.Party.Mission, Tuning))
             return false;
         Begin(squad, SquadStage.Withdraw);
         foreach (var member in squad.Members)
@@ -485,6 +493,15 @@ public sealed class Expeditions
         }
         Command(squad, SpeechTopic.Withdraw);
         return true;
+    }
+
+    /// <summary>파티가 물러날 만큼 지쳤는지. 점령 파티는 더 일찍 물러난다.</summary>
+    public static bool MustRetreat((double Health, double Morale) condition, MissionKind mission, Tuning.HumanTuning tuning)
+    {
+        var (health, morale) = mission == MissionKind.Occupy
+            ? (tuning.OccupierHealth, tuning.OccupierMorale)
+            : (tuning.RetreatHealth, tuning.RetreatMorale);
+        return condition.Health <= health + 1e-9 || condition.Morale <= morale + 1e-9;
     }
 
     /// <summary>한 사람마다 셈한 체력 비율과 정신력 비율의 평균.</summary>
@@ -706,6 +723,12 @@ public sealed class Expeditions
     };
 
     private static bool IsFighting(Unit unit) => unit.Target is not null || unit.Alert > 0.0 || unit.Cast is not null;
+
+    /// <summary>같은 방에서 싸우는 중이거나 막 싸움을 마쳤는지. 옆방의 적을 쏘고 있을 뿐이면 무리의 걸음을 붙잡지 않는다.</summary>
+    private static bool IsEngaged(Unit unit) => unit.Alert > 0.0 || unit.Target?.Room == unit.Room;
+
+    /// <summary>방금 맞았는지.</summary>
+    private bool IsUnderFire(Unit unit) => _game.Time - unit.LastHurt < 2.0;
 
     private IEnumerable<Unit> Humans() => _game.Units.Where(u => u is { IsHuman: true, IsPresent: true });
 

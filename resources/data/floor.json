@@ -1,0 +1,83 @@
+// 1층 장난감 왕국. 칸은 [x, y], 네모는 [x, y, 가로, 세로]이고 y는 아래로 커진다.
+//
+// 방의 크기·정원·연결과 방마다 놓이는 것의 종류와 수는 1층 방별설계 상세본(12/13)이 정했다.
+// 벽의 모양과 놓이는 칸은 기획자 배치도를 기다리는 항목이라 원본 게임의 임시 배치(12/13)를 그대로 옮겼다.
+{
+  "id": "toy_kingdom", "name": "장난감 왕국", "width": 56, "height": 56,
+
+  "hall": [2, 40, 6, 6],
+  "exit": [2, 40, 1, 6],
+  "entrance": { "area": [8, 41, 1, 5], "from": "hall", "to": "start" },
+
+  "rooms": [
+    { "id": "start", "name": "시작의 방", "area": [9, 40, 6, 6], "capacity": 5 },
+    { "id": "workyard", "name": "생산의 방", "area": [9, 33, 6, 6], "capacity": 5 },
+    { "id": "mending", "name": "정제의 방", "area": [16, 32, 10, 6], "capacity": 7 },
+    { "id": "gate", "name": "방어의 방", "area": [19, 25, 12, 6], "capacity": 7 },
+    { "id": "treasure", "name": "유물의 방", "area": [32, 25, 6, 6], "capacity": 5 },
+    { "id": "palace", "name": "왕궁", "area": [17, 10, 14, 14], "capacity": 11, "core": true, "unlocks": [ "popup_studio" ] }
+  ],
+
+  "doors": [
+    { "area": [12, 39, 2, 1], "from": "start", "to": "workyard" },
+    { "area": [15, 35, 1, 2], "from": "workyard", "to": "mending" },
+    { "area": [21, 31, 4, 1], "from": "mending", "to": "gate" },
+    { "area": [31, 27, 1, 2], "from": "gate", "to": "treasure" },
+    { "area": [22, 24, 2, 1], "from": "gate", "to": "palace" }
+  ],
+
+  "structures": [
+    // 생산의 방
+    { "structure": "carousel", "at": [9, 33] },
+    { "structure": "clock_tower", "at": [13, 33], "id": "first_clock" },
+    { "structure": "block_wall", "at": [9, 37] }, { "structure": "block_wall", "at": [9, 38] }, { "structure": "block_wall", "at": [10, 38] },
+
+    // 정제의 방
+    { "structure": "workshop", "at": [16, 32] },
+    { "structure": "block_wall", "at": [20, 34] }, { "structure": "block_wall", "at": [20, 35] },
+
+    // 방어의 방. 내부 벽이 3번 방 문턱에서 보스문을 가린다.
+    { "structure": "marble_cannon", "at": [30, 25] },
+    { "structure": "trap_book", "at": [25, 28], "facing": "east" },
+    { "structure": "block_wall", "at": [21, 28] }, { "structure": "block_wall", "at": [22, 28] },
+    { "structure": "block_wall", "at": [23, 28] }, { "structure": "block_wall", "at": [24, 28] },
+
+    // 유물의 방
+    { "structure": "relic", "at": [36, 25] },
+    { "structure": "marble_cannon", "at": [37, 25] },
+    { "structure": "trap_box", "at": [33, 26] },
+    { "structure": "trap_lego", "at": [35, 28] }, { "structure": "trap_lego", "at": [35, 29] }, { "structure": "trap_lego", "at": [36, 29] },
+    { "structure": "block_wall", "at": [33, 30] }, { "structure": "block_wall", "at": [34, 30] },
+
+    // 왕궁
+    { "structure": "stairs", "at": [22, 10] },
+    { "structure": "core", "at": [27, 11] },
+    { "structure": "block_wall", "at": [19, 16] }, { "structure": "block_wall", "at": [19, 17] },
+    { "structure": "block_wall", "at": [28, 16] }, { "structure": "block_wall", "at": [28, 17] },
+    { "structure": "block_wall", "at": [17, 21] }, { "structure": "block_wall", "at": [30, 21] }
+  ],
+
+  "units": [
+    { "unit": "tumbler", "at": [13, 41], "facing": "west", "side": "dungeon" },
+
+    { "unit": "tumbler", "at": [21, 36], "facing": "west" },
+    { "unit": "nutcracker", "at": [24, 34], "facing": "west" },
+    { "unit": "ballerina", "at": [23, 37], "facing": "west" },
+
+    { "unit": "tumbler", "at": [24, 29], "facing": "south" },
+    { "unit": "nutcracker", "at": [28, 29], "facing": "west" },
+    { "unit": "ballerina", "at": [20, 26], "facing": "south" },
+    { "unit": "matryoshka", "at": [25, 26], "facing": "south" },
+
+    { "unit": "ambulance", "at": [37, 27], "facing": "west" },
+    { "unit": "nutcracker", "at": [37, 29], "facing": "west" },
+    { "unit": "nutcracker", "at": [35, 25], "facing": "west" },
+    { "unit": "tumbler", "at": [34, 27], "facing": "west" },
+    { "unit": "ballerina", "at": [34, 29], "facing": "west" },
+
+    { "unit": "toy_king", "at": [23, 16], "facing": "south" }
+  ],
+
+  // 생산의 방은 비어 있고, 시계탑이 첫 신호수를 만들고 있다. 플레이어가 처음 들어서면 바로 나온다.
+  "wildProductions": [ { "structure": "first_clock", "unit": "signalman", "seconds": 90 } ]
+}

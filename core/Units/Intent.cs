@@ -9,6 +9,7 @@ public enum IntentKind
     Fight,
     Chase,
     KeepDistance,
+    TakeCover,
     Support,
     Alert,
     Investigate,

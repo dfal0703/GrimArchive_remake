@@ -100,6 +100,12 @@ public enum SkillUse
     /// <summary>붙은 아군이 공격받고 있을 때</summary>
     AllyBeside,
 
+    /// <summary>대상 아군이 싸우고 있고 아직 힘을 북돋우지 않았을 때</summary>
+    AllyFighting,
+
+    /// <summary>파티의 리더가 공격받고 있을 때</summary>
+    LeaderThreatened,
+
     /// <summary>붙은 적 가운데 나를 노리지 않는 적이 있을 때</summary>
     Unnoticed,
 
@@ -125,6 +131,9 @@ public enum StatusKind
 
     /// <summary>속박. 칸을 벗어나지 못하지만 공격은 한다</summary>
     Root,
+
+    /// <summary>붙잡힘. 움직이지도 때리지도 못한 채 맞기만 한다</summary>
+    Caught,
 
     /// <summary>도발. 건 상대만 공격한다</summary>
     Taunt,

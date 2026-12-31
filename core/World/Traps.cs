@@ -39,7 +39,11 @@ public sealed class Traps
     private readonly Game _game;
     private readonly HashSet<Structure> _found = [];
     private readonly Dictionary<(Unit, Structure), Notice> _notices = [];
-    private readonly List<(Structure Trap, double At)> _fuses = [];
+    private readonly List<Fuse> _fuses = [];
+
+    /// <summary>곧 이어서 터질 함정.</summary>
+    /// <param name="Caught">같은 무리의 폭발에 이미 맞은 유닛들. 폭발이 겹쳐도 한 번만 맞는다</param>
+    private readonly record struct Fuse(Structure Trap, double At, HashSet<Unit> Caught);
 
     internal Traps(Game game) => _game = game;
 
@@ -62,14 +66,14 @@ public sealed class Traps
     /// <summary>던전이 아는 함정인지. 플레이어의 화면에도 이때만 보인다.</summary>
     public bool IsFound(Structure trap) => trap.Owner == Side.Dungeon || _found.Contains(trap);
 
-    /// <summary>그 자리에 아는 함정이 있는지.</summary>
+    /// <summary>그 자리에 알고 피할 함정이 있는지. 함정은 주인의 적에게만 움직인다.</summary>
     public bool IsKnownAt(Unit unit, CellRect body)
     {
         for (int y = body.Y; y < body.Bottom; y++)
         {
             for (int x = body.X; x < body.Right; x++)
             {
-                if (_game.Dungeon.StructureAt(new Cell(x, y)) is { Definition.IsTrap: true } trap && Knows(unit, trap))
+                if (_game.Dungeon.StructureAt(new Cell(x, y)) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && Knows(unit, trap))
                     return true;
             }
         }
@@ -145,7 +149,7 @@ public sealed class Traps
     {
         foreach (var cell in unit.Body.Cells())
         {
-            if (_game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && IsReady(trap))
+            if (_game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && IsReady(trap))
             {
                 Spring(trap, unit);
                 return;
@@ -166,11 +170,13 @@ public sealed class Traps
         }
         for (int i = 0; i < _fuses.Count; i++)
         {
-            var (trap, at) = _fuses[i];
+            var (trap, at, caught) = _fuses[i];
             if (_game.Time < at)
                 continue;
             _fuses.RemoveAt(i--);
-            Explode(trap, null);
+            _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
+            _game.Emit(new TrapSprung(trap, null));
+            Explode(trap, caught);
         }
     }
 
@@ -184,17 +190,20 @@ public sealed class Traps
         switch (work.Kind)
         {
             case TrapKind.Bind:
-                foreach (var unit in trap.Area.Cells().Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct().ToList())
-                    Hit(trap, unit, () => _game.Fighting.Afflict(unit, new StatusEffect(StatusKind.Root, work.Seconds), unit));
+                foreach (var unit in EnemiesOn(trap, trap.Area.Cells()))
+                    Hit(trap, unit, () => _game.Fighting.Afflict(unit, new StatusEffect(StatusKind.Caught, work.Seconds), unit));
                 break;
             case TrapKind.Punch:
                 Hit(trap, victim, () => _game.Fighting.Shove(victim, trap.Facing, work.Push));
                 break;
             case TrapKind.Blast:
-                Explode(trap, victim);
+                Explode(trap, []);
                 break;
         }
     }
+
+    private List<Unit> EnemiesOn(Structure trap, IEnumerable<Cell> cells) =>
+        [.. cells.Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct().Where(u => u.Side != trap.Owner)];
 
     private void Hit(Structure trap, Unit unit, Action? then)
     {
@@ -206,29 +215,30 @@ public sealed class Traps
         then?.Invoke();
     }
 
-    /// <summary>터진다. 맞닿은 같은 함정도 조금 뒤에 이어서 터진다.</summary>
-    private void Explode(Structure trap, Unit? victim)
+    /// <summary>
+    /// 놓인 칸과 위아래·양옆 칸을 친다. 위아래나 양옆으로 맞닿은 같은 함정은 조금 뒤에 이어서 터진다.
+    /// </summary>
+    private void Explode(Structure trap, HashSet<Unit> caught)
     {
         if (!trap.IsBuilt || _game.Dungeon.StructureAt(trap.Area.Corner) != trap)
             return;
-        if (victim is null)
-        {
-            _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
-            _game.Emit(new TrapSprung(trap, null));
-        }
+        var cells = Cross(trap.Area).ToList();
         foreach (var other in _game.Dungeon.Structures)
         {
-            if (other != trap && other.Definition == trap.Definition && other.Area.GapTo(trap.Area) <= 1 && IsReady(other))
-                _fuses.Add((other, _game.Time + FuseSeconds));
+            if (other != trap && other.Definition == trap.Definition && other.Owner == trap.Owner && cells.Any(other.Area.Contains) && IsReady(other))
+                _fuses.Add(new Fuse(other, _game.Time + FuseSeconds, caught));
         }
-        var caught = trap.Area.Grow(1).Cells().Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct().ToList();
+        var struck = EnemiesOn(trap, cells).Where(caught.Add).ToList();
         _game.Forget(trap);
-        foreach (var unit in caught)
+        foreach (var unit in struck)
         {
             Reveal(trap, unit);
             Hit(trap, unit, null);
         }
     }
+
+    private static IEnumerable<Cell> Cross(CellRect area) =>
+        area.Grow(1).Cells().Where(c => (c.X >= area.X && c.X < area.Right) || (c.Y >= area.Y && c.Y < area.Bottom));
 
     /// <summary>함정이 움직이는 것을 본 이들은 거기 함정이 있다는 것을 알게 된다.</summary>
     private void Reveal(Structure trap, Unit victim)

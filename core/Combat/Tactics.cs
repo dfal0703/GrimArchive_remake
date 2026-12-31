@@ -300,7 +300,7 @@ public sealed class Tactics
             if (effect is SummonEffect summon
                 && _game.Units.Count(u => u.IsAlive && u.Summoner == unit && u.Definition.Id == summon.Unit) >= summon.Limit)
                 return false;
-            if (effect is CommandEffect && !_game.Units.Any(u => u.IsAlive && u.Summoner == unit && !u.Has(StatusKind.Taunt)))
+            if (effect is CommandEffect && !_game.Units.Any(u => Fighting.IsDollOf(u, unit) && !u.Has(StatusKind.Taunt)))
                 return false;
         }
         return true;
@@ -353,6 +353,8 @@ public sealed class Tactics
                 SkillUse.TowerHurt => ally.HealthRatio <= value && !ally.Has(StatusKind.Mend),
                 SkillUse.AllyThreatened => ally.HealthRatio <= value && ally.Shield <= 0.0 && IsThreatened(ally),
                 SkillUse.AllyBeside => ally.Body.GapTo(unit.Body) <= 1 && IsThreatened(ally) && !ally.Has(StatusKind.Guard),
+                SkillUse.AllyFighting => ally.Target is not null && !ally.Has(StatusKind.AttackUp),
+                SkillUse.LeaderThreatened => ally.Mind?.Party.Leader == ally && IsThreatened(ally),
                 _ => false,
             };
             if (wanted && (best is null || ally.HealthRatio < best.HealthRatio))

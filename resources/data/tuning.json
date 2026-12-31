@@ -1,0 +1,80 @@
+// 게임 전체에 걸리는 수치. (문서)라고 적은 것은 기획 문서의 값이고, (원본)은 문서가 정하지 않아 원본 게임의 값을 빌린 자리표시자,
+// (임시)는 어디에도 없어 새로 정한 자리표시자다. 뜻은 core/Data/Tuning.cs에 적혀 있다.
+{
+  "movement": {
+    "accelerationSeconds": 0.12,   // 임시
+    "detourAfter": 0.35,           // 임시
+    "detourCells": 6,              // 임시
+    "giveUpAfter": 2.5             // 임시
+  },
+
+  "combat": {
+    "projectileSpeed": 8,          // 원본
+    "recoverySeconds": 0.12,       // 임시
+    "defenseTrigger": 0.5,         // 원본: 방어가 너무 자주 나와 싸움이 늘어져 절반으로 낮췄다(12/13)
+    "humanSwitchScale": 1.2,       // 문서: 행동경로 02
+    "calmAfter": 15                // 원본
+  },
+
+  "sight": {
+    "memorySeconds": 6,            // 임시
+    "noiseSeconds": 5,             // 문서: 시야 07
+    "monsterHearing": 2            // 문서: 시야 07
+  },
+
+  "monsters": {
+    "alertSeconds": 10,            // 문서: 시야 03
+    "pickUpSeconds": 1,            // 원본
+    "burdenScale": 0.6             // 문서: 자원경제, 짐을 지면 능력치 −40%
+  },
+
+  "economy": {
+    "energy": 600,                 // 원본
+    "shards": 0,                   // 원본
+    "refineRatio": 0.2,            // 문서: 자원경제, 생산비의 20%
+    "salvageRatio": 0.2,           // 문서: 파티 임무 달성 결과, 건설비의 20%
+    "upgradeOutput": 1.3           // 임시
+  },
+
+  "building": {
+    "repairSeconds": 10, "repairCost": 120,                              // 원본
+    "upgradeSeconds": 12, "upgradeCost": 200, "upgradeShards": 25,       // 원본
+    "upgradeHealth": 1.3,                                                // 임시
+    "dismantleSeconds": 5, "dismantleRefund": 0.5,                       // 원본
+    "doorHealth": 300, "doorSeconds": 5, "doorCost": 100,                // 원본
+    "widenSeconds": 12, "widenCost": 100, "widenHealth": 1.5,            // 원본
+    "unfinishedHealth": 0.1,                                             // 원본
+    "strikePower": 20,                                                   // 원본
+    "doorHealthReturn": 10, "doorHealthDelay": 5                         // 원본
+  },
+
+  "core": {
+    "restoreSeconds": 20,          // 원본
+    "restoreCost": 300,            // 원본
+    "shardDiscount": 0.5,          // 문서: 코어점령, 잔해를 쓰면 절반
+    "restoreHealth": 0.5,          // 원본: 수복 중에는 체력 절반
+    "attachSeconds": 10            // 임시
+  },
+
+  "humans": {
+    "morale": 40,                  // 원본
+    "gearAttack": 1.25, "gearDefense": 0.8,              // 임시
+    "alertSeconds": 5,                                   // 문서: 행동경로 03
+    "gatherSeconds": 8, "gatherGrace": 3,                // 문서: 리더명령 v0.17
+    "entryInterval": 0.5,                                // 원본: 역할 순서대로 0.5초 간격으로 들어가기로 정했다
+    "successionSeconds": 10,                             // 문서: 리더명령 v0.17
+    "retreatHealth": 0.2, "retreatMorale": 0.15,         // 문서: 후퇴도주
+    "occupierHealth": 0.4, "occupierMorale": 0.3,        // 문서: 코어점령
+    "withdrawHealth": 0.2,                               // 문서: 후퇴도주
+    "restHealth": 0.6, "restMorale": 0.4,                // 문서: 후퇴도주
+    "restSeconds": 10,                                   // 문서: 후퇴도주
+    "fleeHaste": 1.2,                                    // 임시
+    "capacity": 3,                                       // 문서: 파티 임무 달성 결과, 한 명이 세 몫까지 든다
+    "investigateSeconds": 3,                             // 원본
+    "pickUpSeconds": 1,                                  // 원본
+    "wipeDanger": 30,                                    // 문서: 가중치 v0.7, 전멸하면 위험도 +30
+    "musterSeconds": 20,                                 // 임시
+    "partyGap": 6,                                       // 임시
+    "delaySeconds": 10, "weakenRatio": 0.3               // 원본
+  }
+}

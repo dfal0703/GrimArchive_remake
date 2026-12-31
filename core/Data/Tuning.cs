@@ -79,6 +79,8 @@ public sealed record Tuning(
     /// <param name="SuccessionSeconds">리더를 잃고 다음 리더가 나설 때까지의 시간(초)</param>
     /// <param name="RetreatHealth">파티의 평균 체력 비율이 이 아래면 물러난다</param>
     /// <param name="RetreatMorale">파티의 평균 정신력 비율이 이 아래면 물러난다</param>
+    /// <param name="OccupierHealth">점령 파티가 물러나는 평균 체력 비율</param>
+    /// <param name="OccupierMorale">점령 파티가 물러나는 평균 정신력 비율</param>
     /// <param name="WithdrawHealth">리더가 없는 사람은 체력 비율이 이 아래면 혼자 나간다</param>
     /// <param name="RestHealth">이만큼 회복하면 쉬기를 마친다(체력 비율)</param>
     /// <param name="RestMorale">이만큼 회복하면 쉬기를 마친다(정신력 비율)</param>
@@ -95,7 +97,7 @@ public sealed record Tuning(
     public sealed record HumanTuning(
         double Morale, double GearAttack, double GearDefense, double AlertSeconds,
         double GatherSeconds, double GatherGrace, double EntryInterval, double SuccessionSeconds,
-        double RetreatHealth, double RetreatMorale, double WithdrawHealth,
+        double RetreatHealth, double RetreatMorale, double OccupierHealth, double OccupierMorale, double WithdrawHealth,
         double RestHealth, double RestMorale, double RestSeconds, double FleeHaste,
         double Capacity, double InvestigateSeconds, double PickUpSeconds, double WipeDanger,
         double MusterSeconds, double PartyGap, double DelaySeconds, double WeakenRatio);

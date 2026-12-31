@@ -15,6 +15,9 @@ internal sealed class MonsterBrain(Game game)
 
     private const int StrollRange = 1;
 
+    /// <summary>맞은 뒤로 이만큼은 사선을 벗어날 생각을 한다(초).</summary>
+    private const double CoverSeconds = 3.0;
+
     internal void Think(Unit unit, double dt)
     {
         if (unit.Definition.Structure)
@@ -34,7 +37,7 @@ internal sealed class MonsterBrain(Game game)
             return;
         if (unit.Order is AttackOrder attack && Hunt(unit, attack))
             return;
-        if (Fight(unit))
+        if (Fight(unit) || TakeCover(unit))
             return;
         if (unit.Alert > 0.0)
         {
@@ -66,6 +69,39 @@ internal sealed class MonsterBrain(Game game)
             game.Movement.Stop(unit);
         }
         return false;
+    }
+
+    /// <summary>
+    /// 닿을 수 없는 방 밖에서 맞고 있으면, 방 안에서 그 적의 눈이 닿지 않는 자리로 비켜선다. 명령 없이 방을 나가 쫓지는 않는다.
+    /// </summary>
+    private bool TakeCover(Unit unit)
+    {
+        if (game.Time - unit.LastHurt > CoverSeconds)
+            return false;
+        var shooters = unit.Awareness.Enemies.Keys.Where(e => e.IsTargetable && e.Room != unit.Room).Select(e => e.Body).ToList();
+        if (shooters.Count == 0)
+            return false;
+        if (!unit.Walk.IsMoving && IsHidden(unit.Body))
+        {
+            unit.Alert = game.Tuning.Monsters.AlertSeconds;
+            return false;
+        }
+
+        Cell? best = null;
+        int bestGap = int.MaxValue;
+        foreach (var cell in unit.Room.Area.Cells())
+        {
+            var body = new CellRect(cell, unit.Definition.Size);
+            int gap = body.GapTo(unit.Body);
+            if (gap < bestGap && unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body) && IsHidden(body))
+                (best, bestGap) = (cell, gap);
+        }
+        if (best is not { } hideout)
+            return false;
+        unit.Intent = new Intent(IntentKind.TakeCover, null, hideout);
+        return game.Movement.Go(unit, PathGoal.Exactly(hideout), new Movement.Rules(unit.Room));
+
+        bool IsHidden(CellRect body) => !shooters.Any(s => game.Dungeon.HasSight(s, body));
     }
 
     /// <summary>싸움이 끝나고 둘러본다. 들려오는 소리가 있으면 그쪽을 본다.</summary>

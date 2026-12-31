@@ -1,0 +1,104 @@
+// 연구. 분류와 규칙(선행은 완료 기준, 반대 특화는 하나만, 시설 강화는 연구로 열린다)은 연구 설계명세서 v0.2(12/02)를 따른다.
+// 문서가 연구의 이름·비용·시간·효과의 크기를 뒤로 미뤄서, 항목과 숫자는 원본 게임이 쓰던 자리표시자다.
+[
+  {
+    "id": "shell_1", "name": "근접 몬스터 외피 강화 I", "description": "근접 몬스터의 공격력 +4, 방어력 +4",
+    "category": "unit", "energy": 150, "shards": 20, "seconds": 12, "reveal": "tumbler",
+    "effects": [
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "attack", "amount": 4 },
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "defense", "amount": 4 }
+    ]
+  },
+  {
+    "id": "shell_2", "name": "근접 몬스터 외피 강화 II", "description": "근접 몬스터의 공격력 +6, 방어력 +6",
+    "category": "unit", "energy": 250, "shards": 40, "seconds": 18, "reveal": "tumbler", "requires": [ "shell_1" ],
+    "effects": [
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "attack", "amount": 6 },
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "defense", "amount": 6 }
+    ]
+  },
+  {
+    "id": "body_1", "name": "근접 몬스터 체력 I", "description": "근접 몬스터의 최대 체력 +20",
+    "category": "unit", "energy": 120, "shards": 10, "seconds": 10, "reveal": "tumbler",
+    "effects": [ { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "health", "amount": 20 } ]
+  },
+  {
+    "id": "body_2", "name": "근접 몬스터 체력 II", "description": "근접 몬스터의 최대 체력 +30",
+    "category": "unit", "energy": 200, "shards": 25, "seconds": 14, "reveal": "tumbler", "requires": [ "body_1" ],
+    "effects": [ { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "health", "amount": 30 } ]
+  },
+  {
+    "id": "guard", "name": "수호 특화", "description": "근접 몬스터의 방어력 +8, 최대 체력 +20. 맹공 특화와 함께 할 수 없다.",
+    "category": "unit", "energy": 220, "shards": 30, "seconds": 16, "reveal": "tumbler", "requires": [ "shell_1" ], "excludes": "fury",
+    "effects": [
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "defense", "amount": 8 },
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "health", "amount": 20 }
+    ]
+  },
+  {
+    "id": "fury", "name": "맹공 특화", "description": "근접 몬스터의 공격력 +8, 공격 속도 +10. 수호 특화와 함께 할 수 없다.",
+    "category": "unit", "energy": 220, "shards": 30, "seconds": 16, "reveal": "tumbler", "requires": [ "shell_1" ], "excludes": "guard",
+    "effects": [
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "attack", "amount": 8 },
+      { "type": "unitStat", "units": [ "tumbler", "ballerina", "matryoshka" ], "stat": "attackSpeed", "amount": 10 }
+    ]
+  },
+
+  {
+    "id": "limit_1", "name": "생산·운영시설 확장 I", "description": "시계탑·회전목마·수선소를 두 채씩 더 지을 수 있다.",
+    "category": "building", "energy": 180, "shards": 20, "seconds": 12,
+    "effects": [ { "type": "limit", "structures": [ "clock_tower", "carousel", "workshop" ], "amount": 2 } ]
+  },
+  {
+    "id": "upgrade_carousel", "name": "회전목마 개별 강화", "description": "회전목마를 골라 강화할 수 있게 된다.",
+    "category": "building", "energy": 150, "shards": 15, "seconds": 10, "reveal": "carousel",
+    "effects": [ { "type": "upgrade", "structures": [ "carousel" ] } ]
+  },
+  {
+    "id": "upgrade_workshop", "name": "서랍식 수선소 개별 강화", "description": "수선소를 골라 강화할 수 있게 된다.",
+    "category": "building", "energy": 150, "shards": 15, "seconds": 10, "reveal": "workshop",
+    "effects": [ { "type": "upgrade", "structures": [ "workshop" ] } ]
+  },
+  {
+    "id": "upgrade_clock", "name": "행진 시계탑 개별 강화", "description": "시계탑을 골라 강화할 수 있게 된다.",
+    "category": "building", "energy": 150, "shards": 15, "seconds": 10, "reveal": "clock_tower",
+    "effects": [ { "type": "upgrade", "structures": [ "clock_tower" ] } ]
+  },
+
+  {
+    "id": "output_1", "name": "생명 에너지 산출 개선 I", "description": "회전목마의 산출량 +20%",
+    "category": "operation", "energy": 160, "shards": 15, "seconds": 10, "reveal": "carousel",
+    "effects": [ { "type": "operation", "operation": "resourceOutput", "ratio": 0.2 } ]
+  },
+  {
+    "id": "refine_1", "name": "정제 보상 개선 I", "description": "시체에서 얻는 생명 에너지와 영혼 파편 +20%",
+    "category": "operation", "energy": 160, "shards": 15, "seconds": 10, "reveal": "workshop",
+    "effects": [ { "type": "operation", "operation": "refineOutput", "ratio": 0.2 } ]
+  },
+  {
+    "id": "cheap_1", "name": "생산 비용 절감 I", "description": "유닛 생산 비용 −10%",
+    "category": "operation", "energy": 140, "shards": 10, "seconds": 10, "reveal": "clock_tower",
+    "effects": [ { "type": "operation", "operation": "productionCost", "ratio": 0.1 } ]
+  },
+
+  {
+    "id": "fieldbook", "name": "침공군 정찰 해석", "description": "인류가 보고받은 야전도감을 읽는다.",
+    "category": "human", "energy": 120, "shards": 15, "seconds": 10,
+    "effects": [ { "type": "insight", "insight": "fieldbook" } ]
+  },
+  {
+    "id": "human_map", "name": "인류 지도 열람", "description": "인류가 보고를 모아 그린 던전 지도를 본다.",
+    "category": "human", "energy": 100, "shards": 10, "seconds": 10, "requires": [ "fieldbook" ],
+    "effects": [ { "type": "insight", "insight": "map" } ]
+  },
+  {
+    "id": "dispatch", "name": "출정 정보", "description": "다음에 떠날 파티의 임무와 병종을 미리 안다.",
+    "category": "human", "energy": 130, "shards": 15, "seconds": 10, "requires": [ "fieldbook" ],
+    "effects": [ { "type": "insight", "insight": "dispatch" } ]
+  },
+  {
+    "id": "disruption", "name": "인류 방해", "description": "침공마다 한 번, 도착을 늦추거나 체력이나 정신력을 깎을 수 있다.",
+    "category": "human", "energy": 180, "shards": 25, "seconds": 14, "requires": [ "fieldbook" ],
+    "effects": [ { "type": "insight", "insight": "delayRaid" }, { "type": "insight", "insight": "weakenRaid" }, { "type": "insight", "insight": "unsettleRaid" } ]
+  }
+]

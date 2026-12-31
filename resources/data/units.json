@@ -1,0 +1,189 @@
+// 유닛. 능력치 단위는 '02_전투연산공식' 1.2를 따른다. moveSpeed는 1초에 걷는 칸 수다.
+//
+// 문서가 정한 값: 오뚜기 근위병의 체력 160·공격력 20·방어력 10, 도망자의 이동 속도 0.5칸/초, 몸의 크기.
+// 나머지 능력치·생산비·시체의 값은 기획이 정하지 않아 원본 게임이 쓰던 값을 빌린 자리표시자다.
+// 그림(look.sheet)은 원본 게임의 그림이다. matryoshka, ambulance, marble_tower, little_lord 넷은 원본에 없어 새로 그린 임시 그림이다.
+//
+// 특성의 value: skilledBuilder·lightStep·emergencyDispatch 더해지는 비율, steadyAim 한 발마다 줄어드는 평타 간격의 비율,
+// nestedShells 겹의 수, standIn 대신 받는 비율, paired·woodenShield 받는 피해 배율, quickLearner 경험 배율,
+// spillingLight 곁의 아군이 받는 회복 비율, playDead 죽은 척하는 시간(초).
+[
+  // ── 장난감 왕국 ────────────────────────────────────────────────
+  {
+    "id": "tumbler", "name": "오뚜기 근위병", "side": "wild", "role": "meleeFighter",
+    "stats": { "health": 160, "attack": 20, "defense": 10, "magicDefense": 10, "moveSpeed": 2.6 },
+    "look": { "sheet": "tumbler" }, "danger": 40,
+    "skills": [ "tumbler_strike", "tumbler_smash", "tumbler_spin" ],
+    "traits": [ { "kind": "ambushGuard", "name": "기습 방어 허용", "description": "기습을 받아도 피해가 늘지 않고, 할 수 있는 방어를 시도한다." } ],
+    "production": { "energy": 100, "seconds": 5 }, "corpse": { "energy": 20, "shards": 10 }
+  },
+  {
+    "id": "signalman", "name": "블록 신호수", "side": "wild", "role": "meleeSupport",
+    "stats": { "health": 110, "attack": 12, "defense": 6, "magicDefense": 6, "moveSpeed": 2.8 },
+    "look": { "sheet": "signalman" }, "danger": 40,
+    "skills": [ "signalman_strike", "signalman_repair", "signalman_halt" ],
+    "traits": [ { "kind": "skilledBuilder", "name": "조립 숙련", "description": "건설에 더 많이 기여한다.", "value": 0.5 } ],
+    "production": { "energy": 100, "seconds": 5 }, "corpse": { "energy": 20, "shards": 10 }
+  },
+  {
+    "id": "nutcracker", "name": "호두까기 인형", "side": "wild", "role": "rangedAttacker",
+    "stats": { "health": 100, "attack": 18, "defense": 5, "magicDefense": 5, "moveSpeed": 2.4 },
+    "look": { "sheet": "nutcracker" }, "danger": 40,
+    "skills": [ "nutcracker_shot", "nutcracker_double", "nutcracker_kick" ],
+    "traits": [ { "kind": "steadyAim", "name": "제자리 사격", "description": "한 자리에서 이어 쏘면 평타 간격이 짧아진다. 움직이면 처음으로 돌아간다.", "value": 0.1 } ],
+    "production": { "energy": 100, "seconds": 5 }, "corpse": { "energy": 20, "shards": 10 }
+  },
+  {
+    "id": "ballerina", "name": "발레리나 인형", "side": "wild", "role": "meleeFighter",
+    "stats": { "health": 95, "attack": 17, "defense": 4, "magicDefense": 4, "moveSpeed": 3.4 },
+    "look": { "sheet": "ballerina" }, "danger": 40,
+    "skills": [ "ballerina_kick", "ballerina_backstab", "ballerina_leap" ],
+    "traits": [ { "kind": "lightStep", "name": "가벼운 발끝", "description": "전투 중 붙은 적이 없으면 이동 속도가 오른다.", "value": 0.3 } ],
+    "production": { "energy": 100, "seconds": 5 }, "corpse": { "energy": 20, "shards": 10 }
+  },
+  {
+    "id": "matryoshka", "name": "마트료시카", "side": "wild", "role": "meleeTank",
+    // 체력은 한 겹의 값이다.
+    "stats": { "health": 90, "attack": 12, "defense": 12, "magicDefense": 12, "moveSpeed": 2.2 },
+    "look": { "sheet": "matryoshka", "scale": 0.92 }, "danger": 40,
+    "skills": [ "matryoshka_bash", "matryoshka_taunt", "matryoshka_lock" ],
+    "traits": [ { "kind": "nestedShells", "name": "겹 구조", "description": "세 겹의 몸이 바깥부터 피해를 받는다. 한 번에 한 겹까지만 깨진다.", "value": 3 } ],
+    "production": { "energy": 120, "seconds": 6 }, "corpse": { "energy": 24, "shards": 10 }
+  },
+  {
+    "id": "ambulance", "name": "반창고 구급차", "side": "wild", "role": "meleeSupport", "size": [1, 2],
+    "stats": { "health": 120, "attack": 10, "defense": 8, "magicDefense": 8, "moveSpeed": 3.0, "magic": 15 },
+    "look": { "sheet": "ambulance", "scale": 1.25 }, "danger": 40,
+    "skills": [ "ambulance_ram", "ambulance_bandage", "ambulance_shield" ],
+    "traits": [ { "kind": "emergencyDispatch", "name": "긴급 출동", "description": "치료할 아군에게 가는 동안 이동 속도가 오른다.", "value": 0.4 } ],
+    "production": { "energy": 150, "seconds": 7 }, "corpse": { "energy": 30, "shards": 10 }
+  },
+  {
+    "id": "toy_king", "name": "장난감 왕", "side": "wild", "role": "rangedAttacker", "boss": true,
+    "stats": { "health": 600, "attack": 22, "defense": 12, "magicDefense": 12, "moveSpeed": 2.4, "resistance": 30 },
+    "look": { "sheet": "toy_king" }, "danger": 300,
+    "skills": [ "king_string", "king_call_matryoshka", "king_call_nutcracker", "king_call_ballerina", "king_command", "king_call_golem" ],
+    "traits": [ { "kind": "standIn", "name": "대역 인형", "description": "가장 가까운 소환 인형이 피해의 일부를 대신 받는다.", "value": 0.3 } ],
+    "production": { "energy": 400, "seconds": 15 }, "corpse": { "energy": 80, "shards": 100 }
+  },
+  {
+    "id": "rag_golem", "name": "누더기 골렘", "side": "wild", "role": "meleeTank", "size": [3, 3],
+    "stats": { "health": 700, "attack": 35, "defense": 16, "magicDefense": 16, "moveSpeed": 2.0, "resistance": 60 },
+    "look": { "sheet": "rag_golem", "scale": 1.0 }, "danger": 200, "population": 0,
+    "skills": [ "golem_sweep" ]
+  },
+  {
+    "id": "marble_tower", "name": "구슬 망루", "side": "wild", "role": "rangedAttacker", "size": [1, 2], "structure": true,
+    "stats": { "health": 220, "attack": 18, "defense": 10, "magicDefense": 10, "moveSpeed": 0, "regeneration": 0, "resistance": 100 },
+    "look": { "sheet": "marble_tower", "scale": 1.4 }, "danger": 60, "population": 0,
+    "skills": [ "tower_marble" ]
+  },
+
+  // ── 인류 ──────────────────────────────────────────────────────
+  // leadership이 10 이상이면 리더를 잃었을 때 다음 리더가 될 수 있다(문서: 기본 통솔력 10).
+  {
+    "id": "fugitive", "name": "도망자", "side": "human", "role": "meleeFighter", "class": "warrior",
+    "stats": { "health": 120, "attack": 10, "defense": 3, "magicDefense": 3, "moveSpeed": 0.5, "sense": 40 },
+    "look": { "sheet": "fighter" }, "danger": 10,
+    "skills": [ "fugitive_cuffs" ],
+    "traits": [ { "kind": "shackled", "name": "구속됨", "description": "수갑을 차고 있어 이동 속도가 절반이다." } ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "escort", "name": "지방 호송병", "side": "human", "role": "meleeFighter", "class": "warrior",
+    "stats": { "health": 110, "attack": 14, "defense": 6, "magicDefense": 6, "moveSpeed": 2.6, "sense": 40, "leadership": 10 },
+    "look": { "sheet": "paladin" }, "danger": 20,
+    "skills": [ "escort_poke", "escort_thrust" ],
+    "traits": [ { "kind": "paired", "name": "둘이 한 조", "description": "아군과 붙어 있으면 근접 피해를 덜 받는다.", "value": 0.8 } ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "shieldbearer", "name": "나무 방패잡이", "side": "human", "role": "meleeTank", "class": "warrior",
+    "stats": { "health": 150, "attack": 11, "defense": 12, "magicDefense": 12, "moveSpeed": 2.4, "sense": 40, "leadership": 12 },
+    "look": { "sheet": "paladin" }, "danger": 20,
+    "skills": [ "shieldbearer_bash", "shieldbearer_cover" ],
+    "traits": [ { "kind": "woodenShield", "name": "나무 방패", "description": "정면에서 오는 피해를 덜 받는다.", "value": 0.75 } ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "novice_swordsman", "name": "초보 검사", "side": "human", "role": "meleeFighter", "class": "warrior",
+    "stats": { "health": 110, "attack": 15, "defense": 6, "magicDefense": 6, "moveSpeed": 2.8, "sense": 40, "leadership": 4 },
+    "look": { "sheet": "warrior" }, "danger": 22,
+    "skills": [ "swordsman_slash", "swordsman_parry", "swordsman_double" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "novice_archer", "name": "초보 궁수", "side": "human", "role": "rangedAttacker", "class": "archer",
+    "stats": { "health": 85, "attack": 15, "defense": 3, "magicDefense": 3, "moveSpeed": 2.8, "sense": 60, "leadership": 3 },
+    "look": { "sheet": "archer" }, "danger": 22,
+    "skills": [ "archer_shot", "archer_headshot" ],
+    "traits": [ { "kind": "steadyAim", "name": "발붙이고 쏘기", "description": "한 자리에서 이어 쏘면 평타 간격이 짧아진다. 움직이면 처음으로 돌아간다.", "value": 0.1 } ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "axe_boss", "name": "도끼잡이 두목", "side": "human", "role": "meleeFighter", "class": "warrior", "strong": true,
+    "stats": { "health": 170, "attack": 20, "defense": 9, "magicDefense": 9, "moveSpeed": 2.6, "sense": 40, "leadership": 15 },
+    "look": { "sheet": "warrior" }, "danger": 30,
+    "skills": [ "boss_axe", "boss_chop" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "clubman", "name": "몽둥이잡이", "side": "human", "role": "meleeFighter", "class": "warrior",
+    "stats": { "health": 130, "attack": 15, "defense": 7, "magicDefense": 7, "moveSpeed": 2.6, "sense": 40, "leadership": 10 },
+    "look": { "sheet": "fighter" }, "danger": 25,
+    "skills": [ "clubman_swing" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "hunting_bandit", "name": "사냥활 산적", "side": "human", "role": "rangedAttacker", "class": "archer",
+    "stats": { "health": 90, "attack": 15, "defense": 4, "magicDefense": 4, "moveSpeed": 2.8, "sense": 60, "leadership": 3 },
+    "look": { "sheet": "archer" }, "danger": 25,
+    "skills": [ "bandit_shot", "bandit_ankle" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "herbalist", "name": "산채 약초꾼", "side": "human", "role": "rangedSupport", "class": "healer",
+    "stats": { "health": 90, "attack": 8, "defense": 4, "magicDefense": 4, "moveSpeed": 2.6, "magic": 14, "sense": 50, "leadership": 5 },
+    "look": { "sheet": "shaman" }, "danger": 20,
+    "skills": [ "herbalist_poison", "herbalist_medicine" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "little_lord", "name": "꼬마 영주", "side": "human", "role": "meleeFighter", "class": "warrior",
+    "stats": { "health": 100, "attack": 12, "defense": 5, "magicDefense": 5, "moveSpeed": 2.8, "sense": 40, "leadership": 10 },
+    "look": { "sheet": "little_lord", "scale": 0.86 }, "danger": 25,
+    "skills": [ "lord_stab", "lord_finish", "lord_hurry" ],
+    "traits": [ { "kind": "quickLearner", "name": "한창 배울 나이", "description": "전투와 생환에서 얻는 경험이 많다.", "value": 1.5 } ],
+    "corpse": { "energy": 40, "shards": 30 }
+  },
+  {
+    "id": "squire", "name": "수습 기사", "side": "human", "role": "meleeTank", "class": "warrior", "strong": true,
+    "stats": { "health": 150, "attack": 16, "defense": 11, "magicDefense": 11, "moveSpeed": 2.6, "sense": 40, "leadership": 16 },
+    "look": { "sheet": "paladin" }, "danger": 30,
+    "skills": [ "squire_slash", "squire_swap", "squire_pierce" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "healer_mercenary", "name": "힐러 용병", "side": "human", "role": "rangedSupport", "class": "healer",
+    "stats": { "health": 100, "attack": 10, "defense": 5, "magicDefense": 5, "moveSpeed": 2.6, "magic": 18, "mana": 60, "sense": 50, "leadership": 8 },
+    "look": { "sheet": "priest" }, "danger": 28,
+    "skills": [ "healer_mace", "healer_prayer", "healer_arrow" ],
+    "traits": [ { "kind": "spillingLight", "name": "새어 나온 빛", "description": "치유한 대상 곁의 아군도 조금 회복한다.", "value": 0.3 } ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "crossbow_mercenary", "name": "쇠뇌 용병", "side": "human", "role": "rangedAttacker", "class": "archer", "strong": true,
+    "stats": { "health": 100, "attack": 18, "defense": 5, "magicDefense": 5, "moveSpeed": 2.6, "sense": 60, "leadership": 8 },
+    "look": { "sheet": "archer" }, "danger": 30,
+    "skills": [ "crossbow_shot", "crossbow_barb" ],
+    "corpse": { "energy": 40, "shards": 15 }
+  },
+  {
+    "id": "scimitar_mercenary", "name": "곡도 용병", "side": "human", "role": "meleeFighter", "class": "warrior", "strong": true,
+    "stats": { "health": 120, "attack": 18, "defense": 6, "magicDefense": 6, "moveSpeed": 3.0, "sense": 40, "leadership": 11 },
+    "look": { "sheet": "ninja" }, "danger": 30,
+    "skills": [ "scimitar_slash", "scimitar_rush" ],
+    "traits": [ { "kind": "playDead", "name": "죽은 척", "description": "쓰러질 피해를 받으면 한 번 죽은 척했다가 다시 일어난다.", "value": 3 } ],
+    "corpse": { "energy": 40, "shards": 15 }
+  }
+]

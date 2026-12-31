@@ -1,0 +1,59 @@
+// 방 안에 놓이는 시설·함정·벽. 이름과 크기, 하는 일은 1층 오브젝트 컨셉과 데이터 항목 설계(12/11)가 정했다.
+// 체력·비용·시간·한도·함정의 수치는 기획이 정하지 않아 원본 게임이 쓰던 값을 빌린 자리표시자다.
+// size는 남쪽을 볼 때의 [가로, 세로] 칸 수다. 동쪽이나 서쪽을 보면 가로세로가 바뀐다.
+[
+  {
+    "id": "clock_tower", "name": "행진 시계탑", "description": "장난감이 행진하듯 정면 출구로 나온다. 작업자 없이 한 번에 한 기씩 만든다.",
+    "kind": "production", "size": [2, 2], "health": 300, "look": "clock_tower", "cost": 200, "buildSeconds": 8, "limit": 6
+  },
+  {
+    "id": "carousel", "name": "회전목마", "description": "작업자가 안에 들어가 펌프를 돌리면 생명 에너지가 나온다.",
+    "kind": "resource", "size": [3, 3], "health": 300, "look": "carousel", "cost": 250, "buildSeconds": 8, "limit": 8,
+    "resource": { "seconds": 10, "amount": 50, "workers": 3 }
+  },
+  {
+    "id": "workshop", "name": "서랍식 수선소", "description": "인류와 몬스터의 시체를 보관하고 하나씩 자원으로 정제한다.",
+    "kind": "refinery", "size": [3, 2], "health": 300, "look": "workshop", "cost": 220, "buildSeconds": 8, "limit": 4,
+    "refinery": { "storage": 8, "seconds": 8 }
+  },
+  {
+    "id": "popup_studio", "name": "팝업 설계실", "description": "펼치면 설계 공간이 일어서는 연구실이다. 작업자가 들어가 연구한다.",
+    "kind": "research", "size": [2, 2], "health": 300, "look": "popup_studio", "cost": 300, "buildSeconds": 8, "limit": 2,
+    "coreRoomOnly": true, "needsCore": true
+  },
+  {
+    "id": "marble_cannon", "name": "구슬 망루", "description": "구슬이 굴러가는 통로 끝의 장난감 대포가 사거리 안의 적을 쏜다.",
+    "kind": "tower", "size": [1, 2], "health": 220, "look": "marble_tower", "cost": 180, "buildSeconds": 8, "limit": 4, "turret": "marble_tower"
+  },
+  {
+    "id": "block_wall", "name": "조립 블록 성벽", "description": "길과 시야를 막는다.",
+    "kind": "wall", "size": [1, 1], "health": 200, "look": "block_wall", "cost": 20, "buildSeconds": 2
+  },
+  {
+    "id": "trap_book", "name": "덮이는 그림책", "description": "밟은 적을 덮쳐 붙잡는다. 붙잡힌 적은 움직이지도 때리지도 못한다.",
+    "kind": "trap", "size": [1, 2], "health": 60, "look": "trap_book", "cost": 100, "buildSeconds": 3,
+    "trap": { "kind": "bind", "seconds": 4, "rearm": 12, "visibility": -15 }
+  },
+  {
+    "id": "trap_box", "name": "깜짝 상자", "description": "튀어나온 장난감이 적을 때리고, 뒤가 비어 있으면 한 칸 밀어낸다.",
+    "kind": "trap", "size": [1, 1], "health": 60, "look": "trap_box", "cost": 100, "buildSeconds": 3,
+    "trap": { "kind": "punch", "damage": 25, "rearm": 8, "push": 1, "visibility": -15 }
+  },
+  {
+    "id": "trap_lego", "name": "폭발 레고", "description": "놓인 칸과 그 위아래·양옆 칸이 터진다. 맞닿은 블록은 이어서 터지고, 한 번 터지면 없어진다.",
+    "kind": "trap", "size": [1, 1], "health": 60, "look": "trap_lego", "cost": 40, "buildSeconds": 2,
+    "trap": { "kind": "blast", "damage": 30, "visibility": -15 }
+  },
+  {
+    "id": "core", "name": "태엽 열쇠 코어", "description": "층을 다스리는 아카이브 시설. 활성화하면 연구를 할 수 있다.",
+    "kind": "core", "size": [2, 2], "health": 1000, "look": "core"
+  },
+  {
+    "id": "stairs", "name": "아래층 계단", "description": "아래층으로 이어지는 계단.",
+    "kind": "stairs", "size": [3, 3], "health": 1, "look": "stairs_down"
+  },
+  {
+    "id": "relic", "name": "왕국의 유물", "description": "장난감 왕국 고유의 유물. 인류 원정대가 가지러 온다.",
+    "kind": "relic", "size": [1, 1], "health": 1, "look": "relic"
+  }
+]

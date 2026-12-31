@@ -325,7 +325,7 @@ public sealed class Movement
             }
 
             double cost = 0.0;
-            if (_dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && game.Traps.Knows(unit, trap))
+            if (_dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && game.Traps.Knows(unit, trap))
                 cost += TrapCost;
             if (_dungeon.UnitAt(cell) is { } other && other != unit)
             {
