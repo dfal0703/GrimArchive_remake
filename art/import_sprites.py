@@ -33,7 +33,7 @@ UNITS = {
     "tumbler": "Mon_WindupKnight", "signalman": "Mon_BlockSignalman", "nutcracker": "Mon_Nutcracker",
     "ballerina": "Mon_Ballerina", "toy_king": "Mon_ToyKing", "rag_golem": "Mon_RagGolem",
     "archer": "Char_Archer", "fighter": "Char_Fighter", "ninja": "Char_Ninja", "paladin": "Char_Paladin",
-    "priest": "Char_Priest", "shaman": "Char_Shaman", "warrior": "Char_Warrior", "mage": "Char_mage",
+    "priest": "Char_Priest", "shaman": "Char_Shaman", "warrior": "Char_Warrior",
 }
 GOLEM_CELL = 512  # 골렘의 원본은 한 칸이 728픽셀이라 텍스처가 지나치게 크다
 
@@ -48,7 +48,7 @@ DOTS = {
     "tiles/door_frame": "door_frame", "tiles/torch": "new_torch",
     # 원본의 파일 이름과 그림은 반대다.
     "tiles/stairs_down": "stair_up2", "tiles/stairs_up": "stair_down2",
-    "vfx/note": "MusicalNote", "vfx/skull": "Skull", "vfx/heal": "Heal", "vfx/arrow": "AI_화살",
+    "vfx/skull": "Skull", "vfx/heal": "Heal", "vfx/arrow": "AI_화살",
     "ui/theme": "ui_theme", "ui/wave_gauge": "KtoDUI_1", "ui/title_art": "그림2",
 }
 SMOOTH = {"vfx/bullet": "Nutcracker_Bullet", "vfx/shield": "VFX_ShieldArc"}
