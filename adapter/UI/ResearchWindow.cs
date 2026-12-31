@@ -17,18 +17,29 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
     public static readonly Rectangle Area = new(310f, 152f, 1300f, 832f);
 
     private const float CardHeight = 80f;
+    private const float CardGap = 8f;
 
-    private readonly HashSet<string> _noticed = [];
+    /// <summary>먼저 해야 하는 연구가 있는 카드를 들여 놓는 너비.</summary>
+    private const float Indent = 22f;
+
+    // 창을 열기 전부터 드러나 있던 연구는 새 소식이 아니다.
+    private readonly HashSet<string> _noticed = [.. desk.Data.Research.Values.Where(desk.Game.Laboratory.IsRevealed).Select(r => r.Id)];
+    private readonly HashSet<string> _shown = [];
 
     private Game Game => desk.Game;
 
-    /// <summary>아직 보지 않은 새 연구가 있는지.</summary>
-    public bool HasNews => Game.Data.Research.Values.Any(r => Game.Laboratory.IsRevealed(r) && !_noticed.Contains(r.Id));
+    /// <summary>새로 드러났는데 아직 보지 않은 연구가 있는지.</summary>
+    public bool HasNews => desk.Data.Research.Values.Any(r => !_noticed.Contains(r.Id) && Game.Laboratory.IsRevealed(r));
 
     public void Run()
     {
         if (desk.Window != WindowKind.Research)
+        {
+            // 화면에 보인 것은 창을 닫을 때부터 새 소식이 아니다.
+            _noticed.UnionWith(_shown);
+            _shown.Clear();
             return;
+        }
         ui.Panel("research", Area);
         var inner = ui.Window(Area, "연구", Slice.HeaderBlue);
         if (ui.CloseButton(Area))
@@ -45,12 +56,36 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
     {
         ui.Frame(Slice.Inset, area);
         ui.Label(new Rectangle(area.X, area.Y + 8f, area.Width, 30f), Words.Of(category), 24f, Palette.BronzeLight, TextAlign.Center, bold: true);
+        var all = Game.Data.Research.Values.Where(r => r.Category == category).ToList();
         float y = area.Y + 48f;
-        foreach (var research in Game.Data.Research.Values.Where(r => r.Category == category))
+        foreach (var root in all.Where(r => ParentOf(r, all) is null))
+            Branch(root, 0);
+
+        // 앞선 연구 바로 아래에 뒤따르는 연구를 들여 놓고 선으로 잇는다.
+        float Branch(ResearchDefinition research, int depth)
         {
-            Card(research, new Rectangle(area.X + 10f, y, area.Width - 20f, CardHeight));
-            y += CardHeight + 8f;
+            float x = area.X + 10f + Indent * depth;
+            float top = y;
+            Card(research, new Rectangle(x, top, area.X + area.Width - 10f - x, CardHeight));
+            y += CardHeight + CardGap;
+            foreach (var next in all.Where(r => ParentOf(r, all) == research))
+            {
+                float middle = Branch(next, depth + 1);
+                if (ui.IsDrawing && Game.Laboratory.IsRevealed(next))
+                    Link(new Vector2(x + 10f, top + CardHeight), new Vector2(x + Indent, middle), Game.Laboratory.IsFinished(research));
+            }
+            return top + CardHeight / 2f;
         }
+    }
+
+    private static ResearchDefinition? ParentOf(ResearchDefinition research, List<ResearchDefinition> all) =>
+        research.Requires is [var first, ..] ? all.Find(r => r.Id == first) : null;
+
+    private static void Link(Vector2 from, Vector2 to, bool isOpen)
+    {
+        var color = isOpen ? Palette.Bronze : Palette.StoneLight;
+        Canvas.Line(from, new Vector2(from.X, to.Y + 1f), 2f, color);
+        Canvas.Line(new Vector2(from.X, to.Y), to, 2f, color);
     }
 
     private void Card(ResearchDefinition research, Rectangle card)
@@ -67,29 +102,32 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         var place = lab.PlaceOf(research);
         var refusal = lab.Check(research);
         bool isOpen = isDone || place is not null || refusal is null or Refusal.NotEnoughEnergy or Refusal.NotEnoughShards;
-        if (ui.Row(card, selected: isDone, enabled: !isDone, note: () => Describe(research, refusal, isDone, place)))
+        if (ui.Row(card, selected: place is not null, enabled: !isDone, note: () => Describe(research, refusal, isDone, place)))
             Choose(research, place, refusal);
-        if (ui.IsOver(card))
-            _noticed.Add(research.Id);
+        _shown.Add(research.Id);
 
-        ui.Label(new Rectangle(card.X + 14f, card.Y + 10f, card.Width - 40f, 26f), research.Name, 21f, isDone ? Palette.BronzeLight : isOpen ? Palette.Text : Palette.Off);
-        if (ui.IsDrawing && !_noticed.Contains(research.Id) && !isDone)
+        ui.Label(new Rectangle(card.X + 14f, card.Y + 10f, card.Width - (isDone ? 74f : 40f), 26f), research.Name, 21f, isDone ? Palette.Good : isOpen ? Palette.Text : Palette.Off);
+        if (ui.IsDrawing && !_noticed.Contains(research.Id))
             Canvas.Circle(new Vector2(card.X + card.Width - 14f, card.Y + 14f), 5f, Palette.Warning);
         var line = new Rectangle(card.X + 14f, card.Y + 44f, card.Width - 28f, 24f);
         if (isDone)
         {
-            ui.Label(line, "완료", 20f, Palette.Good);
+            ui.Label(new Rectangle(line.X, card.Y + 12f, line.Width, 24f), "완료", 18f, Palette.Dim, TextAlign.Right);
+            ui.Label(line, research.Description, 18f, Palette.Dim);
+        }
+        else if (place is not null && place.Queue[0] == research)
+        {
+            ui.Bar(new Rectangle(line.X, line.Y - 1f, line.Width, 26f), (float)lab.Progress(research), Slice.BarBlue);
+            ui.Label(new Rectangle(line.X + 10f, line.Y, line.Width - 20f, line.Height), Holdup(place) ?? "연구 진행중", 18f);
+            ui.Label(new Rectangle(line.X + 10f, line.Y, line.Width - 20f, line.Height), Words.Percent(lab.Progress(research)), 18f, align: TextAlign.Right);
         }
         else if (place is not null)
         {
-            bool isFirst = place.Queue[0] == research;
-            ui.Bar(new Rectangle(line.X, line.Y + 4f, line.Width - 74f, 16f), (float)lab.Progress(research), Slice.BarBlue);
-            ui.Label(line, isFirst ? Words.Percent(lab.Progress(research)) : "예약", 19f, Palette.Text, TextAlign.Right);
+            ui.Label(line, $"연구시설 {Owned().IndexOf(place) + 1} · 대기 {place.Queue.IndexOf(research)}", 19f, Palette.Dim);
         }
         else if (refusal is Refusal.NeedsResearch)
         {
-            string names = string.Join(", ", research.Requires!.Where(id => !lab.IsFinished(Game.Data.Research[id])).Select(id => Game.Data.Research[id].Name));
-            ui.Label(line, $"선행: {names}", 18f, Palette.Off);
+            ui.Label(line, $"선행: {MissingFor(research)}", 18f, Palette.Off);
         }
         else if (refusal is Refusal.ChoseOther)
         {
@@ -100,6 +138,17 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
             Price(line, lab.CostOf(research));
         }
     }
+
+    /// <summary>아직 마치지 않은 앞선 연구의 이름.</summary>
+    private string MissingFor(ResearchDefinition research) =>
+        string.Join(", ", research.Requires!.Select(id => Game.Data.Research[id]).Where(r => !Game.Laboratory.IsFinished(r)).Select(r => r.Name));
+
+    /// <summary>연구가 나아가지 못하는 까닭. 잘 되고 있으면 null이다.</summary>
+    private string? Holdup(Structure studio) =>
+        !Game.Core.LetsFacilitiesRun ? "코어 수복 대기"
+        : studio.Workplace!.Workers.Count == 0 ? "작업자 대기"
+        : studio.Job is not null ? "작업 중"
+        : null;
 
     private void Price(Rectangle line, Cost cost)
     {
@@ -139,7 +188,7 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         }
         if (refusal is { } why)
         {
-            desk.Complain(Words.Of(why));
+            desk.Complain(why == Refusal.NeedsResearch ? $"{MissingFor(research)} 연구를 먼저 완료해야 합니다." : Words.Of(why));
             return;
         }
         // 가장 한가한 시설에 건다.
@@ -162,10 +211,10 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         }
         float width = (area.Width - 30f) / 2f;
         for (int i = 0; i < Math.Min(2, studios.Count); i++)
-            Studio(studios[i], new Rectangle(area.X + 10f + (width + 10f) * i, area.Y + 10f, width, area.Height - 20f));
+            Studio(studios[i], i + 1, new Rectangle(area.X + 10f + (width + 10f) * i, area.Y + 10f, width, area.Height - 20f));
     }
 
-    private void Studio(Structure studio, Rectangle area)
+    private void Studio(Structure studio, int number, Rectangle area)
     {
         ui.Frame(Slice.Row, area);
         Icons.Picture(ui, studio.Definition, new Rectangle(area.X + 10f, area.Y + 12f, 92f, 92f));
@@ -173,9 +222,9 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         float width = area.Width - 130f;
         var research = studio.Queue.FirstOrDefault();
         var workplace = studio.Workplace!;
-        bool isIdle = workplace.Workers.Count == 0;
-        string state = !Game.Core.LetsFacilitiesRun ? "코어 수복 대기" : research is null ? "걸린 연구가 없습니다" : isIdle ? "작업자 대기" : research.Name;
-        ui.Label(new Rectangle(x, area.Y + 12f, width, 26f), state, 21f, research is not null && !isIdle ? Palette.Text : Palette.Warning);
+        string? holdup = research is null ? "걸린 연구가 없습니다" : Holdup(studio);
+        ui.Label(new Rectangle(x, area.Y + 12f, 116f, 26f), $"연구시설 {number}", 21f, Palette.BronzeLight, bold: true);
+        ui.Label(new Rectangle(x + 120f, area.Y + 12f, width - 120f, 26f), holdup ?? research!.Name, 21f, holdup is null ? Palette.Text : Palette.Warning);
         ui.Bar(new Rectangle(x, area.Y + 44f, width, 18f), research is null ? 0f : (float)Game.Laboratory.Progress(research), Slice.BarBlue);
         int coming = Game.Units.Count(u => u.Order is WorkOrder order && order.Structure == studio);
         ui.Label(new Rectangle(x, area.Y + 72f, 160f, 30f), $"작업자 {workplace.Workers.Count}/{workplace.Capacity}", 20f, Palette.Dim);

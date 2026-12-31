@@ -15,6 +15,9 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
     private readonly Scroll _page = new();
     private UnitDefinition? _chosen;
 
+    /// <summary>새로 열렸는데 아직 보지 않은 글이 있는지.</summary>
+    public bool HasNews => desk.Session.Codex.Fresh.Count > 0;
+
     public void Run()
     {
         if (desk.Window != WindowKind.Codex)

@@ -74,8 +74,9 @@ public sealed class HumanArchive
     private readonly Dungeon _dungeon;
     private readonly double _learningScale;
     private readonly BitArray _seen;
-    private readonly Dictionary<Cell, (string Trap, double Time)> _traps = [];
-    private readonly Dictionary<Cell, (string Structure, double Time)> _buildings = [];
+    // 없다고 확인한 자리도 본 때와 함께 남긴다. 지워 버리면 그보다 먼저 본 말이 뒤늦게 도착해 되살린다.
+    private readonly Dictionary<Cell, (string? Trap, double Time)> _traps = [];
+    private readonly Dictionary<Cell, (string? Structure, double Time)> _buildings = [];
     private readonly Dictionary<string, double> _understanding = [];
     private readonly Dictionary<string, double> _danger = [];
     private readonly HashSet<string> _investigated = [];
@@ -107,10 +108,10 @@ public sealed class HumanArchive
 
     public bool HasSeen(int cell) => _seen[cell];
 
-    public IEnumerable<KeyValuePair<Cell, string>> Traps => _traps.Select(t => KeyValuePair.Create(t.Key, t.Value.Trap));
+    public IEnumerable<KeyValuePair<Cell, string>> Traps => Standing(_traps);
 
     /// <summary>보고된 시설. 왼쪽 위 칸과 시설의 id다. 지금 그 자리에 정말 있는지는 알 수 없다.</summary>
-    public IEnumerable<KeyValuePair<Cell, string>> Buildings => _buildings.Select(b => KeyValuePair.Create(b.Key, b.Value.Structure));
+    public IEnumerable<KeyValuePair<Cell, string>> Buildings => Standing(_buildings);
 
     public double UnderstandingOf(string subject) => _understanding.GetValueOrDefault(subject);
 
@@ -170,8 +171,8 @@ public sealed class HumanArchive
     /// <summary>떠나는 파티에게 줄 지금까지의 기록.</summary>
     public Briefing Brief() => new(
         new BitArray(_seen),
-        _traps.ToDictionary(t => t.Key, t => t.Value.Trap),
-        _buildings.ToDictionary(b => b.Key, b => b.Value.Structure),
+        new Dictionary<Cell, string>(Traps),
+        new Dictionary<Cell, string>(Buildings),
         _sightings.ToDictionary(s => s.Key, s => s.Value.Monsters),
         new Dictionary<string, double>(_understanding),
         new Dictionary<string, double>(_danger),
@@ -182,30 +183,9 @@ public sealed class HumanArchive
     internal void Receive(HumanMind mind)
     {
         _seen.Or(mind.Seen);
-        foreach (var (cell, note) in mind.TrapNotes)
-        {
-            // 같은 자리를 두고 말이 다르면 나중에 본 쪽을 믿는다.
-            if (_traps.TryGetValue(cell, out var known) && known.Time >= note.Time)
-                continue;
-            if (note.Trap is { } trap)
-            {
-                _traps[cell] = (trap, note.Time);
-                _registered.Add(trap);
-            }
-            else
-            {
-                _traps.Remove(cell);
-            }
-        }
-        foreach (var (corner, note) in mind.BuildingNotes)
-        {
-            if (_buildings.TryGetValue(corner, out var known) && known.Time >= note.Time)
-                continue;
-            if (note.Structure is { } structure)
-                _buildings[corner] = (structure, note.Time);
-            else
-                _buildings.Remove(corner);
-        }
+        Merge(_traps, mind.TrapNotes);
+        Merge(_buildings, mind.BuildingNotes);
+        _registered.UnionWith(mind.TrapNotes.Values.Select(note => note.Trap).OfType<string>());
         foreach (var (room, sighting) in mind.RoomNotes)
         {
             if (!_sightings.TryGetValue(room, out var known) || known.Time < sighting.Time)
@@ -215,6 +195,26 @@ public sealed class HumanArchive
         }
         foreach (var experience in mind.Experiences)
             Receive(experience);
+    }
+
+    /// <summary>같은 자리를 두고 말이 다르면 나중에 본 쪽을 믿는다.</summary>
+    private static void Merge(Dictionary<Cell, (string? Name, double Time)> known, IReadOnlyDictionary<Cell, (string? Name, double Time)> told)
+    {
+        foreach (var (cell, note) in told)
+        {
+            if (!known.TryGetValue(cell, out var before) || before.Time < note.Time)
+                known[cell] = note;
+        }
+    }
+
+    /// <summary>지금도 있다고 아는 것만.</summary>
+    private static IEnumerable<KeyValuePair<Cell, string>> Standing(Dictionary<Cell, (string? Name, double Time)> known)
+    {
+        foreach (var (cell, note) in known)
+        {
+            if (note.Name is { } name)
+                yield return KeyValuePair.Create(cell, name);
+        }
     }
 
     private void Receive(Experience experience)

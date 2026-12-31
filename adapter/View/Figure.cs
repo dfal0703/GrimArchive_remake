@@ -176,7 +176,11 @@ internal sealed class Figure
         if (outline is { } line)
             _sheet.DrawOutline(pose, foot, Size, IsMirrored, line, 0.035f, stretch, degrees);
         if (_hurt > HurtSeconds * 0.45f)
-            _sheet.DrawBlended(pose, foot, Size, IsMirrored, Color.White.WithAlpha(0.75f), color, stretch, degrees);
+        {
+            // 건물은 여럿에게 쉬지 않고 맞는 일이 많아, 똑같이 번쩍이면 내내 하얗게 보인다.
+            float flash = Unit.Definition.Structure ? 0.25f : 0.75f;
+            _sheet.DrawBlended(pose, foot, Size, IsMirrored, Color.White.WithAlpha(flash), color, stretch, degrees);
+        }
         else if (Unit.Has(StatusKind.Poison))
             _sheet.DrawBlended(pose, foot, Size, IsMirrored, Canvas.Rgb(0x6fbf3a).WithAlpha(0.22f + 0.1f * MathF.Sin(time * 5f)), color, stretch, degrees);
         else if (Unit.Has(StatusKind.Lock))

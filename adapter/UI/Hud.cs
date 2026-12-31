@@ -243,7 +243,9 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         desk.Take(desk.Tool == ToolKind.Build ? ToolKind.Hand : ToolKind.Build);
     }
 
-    public void Menu(BuildTool build)
+    /// <param name="hasNewResearch">새로 드러난 연구가 있는지. 점으로 알린다</param>
+    /// <param name="hasNewPages">도감에 새로 열린 글이 있는지</param>
+    public void Menu(BuildTool build, bool hasNewResearch, bool hasNewPages)
     {
         const float Width = 156f;
         const int Count = 6;
@@ -256,9 +258,9 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
             TogglePlacement();
         if (Item("건설", desk.Tool == ToolKind.Build, "E", "확보한 방에 시설과 함정을 짓습니다."))
             ToggleBuild(build);
-        if (Item("연구", desk.Window == WindowKind.Research, "T", "팝업 설계실에서 연구합니다."))
+        if (Item("연구", desk.Window == WindowKind.Research, "T", "팝업 설계실에서 연구합니다.", hasNewResearch))
             desk.Show(WindowKind.Research);
-        if (Item("도감", desk.Window == WindowKind.Codex, "G", "직접 확인한 인류의 기록입니다."))
+        if (Item("도감", desk.Window == WindowKind.Codex, "G", "직접 확인한 인류의 기록입니다.", hasNewPages))
             desk.Show(WindowKind.Codex);
         if (Item("인류", desk.Window == WindowKind.Humans, "H", "인류가 무엇을 알고 있는지 엿봅니다. 연구가 필요합니다."))
             desk.Show(WindowKind.Humans);
@@ -266,11 +268,14 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         if (Item(works > 0 ? $"작업 현황 {works}" : "작업 현황", desk.Window == WindowKind.Works, "F", "걸려 있는 건설과 수리를 모아 봅니다."))
             desk.Show(WindowKind.Works);
 
-        bool Item(string text, bool isOn, string key, string use)
+        bool Item(string text, bool isOn, string key, string use, bool isNew = false)
         {
             var button = new Rectangle(x, area.Y + 9f, Width, 52f);
             x += Width + 6f;
-            return ui.Button(button, text, active: isOn, size: 25f, note: () => new Note(text.Split(' ') is [.., var last] && int.TryParse(last, out _) ? "작업 현황" : text).Add(use).Add(key, Palette.Dim));
+            bool isPressed = ui.Button(button, text, active: isOn, size: 25f, note: () => new Note(text.Split(' ') is [.., var last] && int.TryParse(last, out _) ? "작업 현황" : text).Add(use).Add(key, Palette.Dim));
+            if (isNew && ui.IsDrawing)
+                Canvas.Circle(new Vector2(button.X + Width - 16f, button.Y + 15f), 5f, Palette.Warning);
+            return isPressed;
         }
     }
 }

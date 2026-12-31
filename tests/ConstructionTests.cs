@@ -147,6 +147,18 @@ public class ConstructionTests
         Assert.True(door.IsShut);
     }
 
+    [Fact]
+    public void 확보하지_않은_방의_문은_까닭을_알리고_여닫지_않는다()
+    {
+        var game = new Game(Stage.Data, 1);
+        var far = game.Dungeon.Doors.First(d => !d.IsPassage && !game.Territory.Owns(d));
+        Assert.Equal(Refusal.NotOurDoor, game.Do(new DoorCommand(far.Id, true)));
+        Assert.True(far.IsShut);
+        // 확보한 방에 붙은 문이면 건너편이 남의 방이어도 연다.
+        var near = game.Dungeon.Doors.First(d => !d.IsPassage && game.Territory.Owns(d));
+        Assert.Null(game.Do(new DoorCommand(near.Id, true)));
+    }
+
     private static Game Ready() => Stage.Empty().Rich();
 
     private static Structure Plan(Game game, string id, int x, int y)

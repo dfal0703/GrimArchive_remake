@@ -111,7 +111,7 @@ public sealed class PlayScene : Scene
         _layers =
         [
             RoomLabels, _hud.Resources, _hud.Raid, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
-            () => _hud.Menu(_build), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
+            () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
         ];
         Save();
     }
