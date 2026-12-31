@@ -264,14 +264,16 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         if (Item("인류", desk.Window == WindowKind.Humans, "H", "인류가 무엇을 알고 있는지 엿봅니다. 연구가 필요합니다."))
             desk.Show(WindowKind.Humans);
         int works = Game.Dungeon.Structures.Count(s => s.Job is not null) + Game.Dungeon.Doors.Count(d => d.Job is not null);
-        if (Item(works > 0 ? $"작업 현황 {works}" : "작업 현황", desk.Window == WindowKind.Works, "F", "걸려 있는 건설과 수리를 모아 봅니다."))
+        if (Item("작업 현황", desk.Window == WindowKind.Works, "F", "걸려 있는 건설과 수리를 모아 봅니다.", count: works))
             desk.Show(WindowKind.Works);
 
-        bool Item(string text, bool isOn, string key, string use, bool isNew = false)
+        bool Item(string name, bool isOn, string key, string use, bool isNew = false, int count = 0)
         {
             var button = new Rectangle(x, area.Y + 9f, Width, 52f);
             x += Width + 6f;
-            bool isPressed = ui.Button(button, text, active: isOn, size: 25f, note: () => new Note(text.Split(' ') is [.., var last] && int.TryParse(last, out _) ? "작업 현황" : text).Add(use).Add(key, Palette.Dim));
+            // 막 연 창의 아래쪽을 가리지 않게, 켜진 단추에는 설명을 띄우지 않는다.
+            bool isPressed = ui.Button(button, count > 0 ? $"{name} {count}" : name, active: isOn, size: 25f,
+                note: isOn ? null : () => new Note(name).Add(use).Add(key, Palette.Dim));
             if (isNew && ui.IsDrawing)
                 Canvas.Circle(new Vector2(button.X + Width - 16f, button.Y + 15f), 5f, Palette.Warning);
             return isPressed;
