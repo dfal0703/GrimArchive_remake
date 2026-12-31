@@ -1,4 +1,5 @@
 using System.Collections;
+using Grim.Core.Units;
 using Grim.Core.World;
 
 namespace Grim.Core.Humans;
@@ -26,9 +27,11 @@ public enum Insight
 public sealed class Briefing(
     BitArray seen,
     IReadOnlyDictionary<Cell, string> traps,
+    IReadOnlyDictionary<int, IReadOnlyList<UnitDefinition>> monsters,
     IReadOnlyDictionary<string, double> understanding,
     IReadOnlyDictionary<string, double> danger,
-    IReadOnlySet<string> investigated)
+    IReadOnlySet<string> investigated,
+    ScoutPerks perks)
 {
     /// <summary>지형을 아는 칸.</summary>
     public BitArray Seen { get; } = seen;
@@ -38,6 +41,12 @@ public sealed class Briefing(
 
     /// <summary>이미 조사한 시설의 종류.</summary>
     public IReadOnlySet<string> Investigated { get; } = investigated;
+
+    /// <summary>탐색에 거듭 성공해 익힌 것들.</summary>
+    public ScoutPerks Perks { get; } = perks;
+
+    /// <summary>그 방에서 보고된 몬스터.</summary>
+    public IReadOnlyList<UnitDefinition> MonstersIn(Room room) => monsters.GetValueOrDefault(room.Index) ?? [];
 
     public double UnderstandingOf(string subject) => understanding.GetValueOrDefault(subject);
 
@@ -63,6 +72,8 @@ public sealed class HumanArchive
     private readonly HashSet<string> _investigated = [];
     private readonly Dictionary<int, (double Time, IReadOnlyList<UnitDefinition> Monsters)> _sightings = [];
     private readonly Dictionary<(long, ExperienceKind, string), Reported> _reported = [];
+    private readonly Dictionary<MissionKind, int> _successes = [];
+    private readonly Dictionary<Unit, double> _corpses = [];
 
     internal HumanArchive(Dungeon dungeon)
     {
@@ -125,13 +136,20 @@ public sealed class HumanArchive
         }
     }
 
+    /// <summary>그 임무를 지금까지 성공한 횟수. 거듭할수록 목표가 커진다.</summary>
+    public int Successes(MissionKind mission) => _successes.GetValueOrDefault(mission);
+
+    internal void NoteSuccess(MissionKind mission) => _successes[mission] = Successes(mission) + 1;
+
     /// <summary>떠나는 파티에게 줄 지금까지의 기록.</summary>
     public Briefing Brief() => new(
         new BitArray(_seen),
         _traps.ToDictionary(t => t.Key, t => t.Value.Trap),
+        _sightings.ToDictionary(s => s.Key, s => s.Value.Monsters),
         new Dictionary<string, double>(_understanding),
         new Dictionary<string, double>(_danger),
-        new HashSet<string>(_investigated));
+        new HashSet<string>(_investigated),
+        MissionMath.PerksOf(Successes(MissionKind.Explore)));
 
     /// <summary>살아 나온 한 사람의 말을 받아 적는다.</summary>
     internal void Receive(HumanMind mind)
@@ -150,7 +168,7 @@ public sealed class HumanArchive
         foreach (var (room, sighting) in mind.RoomNotes)
         {
             if (!_sightings.TryGetValue(room, out var known) || known.Time < sighting.Time)
-                _sightings[room] = (sighting.Time, [.. sighting.Monsters]);
+                _sightings[room] = (sighting.Time, [.. sighting.Monsters.Select(m => m.Definition)]);
         }
         foreach (var experience in mind.Experiences)
             Receive(experience);
@@ -179,6 +197,20 @@ public sealed class HumanArchive
     /// <summary>임무를 마치고 돌아온 파티가 정리해 전한 만큼 더 알게 된다.</summary>
     internal void Learn(string subject, double understanding) =>
         _understanding[subject] = Math.Clamp(UnderstandingOf(subject) + understanding, 0.0, MostUnderstanding);
+
+    /// <summary>
+    /// 몬스터의 시체를 가져와 살펴본다. 한 구의 일부만 가져오면 절반, 다 모으면 온전히 알게 된다.
+    /// </summary>
+    internal void StudyCorpse(Item corpse)
+    {
+        if (corpse is not { Of: { } kind, Body: { } body } || corpse.Side == Side.Human)
+            return;
+        double before = _corpses.GetValueOrDefault(body);
+        double after = Math.Min(1.0, before + corpse.Share);
+        _corpses[body] = after;
+        static double Worth(double share) => share <= 0.0 ? 0.0 : share >= 1.0 - 1e-6 ? 1.0 : 0.5;
+        Learn(kind.Id, Worth(after) - Worth(before));
+    }
 
     /// <summary>한 사람도 돌아오지 못했다. 무엇이 있는지는 몰라도 위험하다는 것은 안다.</summary>
     internal void NoteWipe(double danger) => WipeDanger += danger;

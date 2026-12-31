@@ -142,6 +142,9 @@ public enum CoreChange
 
 public sealed record CoreChanged(CoreChange Change) : GameEvent;
 
+/// <summary>인류가 유물을 던전 밖으로 가져갔다.</summary>
+public sealed record RelicTaken : GameEvent;
+
 /// <summary>왕이 쓰러져 장난감 왕국의 환각이 걷혔다.</summary>
 public sealed record IllusionLifted : GameEvent;
 

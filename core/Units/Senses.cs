@@ -46,6 +46,10 @@ public sealed class Senses
     /// <summary>보이는 거리(칸).</summary>
     public static double SightRange(double sense) => 6.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);
 
+    /// <summary>지금 그 유닛에게 보이는 거리(칸). 탐색에 익숙한 인류는 싸우지 않을 때 더 멀리 본다.</summary>
+    public static double SightOf(Unit unit) =>
+        SightRange(unit.Stats.Sense) + (unit is { Mind: { } mind, Target: null } ? mind.Briefing.Perks.Sight : 0.0);
+
     /// <summary>무엇인지 알아볼 수 있는 거리(칸).</summary>
     public static double RecognitionRange(double sense) => 4.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);
 
@@ -81,7 +85,7 @@ public sealed class Senses
     {
         if (!viewer.IsPresent || !target.IsPresent || viewer.IsHelpless)
             return false;
-        double range = SightRange(viewer.Stats.Sense);
+        double range = SightOf(viewer);
         if (viewer.Body.GapTo(target.Body) > range)
             return false;
         for (int y = target.Body.Y; y < target.Body.Bottom; y++)
@@ -160,7 +164,7 @@ public sealed class Senses
     /// <summary>말이 닿는 곳에 있는지. 열린 문을 지나는 길이 거리 안이면 된다.</summary>
     internal bool CanTell(Unit speaker, Unit listener)
     {
-        double range = TalkRange(speaker.Stats.Leadership);
+        double range = TalkRange(speaker.Stats.Leadership) + (speaker is { Mind: { } mind, Target: null } ? mind.Briefing.Perks.Talk : 0.0);
         if (speaker.Body.GapTo(listener.Body) > range)
             return false;
         if (_game.Dungeon.HasSight(speaker.Eye, listener.Eye))

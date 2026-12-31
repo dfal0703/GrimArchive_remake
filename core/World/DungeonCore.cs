@@ -80,6 +80,21 @@ public sealed class DungeonCore
             _game.Drop(new Item(_game.NextId(), ItemKind.CoreShard, _game.Tuning.Humans.Capacity), cell);
     }
 
+    /// <summary>인류가 장치를 결합한 정도(0~1). 다 차면 던전을 빼앗긴다.</summary>
+    public double Attached { get; private set; }
+
+    /// <summary>장치를 결합한다. 손을 놓으면 그때까지 한 것은 남는다.</summary>
+    internal void Attach(Unit bearer, double dt)
+    {
+        if (Attached <= 0.0)
+            _game.Emit(new CoreChanged(CoreChange.Attaching));
+        Attached += dt / _game.Tuning.Core.AttachSeconds;
+        if (Attached < 1.0)
+            return;
+        bearer.Load.RemoveAll(i => i.Kind == ItemKind.Device);
+        _game.Lose(Outcome.Captured);
+    }
+
     /// <summary>던전 안에 남아 있는 잔해. 되살릴 때 쓰면 값이 준다.</summary>
     public Item? Shard => _game.Dungeon.Items.FirstOrDefault(i => i.Kind == ItemKind.CoreShard);
 
@@ -106,6 +121,7 @@ public sealed class DungeonCore
     internal void FinishRestore()
     {
         State = CoreState.Active;
+        Attached = 0.0;
         Heart.Health = Heart.MaxHealth;
         _game.Emit(new CoreChanged(CoreChange.Restored));
     }

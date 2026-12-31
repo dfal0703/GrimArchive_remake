@@ -196,7 +196,13 @@ public sealed class Movement
         walk.Speed = 0.0;
         walk.Blocked += dt;
         var tuning = _game.Tuning.Movement;
-        if (!unit.IsEnemyOf(other) && _game.IsIdle(other))
+        if (unit.IsEnemyOf(other))
+        {
+            // 적은 비켜 주지 않는다. 바로 다른 길을 찾고, 없으면 멈춰서 싸울지 정하게 한다.
+            Reroute(unit);
+            return;
+        }
+        if (_game.IsIdle(other))
             StepAside(other, unit);
         if (walk.Blocked < tuning.DetourAfter)
             return;

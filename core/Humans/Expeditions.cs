@@ -1,0 +1,714 @@
+using System.Numerics;
+using Grim.Core.Combat;
+using Grim.Core.Units;
+using Grim.Core.World;
+
+namespace Grim.Core.Humans;
+
+/// <summary>
+/// 던전에 들어온 파티들을 이끄는 일. 리더의 눈으로 방을 옮기고, 모으고, 문을 부수고, 물러나게 한다.
+/// 리더가 없는 사람은 저마다 한 무리가 되어 같은 차례를 혼자 밟는다.
+/// </summary>
+public sealed class Expeditions
+{
+    /// <summary>리더가 상황을 다시 살피는 간격(초).</summary>
+    private const double Interval = 0.2;
+
+    /// <summary>한 방에서 아무 일 없이 이만큼 지나면 볼일이 끝난 것으로 친다(초).</summary>
+    private const double LongestStay = 40.0;
+
+    /// <summary>문 하나에 매달리는 가장 긴 시간(초).</summary>
+    private const double LongestBreach = 45.0;
+
+    /// <summary>뒤에 오는 사람을 기다려 주는 시간(초).</summary>
+    private const double StragglerSeconds = 12.0;
+
+    /// <summary>리더가 될 수 있는 가장 낮은 기본 통솔력.</summary>
+    private const double LeaderLeadership = 10.0;
+
+    private readonly Game _game;
+    private readonly List<Party> _parties = [];
+    private double _next;
+
+    internal Expeditions(Game game) => _game = game;
+
+    /// <summary>던전에 있거나 들어오는 중인 파티들.</summary>
+    public IReadOnlyList<Party> Parties => _parties;
+
+    private Tuning.HumanTuning Tuning => _game.Tuning.Humans;
+
+    /// <summary>파티가 던전으로 떠난다. 이때까지의 기록을 받아 간다.</summary>
+    internal Party Send(PartyPlan plan, int wave, double startAt, double healthScale, double morale)
+    {
+        double goal = MissionMath.GoalOf(plan.Mission, _game.Archive.Successes(plan.Mission));
+        var party = new Party(_game.NextId(), wave, plan, goal, _game.Archive.Brief())
+        {
+            StartAt = startAt,
+            HealthScale = healthScale,
+            StartMorale = morale,
+        };
+        foreach (var member in plan.Members)
+            party.Coming.Enqueue(member);
+        party.Investigated.UnionWith(party.Briefing.Investigated);
+        _parties.Add(party);
+        return party;
+    }
+
+    internal void Step(double dt)
+    {
+        _next -= dt;
+        if (_next > 0.0)
+            return;
+        _next += Interval;
+        for (int i = 0; i < _parties.Count; i++)
+        {
+            var party = _parties[i];
+            if (_game.Time >= party.StartAt)
+                Admit(party);
+            NoticeFlight(party);
+            FindSuccessor(party);
+            foreach (var squad in party.Squads.ToList())
+                Lead(squad);
+            if (!party.IsActive)
+            {
+                _parties.RemoveAt(i--);
+                Close(party);
+            }
+        }
+    }
+
+    // 들어오고 나가기
+
+    private void Admit(Party party)
+    {
+        var hall = _game.Dungeon.Hall;
+        var exit = _game.Dungeon.Definition.Exit;
+        while (party.Coming.TryPeek(out var kind))
+        {
+            var gate = new Cell(exit.X, exit.Y + exit.Height / 2);
+            if (_game.NearestFree(gate, kind.Size, hall) is not { } cell || new CellRect(cell, kind.Size).GapTo(exit) > 2)
+                return;
+            party.Coming.Dequeue();
+            var unit = _game.Spawn(kind, Side.Human, cell, Facing.East);
+            unit.Mind = new HumanMind(_game.Dungeon, party, party.Briefing, _game.Time);
+            unit.HealthScale = party.HealthScale;
+            unit.Morale = party.StartMorale;
+            _game.Refresh(unit);
+            unit.Health = unit.Base.MaxHealth;
+            bool isFirst = party.Members.Count == 0;
+            party.Members.Add(unit);
+            if (isFirst && party.Plan.HasLeader)
+                party.Leader = unit;
+            if (isFirst && party.Mission == MissionKind.Occupy)
+                unit.Load.Add(new Item(_game.NextId(), ItemKind.Device, Tuning.Capacity));
+
+            if (party.Leader is null || isFirst)
+                party.Squads.Add(new Squad(party, party.Leader, hall));
+            Join(party.Squads[^1], unit);
+        }
+    }
+
+    private static void Join(Squad squad, Unit unit)
+    {
+        squad.Members.Add(unit);
+        unit.Mind!.Squad = squad;
+    }
+
+    /// <summary>한 사람이 던전 밖으로 나갔다. 아는 것을 전하고 가져온 것을 내려놓는다.</summary>
+    internal void Leave(Unit unit)
+    {
+        var mind = unit.Mind!;
+        var party = mind.Party;
+        party.Survivors++;
+        foreach (var item in unit.Load)
+            BringOut(party, item);
+        unit.Load.Clear();
+        _game.Archive.Receive(mind);
+        if (party is { IsGoalMet: true, HasReported: false })
+        {
+            party.HasReported = true;
+            Reward(party);
+        }
+        _game.Emit(new ReportDelivered(unit, party));
+        _game.Vanish(unit);
+    }
+
+    private void BringOut(Party party, Item item)
+    {
+        switch (item.Kind)
+        {
+            case ItemKind.Device:
+                return;
+            case ItemKind.CoreShard:
+                _game.Emit(new CoreChanged(CoreChange.ShardTaken));
+                _game.Invasions.NoteShardTaken();
+                break;
+            case ItemKind.Corpse:
+                _game.Archive.StudyCorpse(item);
+                break;
+            case ItemKind.Salvage:
+                _game.Archive.Learn(item.From!.Id, SalvageLesson);
+                break;
+            case ItemKind.Relic:
+                _game.Emit(new RelicTaken());
+                break;
+        }
+        if (party.Mission == MissionKind.Salvage)
+            party.Done++;
+    }
+
+    /// <summary>시설의 조각 하나를 가져가 알게 되는 이해도.</summary>
+    private const double SalvageLesson = 10.0;
+
+    private void Reward(Party party)
+    {
+        int before = _game.Archive.Successes(party.Mission);
+        _game.Archive.NoteSuccess(party.Mission);
+        if (party.Mission == MissionKind.HuntKind && party.Quarry is { } quarry)
+        {
+            _game.Archive.Learn(quarry.Id, MissionMath.HuntLesson(before));
+        }
+        else if (party.Mission == MissionKind.Hunt)
+        {
+            double all = party.Slain.Values.Sum();
+            foreach (var (kind, count) in party.Slain)
+                _game.Archive.Learn(kind.Id, MissionMath.HuntLesson(before) * count / all);
+        }
+    }
+
+    private void Close(Party party)
+    {
+        if (party.Survivors == 0)
+            _game.Archive.NoteWipe(Tuning.WipeDanger);
+        _game.Emit(new PartyGone(party));
+    }
+
+    // 쓰러지고 달아나기
+
+    internal void OnKill(Unit killer, Unit victim)
+    {
+        if (victim.Definition.Structure)
+            return;
+        var party = killer.Mind!.Party;
+        _game.Witness(ExperienceKind.MonsterKilled, victim.Definition.Id, killer, victim.At);
+        foreach (var human in Humans())
+        {
+            if (human == killer || CanSeeAt(human, victim))
+                human.Mind!.NoteSlain(victim, _game.Time);
+        }
+        if (victim.Summoner is not null)
+            return;
+        party.Slain[victim.Definition] = party.Slain.GetValueOrDefault(victim.Definition) + 1;
+        party.Done += party.Mission switch
+        {
+            MissionKind.Hunt => 1.0,
+            MissionKind.HuntKind => victim.Definition == party.Quarry ? 1.0 : MissionMath.OtherKindWorth,
+            _ => 0.0,
+        };
+    }
+
+    internal void OnDeath(Unit unit, Unit? killer)
+    {
+        var party = unit.Mind!.Party;
+        bool wasLeader = party.Leader == unit;
+        if (killer is { IsHuman: false })
+            _game.Witness(ExperienceKind.HumanKilled, killer.Definition.Id, null, unit.At);
+
+        var mates = party.Present.Where(m => m != unit).ToList();
+        var witnesses = mates.Where(m => CanSeeAt(m, unit)).ToList();
+        if (witnesses.Where(w => !w.Mind!.IsAlone).MinBy(w => w.Body.GapTo(unit.Body)) is { } nearest)
+            _game.Say(nearest, wasLeader ? SpeechTopic.LeaderLost : SpeechTopic.AllyLost, unit.Name);
+        foreach (var mate in mates)
+        {
+            bool seen = witnesses.Contains(mate);
+            if (seen || witnesses.Any(w => _game.Senses.CanTell(w, mate)))
+                _game.Nerve.Mourn(mate, unit, wasLeader, seen);
+        }
+        if (!wasLeader)
+            return;
+        party.Leader = null;
+        party.SuccessionAt = _game.Time + Tuning.SuccessionSeconds;
+        Disband(party);
+    }
+
+    internal void OnFled(Unit unit)
+    {
+        var mind = unit.Mind!;
+        var party = mind.Party;
+        if (party.Leader == unit)
+        {
+            // 명령은 곧바로 끝나지만, 다음 리더는 누군가 달아난 것을 알아챈 뒤에야 나선다.
+            party.Leader = null;
+            party.Deserter = unit;
+            party.SuccessionAt = null;
+            Disband(party);
+        }
+        Part(unit);
+    }
+
+    /// <summary>혼자 달아나거나 물러나는 사람을 무리에서 뺀다.</summary>
+    private void Part(Unit unit)
+    {
+        var mind = unit.Mind!;
+        mind.Squad.Members.Remove(unit);
+        mind.EnterAt = null;
+        mind.Slot = null;
+        var alone = new Squad(mind.Party, null, unit.Room) { Stage = SquadStage.Withdraw };
+        mind.Party.Squads.Add(alone);
+        Join(alone, unit);
+    }
+
+    /// <summary>달아나는 동료를 보면 흔들린다. 리더가 달아난 것을 알면 다음 리더를 기다리기 시작한다.</summary>
+    private void NoticeFlight(Party party)
+    {
+        foreach (var runaway in party.Members)
+        {
+            if (runaway.Mind is not { IsFleeing: true })
+                continue;
+            bool wasLeader = party.Deserter == runaway;
+            foreach (var mate in party.Members)
+            {
+                if (mate == runaway || !mate.IsPresent || !runaway.IsPresent || !_game.Senses.CanSee(mate, runaway))
+                    continue;
+                _game.Nerve.Mourn(mate, runaway, wasLeader, seen: true);
+                if (wasLeader)
+                    party.SuccessionAt ??= _game.Time + Tuning.SuccessionSeconds;
+            }
+            // 아무도 보지 못한 채 사라졌으면 그때 알게 된 것으로 친다.
+            if (wasLeader && !runaway.IsAlive)
+                party.SuccessionAt ??= _game.Time + Tuning.SuccessionSeconds;
+            if (wasLeader && party.SuccessionAt is not null)
+                party.Deserter = null;
+        }
+    }
+
+    /// <summary>리더를 잃은 무리는 흩어져, 다음 리더가 나설 때까지 저마다 판단한다.</summary>
+    private static void Disband(Party party)
+    {
+        foreach (var squad in party.Squads.ToList())
+        {
+            if (squad.Leader is null)
+                continue;
+            party.Squads.Remove(squad);
+            foreach (var member in squad.Members)
+            {
+                if (!member.IsAlive)
+                    continue;
+                var mind = member.Mind!;
+                var own = new Squad(party, null, mind.EnterAt is null ? member.Room : squad.Room);
+                party.Squads.Add(own);
+                Join(own, member);
+            }
+        }
+    }
+
+    private void FindSuccessor(Party party)
+    {
+        if (party.Leader is not null || party.SuccessionAt is not { } at || _game.Time < at)
+            return;
+        var next = party.Members
+            .Where(m => m.IsPresent && !m.Mind!.IsAlone && m.Base.Leadership >= LeaderLeadership)
+            .OrderByDescending(m => m.Base.Leadership).ThenBy(m => m.Id)
+            .FirstOrDefault();
+        if (next is null)
+        {
+            party.SuccessionAt = null;
+            return;
+        }
+        if (IsFighting(next))
+            return;
+
+        party.SuccessionAt = null;
+        party.Leader = next;
+        var squad = new Squad(party, next, next.Room);
+        foreach (var old in party.Squads.ToList())
+        {
+            foreach (var member in old.Members.Where(m => m.IsAlive && !m.Mind!.IsAlone).ToList())
+            {
+                member.Mind!.EnterAt = null;
+                member.Mind.Slot = null;
+                old.Members.Remove(member);
+                Join(squad, member);
+            }
+            if (old.Members.Count == 0)
+                party.Squads.Remove(old);
+        }
+        party.Squads.Add(squad);
+        _game.Say(next, SpeechTopic.Promoted);
+    }
+
+    // 이끌기
+
+    private void Lead(Squad squad)
+    {
+        squad.Members.RemoveAll(m => !m.IsAlive);
+        if (squad.Members.Count == 0)
+        {
+            squad.Party.Squads.Remove(squad);
+            return;
+        }
+        if (squad.Stage == SquadStage.Withdraw || ShouldWithdraw(squad) || squad.Stage == SquadStage.Leave)
+            return;
+
+        if (squad.Members.Any(IsFighting))
+        {
+            // 싸우는 동안에는 기다리는 시간이 흐르지 않고, 쉬던 일은 그만둔다.
+            if (squad.Stage == SquadStage.Rest)
+                Begin(squad, SquadStage.Gather);
+            return;
+        }
+        squad.Elapsed += Interval;
+        switch (squad.Stage)
+        {
+            case SquadStage.Act:
+                Act(squad);
+                break;
+            case SquadStage.Gather:
+                if (squad.Members.All(IsInPlace) || squad.Elapsed >= squad.Patience)
+                    AfterGathering(squad);
+                break;
+            case SquadStage.Rest:
+                if (IsRestored(squad) || squad.Elapsed >= Tuning.RestSeconds)
+                    OpenWay(squad);
+                break;
+            case SquadStage.Breach:
+                if (squad.Door is not { IsShut: true })
+                {
+                    PassThrough(squad);
+                }
+                else if (squad.Elapsed >= LongestBreach)
+                {
+                    squad.Abandoned.Add(squad.Door);
+                    Begin(squad, SquadStage.Act);
+                }
+                break;
+        }
+    }
+
+    private static void Begin(Squad squad, SquadStage stage)
+    {
+        squad.Stage = stage;
+        squad.Elapsed = 0.0;
+    }
+
+    private void Act(Squad squad)
+    {
+        if (squad.Members.Any(m => m.Mind!.EnterAt is not null || m.Room != squad.Room) && squad.Elapsed < StragglerSeconds)
+            return;
+        if (!IsWorkDone(squad) && squad.Elapsed < LongestStay)
+            return;
+
+        var room = squad.Room;
+        if (!room.IsHall && squad.Visited.Add(room))
+        {
+            foreach (var member in squad.Members)
+            {
+                if (member.Room == room)
+                    member.Mind!.NoteRoom(room, member.Awareness.Enemies.Keys.Where(e => e.IsAlive && e.Room == room), _game.Time);
+            }
+        }
+        if (WantsHome(squad))
+        {
+            GoHome(squad);
+            return;
+        }
+        if (ChooseWay(squad) is { } door)
+            Gather(squad, door);
+        else if (squad.Party.Mission != MissionKind.Hide)
+            GoHome(squad);
+    }
+
+    /// <summary>이 방에서 할 일을 마쳤는지. 임무마다 기준이 다르다.</summary>
+    private bool IsWorkDone(Squad squad)
+    {
+        var room = squad.Room;
+        if (room.IsHall)
+            return true;
+        if (squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore) || HasCoreWork(squad))
+            return false;
+        bool isSeen = room.Area.Cells().All(c => HumanBrain.IsSeen(squad, _game.Dungeon.Index(c)) || squad.Scout.Mind!.GivenUp.Contains(c));
+        return squad.Party.Mission switch
+        {
+            MissionKind.Salvage => !squad.Members.Any(m => m.Mind!.Chore is BreakChore) && (isSeen || ChooseWay(squad) is not null),
+            MissionKind.Hunt or MissionKind.HuntKind => isSeen || ChooseWay(squad) is not null,
+            _ => isSeen,
+        };
+    }
+
+    private bool HasCoreWork(Squad squad)
+    {
+        var core = _game.Core;
+        if (squad.Leader is null || core.Heart.Room != squad.Room || !squad.Members.Any(m => m.Mind!.Structures.Contains(core.Heart)))
+            return false;
+        return core.IsVulnerable
+            || (squad.Party.Mission == MissionKind.Occupy && core is { State: CoreState.Broken, IsRestoring: false }
+                && squad.Members.Any(m => m.Load.Any(i => i.Kind == ItemKind.Device)));
+    }
+
+    private bool WantsHome(Squad squad)
+    {
+        if (squad.Members.Any(m => m.Load.Any(i => i.Kind == ItemKind.CoreShard)))
+            return true;
+        if (squad.Party.Mission == MissionKind.Salvage && squad.Members.All(m => m.Load.Sum(i => i.Load) > Tuning.Capacity - 1.0))
+            return true;
+        return squad.Party.IsGoalMet && !IsRestored(squad);
+    }
+
+    private void GoHome(Squad squad)
+    {
+        Begin(squad, SquadStage.Leave);
+        Command(squad, SpeechTopic.GoHome);
+    }
+
+    // 물러나기
+
+    /// <summary>파티가 너무 지쳤으면 모두 물러난다. 리더가 없는 사람은 제 몸만 보고 정한다.</summary>
+    private bool ShouldWithdraw(Squad squad)
+    {
+        if (squad.Leader is null)
+        {
+            var unit = squad.Members[0];
+            if (squad.Party.Mission == MissionKind.Hide || unit.HealthRatio > Tuning.WithdrawHealth)
+                return false;
+            unit.Mind!.IsWithdrawing = true;
+            Begin(squad, SquadStage.Withdraw);
+            return true;
+        }
+        var (health, morale) = Condition(squad.Members);
+        if (health > Tuning.RetreatHealth && morale > Tuning.RetreatMorale)
+            return false;
+        Begin(squad, SquadStage.Withdraw);
+        foreach (var member in squad.Members)
+        {
+            member.Mind!.Chore = null;
+            member.Mind.EnterAt = null;
+        }
+        Command(squad, SpeechTopic.Withdraw);
+        return true;
+    }
+
+    /// <summary>한 사람마다 셈한 체력 비율과 정신력 비율의 평균.</summary>
+    public static (double Health, double Morale) Condition(IReadOnlyCollection<Unit> members) =>
+        (members.Average(m => m.HealthRatio), members.Average(m => Morale.Ratio(m.Morale)));
+
+    private bool IsRestored(Squad squad)
+    {
+        var (health, morale) = Condition(squad.Members);
+        return IsRestored(health, morale, Tuning);
+    }
+
+    /// <summary>쉬기를 마쳐도 되는지. 평균 체력과 평균 정신력이 모두 돌아와야 한다.</summary>
+    public static bool IsRestored(double health, double morale, Tuning.HumanTuning tuning) =>
+        health >= tuning.RestHealth - 1e-9 && morale >= tuning.RestMorale - 1e-9;
+
+    // 다음 방으로
+
+    /// <summary>
+    /// 아는 문만 지나 갈 수 있는 방들 가운데 임무에 쓸모 있으면서 가까운 방을 고르고, 그리로 가는 첫 문을 돌려준다.
+    /// </summary>
+    private Door? ChooseWay(Squad squad)
+    {
+        var start = squad.Scout.Body.Center;
+        var reached = new Dictionary<Room, (double Distance, Door? First, Vector2 At)> { [squad.Room] = (0.0, null, start) };
+        var open = new PriorityQueue<Room, double>();
+        open.Enqueue(squad.Room, 0.0);
+        while (open.TryDequeue(out var room, out double distance))
+        {
+            var here = reached[room];
+            if (distance > here.Distance)
+                continue;
+            foreach (var door in room.Doors)
+            {
+                var next = door.Other(room);
+                if (next.IsHall || squad.Abandoned.Contains(door) || _game.Territory.IsClosedToHumans(next)
+                    || !squad.Members.Any(m => m.Mind!.Knows(door)))
+                    continue;
+                double length = here.Distance + Vector2.Distance(here.At, door.Area.Center);
+                if (reached.TryGetValue(next, out var old) && old.Distance <= length)
+                    continue;
+                reached[next] = (length, here.First ?? door, door.Area.Center);
+                open.Enqueue(next, length);
+            }
+        }
+
+        Door? best = null;
+        double bestScore = 0.0;
+        foreach (var (room, way) in reached)
+        {
+            if (way.First is null)
+                continue;
+            double score = InterestOf(squad, room) / Math.Max(1.0, way.Distance);
+            if (score > bestScore)
+                (best, bestScore) = (way.First, score);
+        }
+        return best;
+    }
+
+    private double InterestOf(Squad squad, Room room)
+    {
+        var mind = squad.Scout.Mind!;
+        var mission = squad.Party.Mission;
+        // 살아 나간 사람이 코어를 보았다고 전했으면, 리더가 이끄는 파티는 코어부터 노린다.
+        if (room.IsCoreRoom && squad.Leader is not null && !squad.Visited.Contains(room)
+            && (mission == MissionKind.Occupy || mind.Briefing.Investigated.Contains(_game.Core.Heart.Definition.Id)))
+            return CoreInterest;
+        if (mission is MissionKind.Explore or MissionKind.Hide)
+            return room.Area.Cells().Count(c => !HumanBrain.IsSeen(squad, _game.Dungeon.Index(c))) * UnseenInterest;
+        if (squad.Visited.Contains(room))
+            return 0.0;
+        double danger = mind.MonstersIn(room).Sum(mind.Briefing.DangerOf);
+        return mission switch
+        {
+            MissionKind.Hunt => RoomInterest + danger,
+            MissionKind.HuntKind => RoomInterest + (mind.MonstersIn(room).Contains(squad.Party.Quarry) ? QuarryInterest : 0.0),
+            MissionKind.Salvage => RoomInterest + mind.Structures.Count(s => s.Room == room && s.IsSolid) * RoomInterest / 2.0,
+            _ => RoomInterest,
+        };
+    }
+
+    /// <summary>못 본 칸 하나의 흥미도. 기획 문서의 값이다.</summary>
+    private const double UnseenInterest = 5.0;
+
+    private const double RoomInterest = 100.0;
+    private const double QuarryInterest = 400.0;
+    private const double CoreInterest = 5000.0;
+
+    private void Gather(Squad squad, Door door)
+    {
+        squad.Door = door;
+        Begin(squad, SquadStage.Gather);
+        if (squad.Leader is null)
+        {
+            // 혼자서는 모일 것이 없다. 바로 문으로 간다.
+            OpenWay(squad);
+            return;
+        }
+        AssignPlaces(squad, door);
+        double latest = 0.0;
+        foreach (var member in squad.Members)
+        {
+            if (member.Mind!.Slot is not { } slot || _game.Movement.Plan(member, PathGoal.Exactly(slot)) is not { } path)
+                continue;
+            latest = Math.Max(latest, Movement.Length(member.At, path) / Math.Max(0.1, member.Stats.MoveSpeed));
+        }
+        squad.Patience = PatienceFor(latest, Tuning);
+        Command(squad, SpeechTopic.Gather);
+    }
+
+    /// <summary>모이라고 한 뒤 기다리는 시간(초). 늦는 사람이 있으면 그 사람이 올 때보다 조금 더 기다린다.</summary>
+    /// <param name="latest">가장 늦은 사람이 도착할 때까지의 시간(초)</param>
+    public static double PatienceFor(double latest, Tuning.HumanTuning tuning) => Math.Max(tuning.GatherSeconds, latest + tuning.GatherGrace);
+
+    /// <summary>문 앞 두 줄을 비우고, 앞에서 싸우는 사람부터 문 가까이에 선다.</summary>
+    private void AssignPlaces(Squad squad, Door door)
+    {
+        var clear = door.Threshold(2);
+        var center = door.Area.Center;
+        var cells = squad.Room.Area.Cells()
+            .Where(c => !clear.Contains(c) && !_game.Dungeon.IsBlocked(c) && _game.Dungeon.StructureAt(c) is null
+                && HumanBrain.IsSeen(squad, _game.Dungeon.Index(c)))
+            .OrderBy(c => Vector2.DistanceSquared(c.Center, center)).ThenBy(c => c.Y).ThenBy(c => c.X)
+            .ToList();
+        foreach (var member in squad.Members.OrderBy(OrderOf).ThenBy(m => m.Id))
+        {
+            member.Mind!.Slot = cells.Count == 0 ? null : cells[0];
+            if (cells.Count > 0)
+                cells.RemoveAt(0);
+        }
+    }
+
+    private static bool IsInPlace(Unit unit) =>
+        unit.Mind!.Slot is not { } slot || (unit.At == slot && !unit.Walk.IsStepping);
+
+    private void AfterGathering(Squad squad)
+    {
+        if (!IsRestored(squad))
+        {
+            if (squad.Party.IsGoalMet)
+            {
+                GoHome(squad);
+                return;
+            }
+            if (squad.Rested.Add(squad.Room))
+            {
+                Begin(squad, SquadStage.Rest);
+                Command(squad, SpeechTopic.Rest);
+                return;
+            }
+        }
+        OpenWay(squad);
+    }
+
+    private void OpenWay(Squad squad)
+    {
+        if (squad.Door is { IsShut: true })
+        {
+            Begin(squad, SquadStage.Breach);
+            Command(squad, SpeechTopic.BreakDoor);
+            return;
+        }
+        PassThrough(squad);
+    }
+
+    /// <summary>문이 열렸다. 앞에서 싸우는 사람부터 한 명씩 지나, 안쪽 자리부터 채운다.</summary>
+    private void PassThrough(Squad squad)
+    {
+        var door = squad.Door!;
+        var room = door.Other(squad.Room);
+        var line = squad.Members.Where(m => m.Room == squad.Room).OrderBy(OrderOf).ThenByDescending(m => m.HealthRatio).ThenBy(m => m.Id).ToList();
+        var cells = door.Threshold(3).Cells()
+            .Where(c => room.Area.Contains(c) && !_game.Dungeon.IsBlocked(c) && _game.Dungeon.StructureAt(c) is null)
+            .OrderByDescending(c => new CellRect(c.X, c.Y, 1, 1).GapTo(door.Area))
+            .ThenBy(c => Vector2.DistanceSquared(c.Center, door.Area.Center)).ThenBy(c => c.Y).ThenBy(c => c.X)
+            .ToList();
+        for (int i = 0; i < line.Count; i++)
+        {
+            var mind = line[i].Mind!;
+            mind.EnterAt = _game.Time + i * Tuning.EntryInterval;
+            mind.Slot = i < cells.Count ? cells[i] : null;
+        }
+        foreach (var member in squad.Members)
+        {
+            member.Mind!.Chore = null;
+            member.Mind.GivenUp.Clear();
+        }
+        squad.Room = room;
+        Begin(squad, SquadStage.Act);
+        Remember(squad, room);
+    }
+
+    /// <summary>방에 들어서며, 기록으로 이미 아는 방이면 그 사실을 말한다. 던전이 배워 온 인류를 눈으로 보게 한다.</summary>
+    private void Remember(Squad squad, Room room)
+    {
+        var briefing = squad.Party.Briefing;
+        var speaker = squad.Scout;
+        if (briefing.Traps.Keys.Any(room.Area.Contains))
+            _game.Say(speaker, SpeechTopic.TrapRemembered, room.Name);
+        else if (room.Area.Cells().All(c => briefing.Seen[_game.Dungeon.Index(c)]))
+            _game.Say(speaker, SpeechTopic.WayRemembered, room.Name);
+        else
+            Command(squad, SpeechTopic.EnterRoom);
+    }
+
+    private void Command(Squad squad, SpeechTopic topic)
+    {
+        if (squad.Leader is { } leader)
+            _game.Say(leader, topic);
+    }
+
+    /// <summary>좁은 곳을 지나는 차례. 앞에서 싸우는 사람이 먼저다.</summary>
+    private static int OrderOf(Unit unit) => unit.Definition.Role switch
+    {
+        UnitRole.MeleeTank or UnitRole.MeleeFighter => 0,
+        UnitRole.MeleeSupport => 1,
+        UnitRole.RangedAttacker => 2,
+        _ => 3,
+    };
+
+    private static bool IsFighting(Unit unit) => unit.Target is not null || unit.Alert > 0.0 || unit.Cast is not null;
+
+    private IEnumerable<Unit> Humans() => _game.Units.Where(u => u is { IsHuman: true, IsPresent: true });
+
+    private bool CanSeeAt(Unit viewer, Unit body) =>
+        _game.Senses.CanSee(viewer, body.At, Senses.SightRange(viewer.Stats.Sense));
+}

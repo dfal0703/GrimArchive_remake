@@ -47,7 +47,7 @@ public static class CellConverters
             WriteNumbers(writer, value.X, value.Y, value.Width, value.Height);
     }
 
-    private static void ReadNumbers(ref Utf8JsonReader reader, Span<int> values)
+    private static void ReadNumbers(ref Utf8JsonReader reader, scoped Span<int> values)
     {
         if (reader.TokenType != JsonTokenType.StartArray)
             throw new JsonException($"숫자 {values.Length}개를 [ ]로 묶어 적어야 한다.");

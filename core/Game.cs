@@ -341,8 +341,7 @@ public sealed class Game
             target.Facing = Facings.Of(attacker.Position - target.Position) ?? target.Facing;
     }
 
-    internal void OnHumanHurt(Unit target, double damage, bool critical, double before, Unit? attacker) =>
-        Nerve.OnHurt(target, damage, critical, before, attacker);
+    internal void OnHumanHurt(Unit target, double damage, bool critical, Unit? attacker) => Nerve.OnHurt(target, damage, critical, attacker);
 
     internal void ShakeMorale(Unit unit, double loss) => Nerve.Shake(unit, loss);
 
@@ -361,6 +360,10 @@ public sealed class Game
                 mind.Note(new Experience(_incident, kind, subject, Humans.Witness.Seen));
         }
     }
+
+    /// <summary>한 사람이 혼자 알아낸 것을 그 사람의 기억에 남긴다. 동료에게는 말로 전해진다.</summary>
+    internal void Learn(Unit unit, ExperienceKind kind, string subject) =>
+        unit.Mind!.Note(new Experience(++_incident, kind, subject, Humans.Witness.Direct));
 
     internal void Summon(Unit master, SummonEffect effect)
     {
@@ -521,6 +524,17 @@ public sealed class Game
     {
         Dungeon.Take(item);
         item.ClaimedBy = null;
+        unit.Load.Add(item);
+        Refresh(unit);
+        Emit(new ItemMoved(item, unit, PickedUp: true));
+    }
+
+    /// <summary>인류가 유물을 뜯어내 든다.</summary>
+    internal void TakeRelic(Unit unit, Structure relic)
+    {
+        RemoveStructure(relic);
+        Emit(new StructureLost(relic, Dismantled: false));
+        var item = new Item(NextId(), ItemKind.Relic, 1.0);
         unit.Load.Add(item);
         Refresh(unit);
         Emit(new ItemMoved(item, unit, PickedUp: true));

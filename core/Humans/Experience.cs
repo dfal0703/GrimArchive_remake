@@ -29,9 +29,6 @@ public enum ExperienceKind
 
     /// <summary>시설을 처음 조사했다</summary>
     Investigated,
-
-    /// <summary>시체나 조각을 던전 밖으로 가져갔다</summary>
-    BroughtOut,
 }
 
 /// <summary>어떻게 알게 되었는지.</summary>
@@ -73,8 +70,7 @@ public static class ExperienceMath
         (ExperienceKind.SummonSeen, Witness.Seen) => (0.1, 0.3),
         (ExperienceKind.TowerBroken, Witness.Direct) => (1.0, -1.0),
         (ExperienceKind.TowerBroken, Witness.Seen) => (0.5, -0.5),
-        (ExperienceKind.Investigated, Witness.Direct) => (20.0, 0.0),
-        (ExperienceKind.BroughtOut, Witness.Direct) => (1.0, 0.0),
+        (ExperienceKind.Investigated, _) => (20.0, 0.0),
         _ => (0.0, 0.0),
     };
 

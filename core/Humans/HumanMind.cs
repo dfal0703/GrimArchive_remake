@@ -25,12 +25,18 @@ public sealed record PickUpChore(Item Item) : Chore
 /// <summary>시설을 부숴 조각을 얻는다.</summary>
 public sealed record BreakChore(Structure Structure) : Chore;
 
+/// <summary>유물을 제자리에서 뜯어낸다.</summary>
+public sealed record TakeRelicChore(Structure Relic) : Chore
+{
+    public double Done { get; set; }
+}
+
 /// <summary>한 사람의 기억. 스스로 본 것과 동료에게 들은 것만 안다.</summary>
 public sealed class HumanMind
 {
     private readonly Dungeon _dungeon;
     private readonly Dictionary<Cell, (string? Trap, double Time)> _traps = [];
-    private readonly Dictionary<int, (double Time, HashSet<UnitDefinition> Monsters)> _rooms = [];
+    private readonly Dictionary<int, (double Time, HashSet<Unit> Monsters)> _rooms = [];
     private readonly HashSet<Experience> _experiences = [];
 
     internal HumanMind(Dungeon dungeon, Party party, Briefing briefing, double now)
@@ -46,6 +52,9 @@ public sealed class HumanMind
 
     public Party Party { get; }
 
+    /// <summary>지금 함께 움직이는 무리. 리더가 없으면 혼자다.</summary>
+    public Squad Squad { get; internal set; } = null!;
+
     /// <summary>떠날 때 받은 기록.</summary>
     public Briefing Briefing { get; }
 
@@ -56,12 +65,18 @@ public sealed class HumanMind
 
     internal IReadOnlyDictionary<Cell, (string? Trap, double Time)> TrapNotes => _traps;
 
-    internal IReadOnlyDictionary<int, (double Time, HashSet<UnitDefinition> Monsters)> RoomNotes => _rooms;
+    internal IReadOnlyDictionary<int, (double Time, HashSet<Unit> Monsters)> RoomNotes => _rooms;
 
     internal IReadOnlyCollection<Experience> Experiences => _experiences;
 
-    /// <summary>지나쳐 버린 함정. 다시 눈에 들어올 때까지는 거기 있는 줄 모른다.</summary>
-    internal HashSet<Structure> Overlooked { get; } = [];
+    /// <summary>바닥에서 본 물건들.</summary>
+    internal HashSet<Item> Items { get; } = [];
+
+    /// <summary>본 시설들.</summary>
+    internal HashSet<Structure> Structures { get; } = [];
+
+    /// <summary>싸우느라 내려놓아, 싸움이 끝나면 다시 들 물건들.</summary>
+    internal HashSet<Item> Dropped { get; } = [];
 
     /// <summary>지금 혼자 하는 일.</summary>
     public Chore? Chore { get; internal set; }
@@ -99,6 +114,12 @@ public sealed class HumanMind
     /// <summary>모이거나 들어갈 때 맡은 자리.</summary>
     internal Cell? Slot { get; set; }
 
+    /// <summary>다음에 동료에게 아는 것을 전할 때.</summary>
+    internal double NextTalk { get; set; }
+
+    /// <summary>못 본 곳을 보러 갔는데도 보이지 않은 채 흐른 시간(초).</summary>
+    internal double Peering { get; set; }
+
     /// <summary>같은 말을 되풀이하지 않게, 말한 때를 적어 둔다.</summary>
     internal Dictionary<SpeechTopic, double> Spoken { get; } = [];
 
@@ -119,7 +140,7 @@ public sealed class HumanMind
     /// <summary>그 칸에 함정이 있거나(이름) 없다는(null) 것을 확인했다.</summary>
     internal void NoteTrap(Cell cell, string? trap, double time) => _traps[cell] = (trap, time);
 
-    internal void NoteMonster(Room room, UnitDefinition monster, double time)
+    internal void NoteMonster(Room room, Unit monster, double time)
     {
         if (!_rooms.TryGetValue(room.Index, out var note))
             note = (time, []);
@@ -127,11 +148,23 @@ public sealed class HumanMind
         _rooms[room.Index] = (time, note.Monsters);
     }
 
-    internal void NoteRoom(Room room, double time)
+    /// <summary>방을 다 둘러보았다. 거기 있던 몬스터가 이제 없으면 없다고 적는다.</summary>
+    internal void NoteRoom(Room room, IEnumerable<Unit> monsters, double time) => _rooms[room.Index] = (time, [.. monsters]);
+
+    /// <summary>쓰러지는 것을 보았다.</summary>
+    internal void NoteSlain(Unit monster, double time)
     {
-        if (!_rooms.ContainsKey(room.Index))
-            _rooms[room.Index] = (time, []);
+        foreach (int room in _rooms.Keys.ToList())
+        {
+            if (_rooms[room].Monsters.Remove(monster))
+                _rooms[room] = (time, _rooms[room].Monsters);
+        }
     }
+
+    /// <summary>그 방에 있다고 아는 몬스터들. 던전에서 본 적이 없으면 떠날 때 받은 기록을 본다.</summary>
+    internal IEnumerable<UnitDefinition> MonstersIn(Room room) => _rooms.TryGetValue(room.Index, out var note)
+        ? note.Monsters.Select(m => m.Definition)
+        : Briefing.MonstersIn(room);
 
     internal void Note(Experience experience) => _experiences.Add(experience);
 
@@ -149,6 +182,8 @@ public sealed class HumanMind
             if (!_rooms.TryGetValue(room, out var known) || known.Time < note.Time)
                 _rooms[room] = (note.Time, [.. note.Monsters]);
         }
+        Items.UnionWith(other.Items);
+        Structures.UnionWith(other.Structures);
         foreach (var experience in other._experiences)
         {
             if (experience.Witness != Witness.Told)

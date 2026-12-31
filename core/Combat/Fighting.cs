@@ -351,6 +351,8 @@ public sealed class Fighting
         if (dealt > 0.0)
         {
             _game.Senses.Noise(target.Eye, NoiseKind.Blow, target);
+            if (attacker.IsHuman)
+                _game.Witness(ExperienceKind.MonsterHit, target.Definition.Id, attacker, target.At);
             Hurt(target, dealt, attacker, critical);
         }
         return result;
@@ -482,7 +484,6 @@ public sealed class Fighting
     {
         if (!target.IsAlive)
             return;
-        double before = target.HealthRatio;
         if (target.Shield > 0.0)
         {
             double absorbed = Math.Min(target.Shield, damage);
@@ -524,7 +525,7 @@ public sealed class Fighting
 
         target.Health = Math.Max(0.0, target.Health - damage);
         if (target.IsHuman)
-            _game.OnHumanHurt(target, damage, critical, before, attacker);
+            _game.OnHumanHurt(target, damage, critical, attacker);
         if (target.Health <= 0.0)
             _game.Die(target, attacker);
         else
@@ -575,6 +576,8 @@ public sealed class Fighting
             ? effect.Seconds * 100.0 / (100.0 + target.Stats.Resistance)
             : effect.Seconds;
         target.Apply(new Status(effect.Status, seconds, effect.Value, source));
+        if (target.IsHuman && target.IsEnemyOf(source))
+            _game.Witness(ExperienceKind.Afflicted, source.Definition.Id, target, target.At);
         if (effect.Status is StatusKind.Stun or StatusKind.Lock)
             Cancel(target);
         _game.Refresh(target);
