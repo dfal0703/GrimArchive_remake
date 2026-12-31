@@ -44,12 +44,12 @@ internal sealed class Marks(Desk desk, Theme theme)
                 continue;
             var (goal, color) = unit.Order switch
             {
-                MoveOrder move => (unit.BodyAt(move.Cell).Center, Canvas.Rgb(0x8fe0ff)),
+                MoveOrder move => (unit.BodyAt(move.Cell).Center, Tints.Goal),
                 AttackOrder attack => (attack.Target.Position, Canvas.Rgb(0xff7a6a)),
                 BreakOrder smash => (smash.Door.Area.Center, Canvas.Rgb(0xff7a6a)),
-                BuildOrder build => (build.Site.Area.Center, Canvas.Rgb(0xffd27a)),
-                WorkOrder work => (work.Structure.Area.Center, Canvas.Rgb(0xffd27a)),
-                CollectOrder { Item.At: { } at } => (at.Center, Canvas.Rgb(0xffd27a)),
+                BuildOrder build => (build.Site.Area.Center, Tints.Errand),
+                WorkOrder work => (work.Structure.Area.Center, Tints.Errand),
+                CollectOrder { Item.At: { } at } => (at.Center, Tints.Errand),
                 _ => ((Vector2?)null, Color.White),
             };
             if (goal is not { } to)
@@ -58,11 +58,11 @@ internal sealed class Marks(Desk desk, Theme theme)
             Canvas.Ring(to, 0.3f, 0.05f, color.WithAlpha(0.8f));
         }
         if (desk.Selection.Structure is { } structure)
-            Canvas.Frame(DungeonView.Box(structure.Area).Inset(-0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(DungeonView.Box(structure.Area).Inset(-0.06f), 0.07f, Tints.Picked);
         if (desk.Selection.Door is { } door)
-            Canvas.Frame(DungeonView.Box(door.Area).Inset(-0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(DungeonView.Box(door.Area).Inset(-0.06f), 0.07f, Tints.Picked);
         if (desk.Selection.Item?.At is { } place)
-            Canvas.Frame(DungeonView.Box(place.ToRect()), 0.06f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(DungeonView.Box(place.ToRect()), 0.06f, Tints.Picked);
     }
 
     /// <summary>마우스가 가리키는 칸이나 시설의 테두리.</summary>
@@ -107,8 +107,8 @@ internal sealed class Marks(Desk desk, Theme theme)
             return;
         var from = desk.Camera.ToCanvas(new Vector2(area.X, area.Y));
         var frame = new Rectangle(from.X, from.Y, area.Width * desk.Camera.Scale, area.Height * desk.Camera.Scale);
-        Canvas.Rect(frame, Canvas.Rgb(0xfff0b0).WithAlpha(0.1f));
-        Canvas.Frame(frame, 2f, Canvas.Rgb(0xfff0b0).WithAlpha(0.8f));
+        Canvas.Rect(frame, Tints.Picked.WithAlpha(0.1f));
+        Canvas.Frame(frame, 2f, Tints.Picked.WithAlpha(0.8f));
     }
 
     private static Color HealthOf(Side side) => Canvas.Rgb(side switch
@@ -200,7 +200,7 @@ internal sealed class Marks(Desk desk, Theme theme)
     {
         int hands = Game.Units.BuildersOf(site).Count();
         var bar = new Rectangle(MathF.Round(at.X - width / 2f), MathF.Round(at.Y), width, MathF.Round(9f * Zoom));
-        DrawBar(bar, (float)job.Progress, Canvas.Rgb(0x7fd4ff));
+        DrawBar(bar, (float)job.Progress, Tints.Plan);
         string text = job.Started ? $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}" : hands > 0 ? $"{Words.Of(job.Kind)} 준비" : "작업자 대기";
         Canvas.OutlinedText(text, new Vector2(at.X, bar.Y - 22f * Zoom), 18f * Zoom, hands > 0 ? Canvas.Rgb(0xcdeeff) : Palette.Warning, Color.Black, TextAlign.Center);
     }

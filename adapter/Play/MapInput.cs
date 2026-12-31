@@ -174,8 +174,8 @@ internal sealed class MapInput(Desk desk)
         var color = command switch
         {
             AttackCommand or BreakCommand => Canvas.Rgb(0xff6a5a),
-            MoveCommand => Canvas.Rgb(0x8fe0ff),
-            _ => Canvas.Rgb(0xffd27a),
+            MoveCommand => Tints.Goal,
+            _ => Tints.Errand,
         };
         if (desk.Do(command))
             _pings.Add((Cell.Center, color, 0f));

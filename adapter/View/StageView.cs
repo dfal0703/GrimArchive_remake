@@ -183,14 +183,14 @@ internal sealed class StageView : IDisposable
                 Hear(GameSounds.DoorBreak, broken.Door.Area.Center);
                 break;
             case DoorBuilt built:
-                _effects.Ring(built.Door.Area.Center, 1.2f, Canvas.Rgb(0x7fd4ff));
+                _effects.Ring(built.Door.Area.Center, 1.2f, Tints.Plan);
                 Hear(GameSounds.Built, built.Door.Area.Center);
                 break;
             case SiteStruck struck:
                 OnSiteStruck(struck);
                 break;
             case StructureBuilt built:
-                _effects.Ring(built.Structure.Area.Center, built.Structure.Area.Width * 0.9f, Canvas.Rgb(0x7fd4ff), 0.5f);
+                _effects.Ring(built.Structure.Area.Center, built.Structure.Area.Width * 0.9f, Tints.Plan, 0.5f);
                 _effects.Smoke(built.Structure.Area.Center, 8, Canvas.Rgb(0xe8e0d8));
                 Hear(GameSounds.Built, built.Structure.Area.Center);
                 break;
@@ -583,7 +583,7 @@ internal sealed class StageView : IDisposable
         float width = 0.36f * figure.Unit.Definition.Size.Width;
         var color = Tints.Of(figure.Unit.Side);
         float pulse = isSelected ? 0.03f * MathF.Sin(_time * 5f) : 0f;
-        DrawOval(figure.Foot, width + pulse, isSelected ? 0.055f : 0.032f, isSelected ? Canvas.Rgb(0xfff0b0) : color.WithAlpha(isPointed ? 1f : 0.55f));
+        DrawOval(figure.Foot, width + pulse, isSelected ? 0.055f : 0.032f, isSelected ? Tints.Picked : color.WithAlpha(isPointed ? 1f : 0.55f));
     }
 
     private static void DrawOval(Vector2 center, float radius, float thickness, Color color)
@@ -639,7 +639,7 @@ internal sealed class StageView : IDisposable
         {
             if (!IsVisible(figure.Unit))
                 continue;
-            var outline = selection.Contains(figure.Unit) ? Canvas.Rgb(0xfff0b0)
+            var outline = selection.Contains(figure.Unit) ? Tints.Picked
                 : pointed == figure.Unit ? Canvas.Mix(Tints.Of(figure.Unit.Side), Color.White, 0.3f)
                 : (Color?)null;
             _standing.Add((figure.Foot.Y, () => DrawFigure(figure, outline)));

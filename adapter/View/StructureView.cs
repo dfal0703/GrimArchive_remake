@@ -16,8 +16,6 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
     /// <summary>수선소 지붕의 태엽 열쇠.</summary>
     private const float WorkshopKey = 0.115f;
 
-    private static readonly Color Hologram = Canvas.Rgb(0x7fd4ff);
-
     /// <summary>바닥에 붙어 있어 유닛의 발밑에 깔리는 것인지.</summary>
     public static bool IsFlat(Structure structure) => structure.Definition.Kind is StructureKind.Trap or StructureKind.Stairs;
 
@@ -30,15 +28,13 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
     {
         if (definition.Kind == StructureKind.Wall)
             return new Rectangle(area.X, area.Bottom - WallLook.Height, area.Width, WallLook.Height);
+        if (definition.Kind == StructureKind.Stairs)
+            return DungeonView.Box(area);
         var (width, height) = PictureSize(definition);
-        float scale = definition.Kind == StructureKind.Stairs
-            ? 1f
-            : area.Width * StructureLook.WidthOf(definition) / width;
+        float scale = area.Width * StructureLook.WidthOf(definition) / width;
         if (definition.IsTrap)
             // 함정은 바닥의 칸 안에 들어가게 그린다.
             scale = Math.Min(scale, area.Height * 1.08f / height);
-        if (definition.Kind == StructureKind.Stairs)
-            return DungeonView.Box(area);
         float w = width * scale;
         float h = height * scale;
         return new Rectangle(area.Center.X - w / 2f, area.Bottom - h - (definition.IsTrap ? 0f : 0.04f), w, h);
@@ -75,7 +71,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         if (!structure.IsBuilt)
         {
             float progress = structure.Job is { Started: true } job ? (float)job.Progress : 0f;
-            DrawPlan(definition, structure.Area, Hologram, structure.IsPlan ? 0.5f : 0.35f);
+            DrawPlan(definition, structure.Area, Tints.Plan, structure.IsPlan ? 0.5f : 0.35f);
             if (!structure.IsPlan)
                 DrawRising(definition, structure.Area, progress);
             return;
@@ -143,7 +139,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         image.Draw(
             source with { Y = source.Y + source.Height * (1f - shown), Height = source.Height * shown },
             new Rectangle(box.X, box.Y + box.Height * (1f - shown), box.Width, box.Height * shown));
-        Canvas.Rect(box.X, box.Y + box.Height * (1f - shown) - 0.02f, box.Width, 0.05f, Hologram.WithAlpha(0.9f));
+        Canvas.Rect(box.X, box.Y + box.Height * (1f - shown) - 0.02f, box.Width, 0.05f, Tints.Plan.WithAlpha(0.9f));
     }
 
     private Color Shade(Structure structure, bool faded)

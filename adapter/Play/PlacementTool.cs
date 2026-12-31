@@ -174,12 +174,12 @@ internal sealed class PlacementTool(Desk desk)
         {
             var post = unit.Post!.Value;
             bool isHeld = _hand.Contains(unit);
-            DrawPost(unit, post.Cell, post.Facing, Canvas.Rgb(isHeld ? 0xfff0b0u : 0x8fe0ffu), 0.6f);
+            DrawPost(unit, post.Cell, post.Facing, isHeld ? Tints.Picked : Tints.Goal, 0.6f);
             if (unit.At != post.Cell && unit.IsPresent)
-                DrawWay(unit.Position + new Vector2(0f, 0.3f), unit.BodyAt(post.Cell).Center, Canvas.Rgb(0x8fe0ff).WithAlpha(0.5f));
+                DrawWay(unit.Position + new Vector2(0f, 0.3f), unit.BodyAt(post.Cell).Center, Tints.Goal.WithAlpha(0.5f));
         }
         if (_hand.Count > 0 && onDungeon && desk.Game.Dungeon.RoomAt(pointer) is not null)
-            DrawPost(_hand[0], pointer, Facing, Canvas.Rgb(0xfff0b0), 0.75f);
+            DrawPost(_hand[0], pointer, Facing, Tints.Picked, 0.75f);
     }
 
     private void DrawPost(Unit unit, Cell cell, Facing facing, Color color, float alpha)

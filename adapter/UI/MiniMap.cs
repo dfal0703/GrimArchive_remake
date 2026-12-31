@@ -88,7 +88,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
             float r = desk.Selection.Contains(unit) ? 4.5f : 3.4f;
             var at = origin + unit.Position * scale;
             Canvas.Circle(at, r + 1.2f, Canvas.Rgb(0x120e16));
-            Canvas.Circle(at, r, desk.Selection.Contains(unit) ? Canvas.Rgb(0xfff0b0) : Tints.Of(unit.Side));
+            Canvas.Circle(at, r, desk.Selection.Contains(unit) ? Tints.Picked : Tints.Of(unit.Side));
         }
         DrawSight(origin, scale);
     }
