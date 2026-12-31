@@ -2,7 +2,9 @@ using Grim.Core.Units;
 
 namespace Grim.Core.World;
 
-/// <summary>한 층의 칸마다 무엇이 있는지. 무엇이 길과 시야를 막는지도 여기서 정한다.</summary>
+/// <summary>
+/// 칸마다 무엇이 있는지. 무엇이 길과 시야를 막는지도 여기서 정한다. 층들은 한 칸판 위에 멀찍이 떨어져 놓여 있다.
+/// </summary>
 public sealed class Dungeon
 {
     private readonly bool[] _rock;
@@ -32,10 +34,20 @@ public sealed class Dungeon
         _unit = new Unit?[cells];
         Array.Fill(_rock, true);
 
-        Hall = new Room(0, new RoomDefinition("hall", "던전 입구", definition.Hall, int.MaxValue), isHall: true);
+        Hall = new Room(0, new RoomDefinition("hall", "던전 입구", definition.Hall.Area, int.MaxValue), isHall: true);
         _rooms.Add(Hall);
         foreach (var room in definition.Rooms)
             _rooms.Add(new Room(_rooms.Count, room));
+        Floors =
+        [
+            new Floor(0, Hall.Name, definition.Hall.Inside, [Hall]),
+            new Floor(1, "1층", Around(definition.Rooms.Select(r => r.Area)), [.. _rooms.Skip(1)]),
+        ];
+        foreach (var floor in Floors)
+        {
+            foreach (var room in floor.Rooms)
+                room.Floor = floor;
+        }
         foreach (var room in _rooms)
         {
             foreach (var cell in room.Area.Cells())
@@ -45,17 +57,26 @@ public sealed class Dungeon
             }
         }
 
-        AddDoor(definition.Entrance, doorHealth, isPassage: true);
         foreach (var door in definition.Doors)
-            AddDoor(door, doorHealth, isPassage: false);
+            AddDoor(door, doorHealth);
+        Entrance = new Stairway(
+            new StairEnd(Hall, definition.Hall.Stairs), new StairEnd(Room(definition.Entrance.Room), definition.Entrance.Area));
+        AddStairs(Entrance.Upper);
+        AddStairs(Entrance.Lower);
     }
 
     public FloorDefinition Definition { get; }
     public int Width { get; }
     public int Height { get; }
 
-    /// <summary>인류가 드나드는 바깥 통로.</summary>
+    /// <summary>위에서부터의 층들. 맨 앞이 던전 입구다.</summary>
+    public IReadOnlyList<Floor> Floors { get; }
+
+    /// <summary>인류가 줄을 서는 던전 입구.</summary>
     public Room Hall { get; }
+
+    /// <summary>던전 입구와 1층을 잇는 계단.</summary>
+    public Stairway Entrance { get; }
 
     public IReadOnlyList<Room> Rooms => _rooms;
     public IReadOnlyList<Door> Doors => _doors;
@@ -75,7 +96,10 @@ public sealed class Dungeon
 
     public bool Contains(Cell cell) => (uint)cell.X < (uint)Width && (uint)cell.Y < (uint)Height;
 
-    /// <summary>파낸 적 없는 바위인지. 문이 선 자리는 바위가 아니다.</summary>
+    /// <summary>그 칸이 있는 층. 어느 방에도 들지 않는 칸은 가장 가까운 층의 것으로 친다.</summary>
+    public Floor FloorAt(Cell cell) => Floors.MinBy(f => f.Area.GapTo(cell))!;
+
+    /// <summary>파낸 적 없는 바위인지. 계단이 차지한 자리도 바위로 친다. 문이 선 자리는 바위가 아니다.</summary>
     public bool IsRock(Cell cell) => !Contains(cell) || _rock[Index(cell)];
 
     /// <summary>그 칸이 속한 방. 문이 선 칸은 어느 방에도 들지 않는다.</summary>
@@ -100,19 +124,14 @@ public sealed class Dungeon
 
     public Unit? UnitAt(Cell cell) => Contains(cell) ? _unit[Index(cell)] : null;
 
-    /// <summary>
-    /// 시야와 소리를 막는 칸인지. 던전 입구는 다른 층으로 이어지는 문이라 안팎이 서로 보이지 않는다.
-    /// </summary>
+    /// <summary>시야와 소리와 날아가는 것을 막는 칸인지.</summary>
     public bool BlocksSight(Cell cell)
     {
         if (IsRock(cell))
             return true;
         int index = Index(cell);
-        return _door[index] is { IsShut: true } or { IsPassage: true } || _structure[index] is { IsSolid: true, Definition.BlocksSight: true };
+        return _door[index] is { IsShut: true } || _structure[index] is { IsSolid: true, Definition.BlocksSight: true };
     }
-
-    /// <summary>날아가는 것을 막는 칸인지. 입구는 눈을 가릴 뿐, 그 안에 선 적에게는 맞는다.</summary>
-    public bool StopsShots(Cell cell) => BlocksSight(cell) && DoorAt(cell) is not { IsPassage: true };
 
     /// <summary>몸이 모서리도 스칠 수 없는 단단한 칸인지. 바위, 닫힌 문, 시설이다.</summary>
     /// <param name="openDoors">닫힌 문도 열린 것으로 친다</param>
@@ -223,13 +242,13 @@ public sealed class Dungeon
     public bool Reaches(CellRect from, CellRect to, int range) => from.GapTo(to) <= range && HasSight(from, to);
 
     /// <summary>
-    /// 방 안의 그 칸들을 막아도 문에서 문으로 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
+    /// 방 안의 그 칸들을 막아도 문과 계단 사이를 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
     /// 시설을 지을 때와 시체를 놓을 때 확인해, 아무도 지나지 못하는 방이 생기지 않게 한다.
     /// </summary>
     /// <param name="needsAccess">막는 그 자리에도 다가설 수 있어야 하는지</param>
     public bool KeepsWay(Room room, CellRect blocked, bool needsAccess = false)
     {
-        var gates = room.Doors.Select(d => d.Threshold(1).Cells().Where(room.Area.Contains).ToList()).ToList();
+        var gates = room.Gates.Select(g => g.Cells().Where(room.Area.Contains).ToList()).ToList();
         if (gates.Count == 0)
             return true;
         if (gates.Any(gate => !gate.Any(c => IsOpen(c, room, blocked))))
@@ -348,11 +367,30 @@ public sealed class Dungeon
         Version++;
     }
 
-    private void AddDoor(DoorDefinition definition, double health, bool isPassage)
+    private static CellRect Around(IEnumerable<CellRect> areas)
     {
-        var a = _rooms.First(r => r.Definition.Id == definition.From);
-        var b = _rooms.First(r => r.Definition.Id == definition.To);
-        var door = new Door(_doors.Count, definition.Area, a, b, health, isPassage);
+        var all = areas.ToList();
+        int x = all.Min(a => a.X);
+        int y = all.Min(a => a.Y);
+        return new CellRect(x, y, all.Max(a => a.Right) - x, all.Max(a => a.Bottom) - y);
+    }
+
+    /// <summary>계단이 차지한 칸은 방에서 빼고, 벽과 같게 다룬다.</summary>
+    private void AddStairs(StairEnd end)
+    {
+        end.Room.Stairs = end.Area;
+        foreach (var cell in end.Area.Cells())
+        {
+            _rock[Index(cell)] = true;
+            _room[Index(cell)] = null;
+        }
+    }
+
+    private void AddDoor(DoorDefinition definition, double health)
+    {
+        var a = Room(definition.From);
+        var b = Room(definition.To);
+        var door = new Door(_doors.Count, definition.Area, a, b, health);
         _doors.Add(door);
         a.Add(door);
         b.Add(door);

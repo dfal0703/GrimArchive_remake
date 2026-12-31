@@ -40,7 +40,7 @@ internal sealed class MapInput(Desk desk)
     public void Look(bool onDungeon)
     {
         var at = desk.Camera.ToWorld(Input.Mouse);
-        Cell = new Cell((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y));
+        Cell = Cell.At(at);
         Pointed = onDungeon ? Find(at) : null;
     }
 

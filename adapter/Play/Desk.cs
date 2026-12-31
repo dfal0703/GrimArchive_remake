@@ -45,7 +45,7 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
     public GameHost Host => host;
     public StageView Stage => stage;
     public CameraRig Rig => rig;
-    public WorldView Camera => stage.Camera;
+    public WorldView Camera => rig.Camera;
     public Selection Selection { get; } = new();
     public Notices Notices { get; } = new();
 

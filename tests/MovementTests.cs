@@ -186,5 +186,5 @@ public class MovementTests
         }
     }
 
-    private static Door FirstDoor(Game game) => game.Dungeon.Doors.First(d => !d.IsPassage);
+    private static Door FirstDoor(Game game) => game.Dungeon.Doors[0];
 }

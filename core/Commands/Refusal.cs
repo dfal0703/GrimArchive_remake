@@ -44,7 +44,7 @@ public enum Refusal
     /// <summary>자리가 비어 있지 않다</summary>
     NoSpace,
 
-    /// <summary>문 앞을 막는다</summary>
+    /// <summary>문이나 계단 앞을 막는다</summary>
     BlocksDoor,
 
     /// <summary>지나다닐 길을 막는다</summary>

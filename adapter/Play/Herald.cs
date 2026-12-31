@@ -33,8 +33,11 @@ internal sealed class Herald(Desk desk)
             case ResearchFinished finished:
                 Say($"연구 완료: {finished.Research.Name}", Palette.Shard, null, GameSounds.Research);
                 break;
+            case InvasionGathered:
+                Say("인류가 던전 입구로 이동 중입니다", Palette.Warning, Game.Dungeon.Hall.Floor.Area.Center);
+                break;
             case InvasionArrived arrived:
-                Say($"{arrived.Number}차 침공이 시작되었습니다", Palette.Danger, Game.Dungeon.Hall.Area.Center, GameSounds.Raid);
+                Say($"{arrived.Number}차 침공이 시작되었습니다", Palette.Danger, Game.Dungeon.Entrance.Lower.Area.Center, GameSounds.Raid);
                 break;
             case StructureBuilt built:
                 Say($"완공: {built.Structure.Name}", Palette.Good, built.Structure.Area.Center);

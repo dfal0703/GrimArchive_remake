@@ -28,7 +28,7 @@ public class MonsterTests
         var mine = game.Units.Single(u => u.Side == Side.Dungeon);
         foreach (var human in game.Units.Where(u => u.IsHuman))
             human.Freeze();
-        game.Do(new DoorCommand(game.Dungeon.Doors.First(d => !d.IsPassage).Id, true));
+        game.Do(new DoorCommand(game.Dungeon.Doors[0].Id, true));
         Assert.Null(game.Do(new MoveCommand([mine.Id], new Cell(12, 37))));
         Assert.True(game.RunUntil(() => game.Units.Any(u => u.Definition.Id == "signalman" && u.Side == Side.Wild), 8.0));
     }
@@ -51,7 +51,7 @@ public class MonsterTests
     public void 방_밖에서_맞을_때만_몸을_숨긴다(bool isHurtFromOutside)
     {
         var game = Stage.Empty();
-        game.Do(new DoorCommand(game.Dungeon.Doors.First(d => !d.IsPassage).Id, true));
+        game.Do(new DoorCommand(game.Dungeon.Doors[0].Id, true));
         var mine = game.Put("tumbler", 12, 37);
         var outside = game.Send(MissionKind.Explore, ("escort", 12, 42))[0].Freeze();
         var inside = game.Put("signalman", 13, 37, Side.Wild).Freeze();

@@ -165,8 +165,7 @@ public static class GameDataParser
         var rooms = Index(file, floor.Rooms, r => r.Id);
         Require(rooms.Count > 0, file, "방이 없다.");
         Require(rooms.Values.Count(r => r.Core) == 1, file, "core인 방은 꼭 하나여야 한다.");
-        Require(floor.Hall.Contains(floor.Exit), file, "exit는 hall 안에 있어야 한다.");
-        var areas = floor.Rooms.Select(r => (Name: $"방 '{r.Id}'", r.Area)).Append((Name: "hall", Area: floor.Hall)).ToList();
+        var areas = floor.Rooms.Select(r => (Name: $"방 '{r.Id}'", r.Area)).Append((Name: "hall", floor.Hall.Area)).ToList();
         for (int i = 0; i < areas.Count; i++)
         {
             Require(bounds.Grow(-1).Contains(areas[i].Area), file, $"{areas[i].Name}: 던전 안쪽에 있어야 한다. 가장자리 한 줄은 벽이다.");
@@ -174,15 +173,22 @@ public static class GameDataParser
                 Require(!areas[i].Area.Grow(1).Overlaps(areas[j].Area), file, $"{areas[i].Name}와(과) {areas[j].Name} 사이에 벽이 한 줄은 있어야 한다.");
         }
 
-        foreach (var door in floor.Doors.Append(floor.Entrance))
+        foreach (var door in floor.Doors)
         {
             string where = $"문 {door.From}-{door.To}";
-            CellRect Area(string id) => id == "hall" ? floor.Hall : rooms.TryGetValue(id, out var room)
-                ? room.Area
-                : throw new GameDataException($"{file}: {where}이(가) 가리키는 방 '{id}'이(가) 없다.");
             Require(door.Area.Width == 1 || door.Area.Height == 1, file, $"{where}: 두께는 한 칸이어야 한다.");
-            Require(IsBeside(door.Area, Area(door.From)) && IsBeside(door.Area, Area(door.To)), file, $"{where}: 두 방의 벽에 맞닿아야 한다.");
+            Require(IsBeside(door.Area, Find(rooms, door.From, file, where).Area) && IsBeside(door.Area, Find(rooms, door.To, file, where).Area), file,
+                $"{where}: 두 방의 벽에 맞닿아야 한다.");
         }
+
+        var (hall, outside, stairs) = floor.Hall;
+        Require(outside.Corner == hall.Corner && outside.Height == hall.Height && outside.Width < hall.Width, file,
+            "hall의 outside는 왼쪽 끝을 위에서 아래까지 차지해야 한다.");
+        Require(floor.Hall.Inside.Grow(-1).Contains(stairs), file, "hall의 stairs는 벽에 붙지 않고 안쪽에 있어야 한다.");
+        var landing = floor.Entrance.Area;
+        Require(landing.Width == 1 || landing.Height == 1, file, "entrance: 두께는 한 칸이어야 한다.");
+        Require(IsBeside(landing, Find(rooms, floor.Entrance.Room, file, "entrance").Area), file, "entrance: 방의 벽에 맞닿아야 한다.");
+        Require(!floor.Doors.Any(d => d.Area.Overlaps(landing)) && !areas.Any(a => a.Area.Overlaps(landing)), file, "entrance: 문이나 방과 겹친다.");
 
         var taken = new HashSet<Cell>();
         foreach (var placement in floor.Structures)
@@ -283,6 +289,8 @@ public static class GameDataParser
             "core: 시간은 0보다 크고, restoreHealth는 0~1이어야 한다.");
         Require(tuning.Humans is { Morale: >= -100.0 and <= 100.0, Capacity: > 0.0, EntryInterval: >= 0.0 }, file,
             "humans: morale은 -100~100, capacity는 0보다 커야 한다.");
+        Require(tuning.Humans.HallSeconds >= 0.0 && tuning.Humans.HallSeconds <= tuning.Humans.MusterSeconds, file,
+            "humans: hallSeconds는 0 이상이고 musterSeconds보다 길 수 없다.");
     }
 
     private static T Read<T>(DataSource source)

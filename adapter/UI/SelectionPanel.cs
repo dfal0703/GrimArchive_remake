@@ -585,10 +585,8 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
     private void Doorway(Door door)
     {
         bool isOurs = Game.Territory.Owns(door);
-        Title(door.IsPassage ? "던전 입구" : door.IsWidened ? "넓은 문" : "문", isOurs);
+        Title(door.IsWidened ? "넓은 문" : "문", isOurs);
         ui.Label(Take(26f), $"{door.A.Name} – {door.B.Name}", 21f, Palette.Dim);
-        if (door.IsPassage)
-            return;
         ui.Label(Take(28f), !door.IsStanding ? "부서짐" : door.IsOpen ? "열림" : "닫힘", 24f, door.IsStanding ? Palette.Text : Palette.Danger);
         if (door.IsStanding)
             Gauge(door.Health, door.MaxHealth, Slice.BarRed);

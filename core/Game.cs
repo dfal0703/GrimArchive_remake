@@ -517,10 +517,21 @@ public sealed class Game
         return best;
     }
 
-    /// <summary>물건은 한 칸을 막으므로, 문 앞이 아니고 방 안의 길이 끊기지 않는 칸에만 놓는다.</summary>
+    /// <summary>물건은 한 칸을 막으므로, 문이나 계단 앞이 아니고 방 안의 길이 끊기지 않는 칸에만 놓는다.</summary>
     private bool CanPutItem(Cell cell, Room room) =>
         !Dungeon.IsBlocked(cell) && Dungeon.StructureAt(cell) is null && (Dungeon.UnitAt(cell) is null)
-        && !room.Doors.Any(d => d.Threshold(1).Contains(cell)) && Dungeon.KeepsWay(room, new CellRect(cell.X, cell.Y, 1, 1));
+        && !room.Gates.Any(g => g.Contains(cell)) && Dungeon.KeepsWay(room, new CellRect(cell.X, cell.Y, 1, 1));
+
+    /// <summary>
+    /// 그 유닛이 떨어뜨린 것이 놓일 곳. 몬스터는 던전 입구에 갈 수 없으므로, 거기서 떨어뜨린 것은 계단 아래에 놓아 거둘 수 있게 한다.
+    /// </summary>
+    private (Cell Near, Room Room) FootOf(Unit unit, Cell at)
+    {
+        if (!unit.Room.IsHall)
+            return (at, unit.Room);
+        var (room, stairs) = Dungeon.Entrance.Lower;
+        return (new Cell(stairs.X + stairs.Width / 2, stairs.Y + stairs.Height / 2), room);
+    }
 
     /// <summary>
     /// 물건을 그 칸 가까이에 놓는다. 물건이 방의 일정 몫을 차지했으면 가장 가까운 더미 위에 겹쳐 쌓아, 방이 메워지지 않게 한다.
@@ -542,10 +553,11 @@ public sealed class Game
     {
         if (unit.Load.Count == 0)
             return true;
+        var (near, room) = FootOf(unit, unit.At);
         for (int i = unit.Load.Count - 1; i >= 0; i--)
         {
             var item = unit.Load[i];
-            if (!Drop(item, unit.At, unit.Room.IsHall ? Dungeon.Rooms[1] : unit.Room))
+            if (!Drop(item, near, room))
                 break;
             unit.Load.RemoveAt(i);
             Emit(new ItemMoved(item, unit, PickedUp: false));
@@ -594,17 +606,17 @@ public sealed class Game
     private void LeaveCorpse(Unit unit)
     {
         int portions = unit.IsHuman ? 1 : unit.Definition.Portions;
-        var room = unit.Room.IsHall ? Dungeon.Rooms[1] : unit.Room;
         var cells = unit.Body.Cells().ToList();
         for (int i = 0; i < portions; i++)
         {
+            var (near, room) = FootOf(unit, cells[i % cells.Count]);
             Drop(new Item(NextId(), ItemKind.Corpse, Tuning.Humans.Capacity)
             {
                 Of = unit.Definition,
                 Side = unit.Side,
                 Share = 1.0 / portions,
                 Body = unit,
-            }, cells[i % cells.Count], room);
+            }, near, room);
         }
     }
 

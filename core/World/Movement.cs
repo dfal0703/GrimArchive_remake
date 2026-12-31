@@ -38,6 +38,9 @@ public sealed class Movement
     /// <summary>길을 내주려고 비켜서는 가장 먼 거리(칸).</summary>
     private const int FarthestAside = 5;
 
+    /// <summary>계단을 건너와 설 수 있는 가장 먼 거리(칸).</summary>
+    private const int FarthestLanding = 3;
+
     private readonly Game _game;
     private readonly Pathfinder _pathfinder;
 
@@ -169,6 +172,39 @@ public sealed class Movement
         if (other.IsAlive)
             _game.OnArrived(other);
     }
+
+    /// <summary>
+    /// 계단을 건너 다른 층에 나타난다. 계단에 맞닿아 서 있지 않거나 건너편에 설 자리가 없으면 거짓이다. 자리가 날 때까지 다시 해 보면 된다.
+    /// </summary>
+    internal bool Climb(Unit unit, Stairway stairway)
+    {
+        var floor = unit.Room.Floor;
+        if (!unit.CanMove || unit.Walk.IsStepping || unit.Body.GapTo(stairway.On(floor).Area) > 1)
+            return false;
+        var end = stairway.Beyond(floor);
+        if (LandingAt(unit, end) is not { } cell)
+            return false;
+        var from = unit.Position;
+        Leave(unit);
+        unit.Walk.Halt();
+        unit.Walk.Slide = null;
+        unit.Walk.Speed = 0.0;
+        unit.At = cell;
+        unit.Facing = Facings.Of(end.Room.Area.Center - end.Area.Center) ?? unit.Facing;
+        _game.Dungeon.Occupy(unit.Body, unit);
+        _game.Fighting.LoseAim(unit);
+        _game.Emit(new Climbed(unit, from));
+        _game.OnArrived(unit);
+        return true;
+    }
+
+    /// <summary>계단에서 바로 보이는 빈자리 가운데 가장 가까운 곳. 아는 함정은 다른 자리가 없을 때만 밟는다.</summary>
+    private Cell? LandingAt(Unit unit, StairEnd end) => end.Area.Grow(FarthestLanding).Cells()
+        .Select(c => new CellRect(c, unit.Definition.Size))
+        .Where(b => end.Room.Area.Contains(b) && _game.Dungeon.IsFree(b, unit) && _game.Dungeon.HasSight(b, end.Area))
+        .OrderBy(b => _game.Traps.IsKnownAt(unit, b)).ThenBy(b => Vector2.DistanceSquared(b.Center, end.Area.Center))
+        .Select(b => (Cell?)b.Corner)
+        .FirstOrDefault();
 
     private void Place(Unit unit, Cell cell, Vector2 start, double seconds)
     {
@@ -508,14 +544,10 @@ public sealed class Movement
             if (room is null)
             {
                 // 방을 벗어나지 않는 동안에는 문턱에도 들어서지 않는다. 이미 문턱에 서 있으면 그 문은 지난다.
-                var door = _dungeon.DoorAt(cell);
-                if (rules.Within is not null && door != _standingIn)
-                    return -1.0;
-                if (door is { IsPassage: true } && !unit.IsHuman)
+                if (rules.Within is not null && _dungeon.DoorAt(cell) != _standingIn)
                     return -1.0;
             }
             else if ((rules.Within is not null && room != rules.Within && _standingIn?.Joins(room) != true)
-                || (room.IsHall && !unit.IsHuman)
                 || (unit.IsHuman && game.Territory.IsClosedToHumans(room)))
             {
                 return -1.0;

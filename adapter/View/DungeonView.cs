@@ -30,6 +30,8 @@ internal sealed class DungeonView
     private readonly SpriteImage _leaf;
     private readonly SpriteImage _frame;
     private readonly SpriteImage _torch;
+    private readonly SpriteImage _stairsDown;
+    private readonly SpriteImage _stairsUp;
     private readonly List<(Cell Cell, int Tile)> _walls = [];
     private readonly List<Torch> _torches = [];
     private readonly Dictionary<Door, float> _openness = [];
@@ -43,6 +45,8 @@ internal sealed class DungeonView
         _leaf = sprites.Image("tiles/door_closed").Crisp();
         _frame = sprites.Image("tiles/door_frame").Crisp();
         _torch = sprites.Image("tiles/torch").Crisp();
+        _stairsDown = sprites.Image("tiles/stairs_down").Crisp();
+        _stairsUp = sprites.Image("tiles/stairs_up").Crisp();
         foreach (var room in Dungeon.Rooms)
             HangTorches(room);
     }
@@ -70,15 +74,19 @@ internal sealed class DungeonView
     {
         _walls.Clear();
         // 문이 선 자리도 벽으로 쳐야 벽이 문틀까지 이어진다.
-        bool IsWall(Cell cell) => Dungeon.IsRock(cell) || Dungeon.DoorAt(cell) is not null;
+        bool IsSolid(Cell cell) => IsWall(cell) || Dungeon.DoorAt(cell) is not null;
         foreach (var cell in Dungeon.Rooms.SelectMany(r => r.Area.Grow(WallDepth).Cells()).Distinct())
         {
-            if (Dungeon.IsRock(cell))
-                _walls.Add((cell, WallTiles.Pick((dx, dy) => IsWall(cell + new Cell(dx, dy)))));
+            if (IsWall(cell))
+                _walls.Add((cell, WallTiles.Pick((dx, dy) => IsSolid(cell + new Cell(dx, dy)))));
         }
     }
 
-    /// <summary>위쪽 벽에 네 칸쯤마다 하나씩 건다. 문이나 큰 시설에 가려질 자리는 피한다.</summary>
+    /// <summary>벽을 그릴 바위인지. 계단이 차지한 자리는 바위로 치지만 바닥이 드러나 있다.</summary>
+    private bool IsWall(Cell cell) =>
+        Dungeon.IsRock(cell) && !Dungeon.Entrance.Upper.Area.Contains(cell) && !Dungeon.Entrance.Lower.Area.Contains(cell);
+
+    /// <summary>위쪽 벽에 네 칸쯤마다 하나씩 건다. 문이나 큰 시설에 가려질 자리와, 던전 밖의 어둠이 드리운 자리는 피한다.</summary>
     private void HangTorches(Room room)
     {
         bool IsClear(int x)
@@ -89,10 +97,12 @@ internal sealed class DungeonView
                 && Dungeon.DoorAt(wall + new Cell(1, 0)) is null && Dungeon.DoorAt(wall - new Cell(1, 0)) is null;
         }
 
-        int count = Math.Max(2, (int)MathF.Round(room.Area.Width / 4f));
+        int left = room.IsHall ? Dungeon.Definition.Hall.Outside.Right + LightView.Dusk : room.Area.X;
+        int width = room.Area.Right - left;
+        int count = Math.Max(2, (int)MathF.Round(width / 4f));
         for (int i = 0; i < count; i++)
         {
-            int wanted = room.Area.X + (int)((i + 0.5f) * room.Area.Width / count);
+            int wanted = left + (int)((i + 0.5f) * width / count);
             foreach (int shift in (int[])[0, -1, 1])
             {
                 int x = wanted + shift;
@@ -119,7 +129,7 @@ internal sealed class DungeonView
             if (!IsKnown(door))
                 continue;
             foreach (var cell in door.Area.Cells())
-                DrawSlab(cell, Tints.FloorOf(door.A.IsHall ? door.B.Definition.Id : door.A.Definition.Id));
+                DrawSlab(cell, Tints.FloorOf(door.A.Definition.Id));
         }
         foreach (var (cell, tile) in _walls)
         {
@@ -142,6 +152,20 @@ internal sealed class DungeonView
         }
         if (room.IsCoreRoom)
             DrawCarpet(room);
+        if (room.Stairs is { } stairs)
+            DrawStairs(room, stairs, tint);
+    }
+
+    /// <summary>다른 층으로 가는 계단. 차지한 자리에 바닥을 깔고 그 한가운데에 놓는다. 벽 안에 난 것은 들어갈수록 어둡다.</summary>
+    private void DrawStairs(Room room, CellRect stairs, (Color A, Color B) tint)
+    {
+        foreach (var cell in stairs.Cells())
+            DrawSlab(cell, tint);
+        if (stairs.Right <= room.Area.X)
+            Canvas.GradientAcross(Box(stairs), Color.Black.WithAlpha(0.75f), Color.Black.WithAlpha(0f));
+        float size = Math.Min(stairs.Width, stairs.Height);
+        var image = room.IsHall ? _stairsDown : _stairsUp;
+        image.Draw(new Rectangle(stairs.Center.X - size / 2f, stairs.Center.Y - size / 2f, size, size));
     }
 
     private void DrawSlab(Cell cell, (Color A, Color B) tint) =>
@@ -174,12 +198,12 @@ internal sealed class DungeonView
         var clear = Color.Black.WithAlpha(0f);
         for (int x = room.Area.X; x < room.Area.Right; x++)
         {
-            if (Dungeon.IsRock(new Cell(x, room.Area.Y - 1)))
+            if (IsWall(new Cell(x, room.Area.Y - 1)))
                 Canvas.Gradient(new Rectangle(x, room.Area.Y, 1f, 0.55f), shade, clear);
         }
         for (int y = room.Area.Y; y < room.Area.Bottom; y++)
         {
-            if (Dungeon.IsRock(new Cell(room.Area.X - 1, y)))
+            if (IsWall(new Cell(room.Area.X - 1, y)))
                 Canvas.GradientAcross(new Rectangle(room.Area.X, y, 0.3f, 1f), shade.WithAlpha(0.6f), clear);
         }
     }

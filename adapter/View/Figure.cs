@@ -37,6 +37,9 @@ internal sealed class Figure
     private Vector2 _lunge;
     private Vector2 _recoil;
 
+    /// <summary>나타날 때 걸어 나오기 시작하는 곳. 지금 자리에서 잰 거리다.</summary>
+    private Vector2 _origin;
+
     /// <summary>몸을 움직이는 버릇. 다리가 없는 장난감은 걷는 그림 대신 흔들리거나 통통 뛴다.</summary>
     private enum Gait
     {
@@ -95,16 +98,29 @@ internal sealed class Figure
         _stride += Vector2.Distance(_before, _now);
     }
 
+    /// <summary>다른 층으로 건너왔다. 있던 자리에는 계단으로 걸어 들어가며 흐려지는 모습을 남기고, 건너편 계단에서 걸어 나온다.</summary>
+    /// <param name="into">들어간 계단의 한가운데(칸)</param>
+    /// <param name="outOf">나온 계단의 한가운데(칸)</param>
+    public void Climb(Effects effects, Vector2 into, Vector2 outOf)
+    {
+        var (foot, way, isMirrored) = (Foot, into - Position, into.X > Position.X);
+        effects.Add(AppearSeconds, t => _sheet.Draw(
+            Pick(t < 0.5f ? "walk1" : "walk2"), foot + way * t, Size, isMirrored, Color.White.WithAlpha(1f - t)));
+        _before = _now = Unit.Position;
+        _origin = outOf - _now;
+        _appear = 0f;
+    }
+
     /// <param name="blend">다음 스텝까지 온 비율(0~1)</param>
     /// <param name="dt">화면의 시간이 아니라 게임이 나아간 시간(초). 멈추면 자세도 멈춘다</param>
     public void Update(float blend, float dt)
     {
-        Position = Vector2.Lerp(_before, _now, blend);
         _strike = Math.Max(0f, _strike - dt);
         _hurt = Math.Max(0f, _hurt - dt);
         _evade = Math.Max(0f, _evade - dt);
         _appear = Math.Min(AppearSeconds, _appear + dt);
         _surprise = Math.Max(0f, _surprise - dt);
+        Position = Vector2.Lerp(_before, _now, blend) + _origin * (1f - Ease.OutCubic(_appear / AppearSeconds));
         Turn();
     }
 
@@ -168,7 +184,7 @@ internal sealed class Figure
         var color = Color.White.WithAlpha(Math.Clamp(appear * 2f, 0f, 1f));
         if (faded && !Unit.IsHuman)
             color = Canvas.Rgb(0xb9b0ad).WithAlpha(color.A / 255f);
-        if (appear < 1f)
+        if (appear < 1f && _origin == Vector2.Zero)
             stretch *= new Vector2(Ease.OutBack(appear), Ease.OutBack(appear));
 
         if (outline is { } line)

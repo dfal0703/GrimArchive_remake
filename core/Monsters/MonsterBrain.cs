@@ -187,10 +187,10 @@ internal sealed class MonsterBrain(Game game)
         unit.Intent = Intent.Idle;
     }
 
-    /// <summary>명령받은 상대를 어디까지든 쫓는다. 상대가 사라지면 그 자리에 선다.</summary>
+    /// <summary>명령받은 상대를 그 층 어디까지든 쫓는다. 상대가 사라지거나 계단을 올라가 버리면 그 자리에 선다.</summary>
     private bool Hunt(Unit unit, AttackOrder attack)
     {
-        if (!attack.Target.IsAlive || !attack.Target.IsEnemyOf(unit))
+        if (!attack.Target.IsAlive || !attack.Target.IsEnemyOf(unit) || attack.Target.Room.Floor != unit.Room.Floor)
         {
             Settle(unit, new Post(unit.At, unit.Facing));
             unit.Target = null;
