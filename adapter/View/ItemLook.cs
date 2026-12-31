@@ -38,9 +38,9 @@ internal static class ItemLook
     {
         if (item.Of is not { } definition)
             return;
-        var sheet = sprites.Sheet($"units/{definition.Look.Sheet}");
+        var sheet = sprites.SheetOf(definition);
         // 몫으로 나뉜 시체는 그만큼 작다.
-        float size = Figure.SheetSize * (float)definition.Look.Scale * definition.Size.Width * (float)Math.Sqrt(item.Share) * scale;
+        float size = UnitSprite.SizeOf(definition) * (float)Math.Sqrt(item.Share) * scale;
         var color = Canvas.Rgb(0xb4aab0);
         if (sheet.Has("death"))
             sheet.Draw("death", at + new Vector2(0f, 0.3f * scale), size * 0.92f, item.Id % 2 == 0, color);

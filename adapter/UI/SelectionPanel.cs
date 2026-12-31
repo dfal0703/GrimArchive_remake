@@ -378,7 +378,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
                 desk.Do(new QueueUnitCommand(structure.Id, unit.Id, desk.Host.Input.Shift ? 5 : 1), GameSounds.Select);
             if (!ui.IsDrawing)
                 continue;
-            ui.Sprites.Sheet($"units/{unit.Look.Sheet}").Draw("idle", new Vector2(box.X + Card / 2f, box.Y + 60f), 58f, mirrored: true, isAble ? Color.White : Canvas.Rgb(0x807888));
+            ui.Sprites.SheetOf(unit).Draw("idle", new Vector2(box.X + Card / 2f, box.Y + 60f), 58f, mirrored: true, isAble ? Color.White : Canvas.Rgb(0x807888));
             Canvas.Text(Words.Whole(cost.Energy), new Vector2(box.X + Card / 2f, box.Y + 59f), 18f, isAble ? Palette.Energy : Palette.Danger, TextAlign.Center);
         }
 
@@ -508,7 +508,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         var row = place ?? Take(42f, 4f);
         bool clicked = ui.Row(row, note: () => new Note(unit.Name).Add($"누르면 {use}.", Palette.Dim));
         if (ui.IsDrawing)
-            ui.Sprites.Sheet($"units/{unit.Definition.Look.Sheet}").Draw("idle", new Vector2(row.X + 24f, row.Y + 39f), 40f, mirrored: true);
+            ui.Sprites.SheetOf(unit.Definition).Draw("idle", new Vector2(row.X + 24f, row.Y + 39f), 40f, mirrored: true);
         ui.Label(new Rectangle(row.X + 50f, row.Y, row.Width - 170f, row.Height), unit.Name, 20f);
         ui.Label(new Rectangle(row.X + row.Width - 118f, row.Y, 108f, row.Height), state, 18f, Palette.Dim, TextAlign.Right);
         return clicked;

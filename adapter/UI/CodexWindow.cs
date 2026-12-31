@@ -1,5 +1,6 @@
 using System.Numerics;
 using Grim.Adapter.Play;
+using Grim.Adapter.View;
 using Grim.Core.Codex;
 using Grim.Core.Data;
 using Grim.Engine;
@@ -59,7 +60,7 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
             }
             if (ui.IsDrawing)
             {
-                ui.Sprites.Sheet($"units/{unit.Look.Sheet}").Draw("idle", new Vector2(row.X + 34f, row.Y + 57f), 58f, mirrored: true);
+                ui.Sprites.SheetOf(unit).Draw("idle", new Vector2(row.X + 34f, row.Y + 57f), 58f, mirrored: true);
                 if (Codex.Fresh.Contains(unit.Id))
                     Canvas.Circle(new Vector2(row.X + row.Width - 14f, row.Y + 14f), 5f, Palette.Warning);
             }

@@ -9,9 +9,6 @@ namespace Grim.Adapter.View;
 /// <summary>유닛 하나의 화면 속 모습. 걸음과 자세, 맞은 티처럼 게임의 판정과 상관없는 것만 갖고 있다.</summary>
 internal sealed class Figure
 {
-    /// <summary>한 칸짜리 몸의 그림 한 칸이 차지하는 크기(칸).</summary>
-    public const float SheetSize = 1.46f;
-
     /// <summary>발을 한 번 바꿀 때까지 걷는 거리(칸).</summary>
     private const float StepLength = 0.46f;
 
@@ -54,7 +51,7 @@ internal sealed class Figure
     public Figure(Unit unit, SpriteBank sprites, bool appears)
     {
         Unit = unit;
-        _sheet = sprites.Sheet($"units/{unit.Definition.Look.Sheet}");
+        _sheet = sprites.SheetOf(unit.Definition);
         _gait = unit.Definition.Look.Sheet switch
         {
             "tumbler" => Gait.Tumble,
@@ -66,7 +63,7 @@ internal sealed class Figure
         };
         _phase = unit.Id * 1.7f % MathF.Tau;
         _before = _now = Position = unit.Position;
-        IsMirrored = unit.Facing is Facing.NorthEast or Facing.East or Facing.SouthEast;
+        IsMirrored = UnitSprite.IsMirrored(unit.Facing);
         _appear = appears ? 0f : AppearSeconds;
     }
 
@@ -75,11 +72,11 @@ internal sealed class Figure
     /// <summary>화면 프레임에 맞춰 이은 몸 한가운데의 자리(칸).</summary>
     public Vector2 Position { get; private set; }
 
-    /// <summary>오른쪽을 보는지. 원본 그림은 모두 왼쪽을 본다.</summary>
+    /// <summary>오른쪽을 보는지.</summary>
     public bool IsMirrored { get; private set; }
 
     /// <summary>그림 한 칸의 크기(칸).</summary>
-    public float Size => SheetSize * (float)Unit.Definition.Look.Scale * Unit.Definition.Size.Width;
+    public float Size => UnitSprite.SizeOf(Unit.Definition);
 
     /// <summary>발이 닿는 자리. 앞뒤 순서도 이것으로 정한다.</summary>
     public Vector2 Foot => Position + new Vector2(0f, Unit.Definition.Size.Height / 2f - 0.16f);

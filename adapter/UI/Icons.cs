@@ -213,9 +213,7 @@ internal static class Icons
         ui.Frame(Slice.Slot, slot);
         if (!ui.IsDrawing)
             return;
-        var sheet = ui.Sprites.Sheet($"units/{unit.Look.Sheet}");
-        float size = slot.Height * 1.02f;
-        sheet.Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), size, mirrored: true, color);
+        ui.Sprites.SheetOf(unit).Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height * 1.02f, mirrored: true, color);
     }
 
     /// <summary>칸 안에 담은 시설의 모습.</summary>
@@ -226,7 +224,7 @@ internal static class Icons
             return;
         if (structure.Kind == StructureKind.Tower)
         {
-            ui.Sprites.Sheet($"units/{structure.Look}").Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height, false, color);
+            ui.Sprites.Sheet(StructureLook.PathOf(structure)).Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height, false, color);
             return;
         }
         var image = ui.Sprites.Image(StructureLook.PathOf(structure));

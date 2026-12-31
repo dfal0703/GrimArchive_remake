@@ -1,5 +1,6 @@
 using System.Numerics;
 using Grim.Adapter.Play;
+using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Data;
 using Grim.Core.World;
@@ -116,7 +117,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
             if (ui.Press(card, active: isHeld, note: () => new Note(unit.Name).Add(unit.Room.Name, Palette.Dim)))
                 placement.Pick(unit, desk.Host.Input.Shift);
             if (ui.IsDrawing)
-                ui.Sprites.Sheet($"units/{unit.Definition.Look.Sheet}").Draw("idle", new Vector2(card.X + 45f, card.Y + 74f), 66f, mirrored: true);
+                ui.Sprites.SheetOf(unit.Definition).Draw("idle", new Vector2(card.X + 45f, card.Y + 74f), 66f, mirrored: true);
             ui.Label(new Rectangle(card.X + 4f, card.Y + 75f, 82f, 20f), unit.Name, 16f, isHeld ? Palette.BronzeLight : Palette.Text, TextAlign.Center);
         }
         if (waiting.Count > Most)

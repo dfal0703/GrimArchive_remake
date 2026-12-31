@@ -200,7 +200,7 @@ internal sealed class HumanMap(Desk desk, Ui ui)
         var area = box(corner.X, corner.Y, structure.Size.Width, structure.Size.Height);
         if (structure.Kind == StructureKind.Tower)
         {
-            ui.Sprites.Sheet($"units/{structure.Look}").Draw("idle", new Vector2(area.X + area.Width / 2f, area.Y + area.Height), area.Height, false, Canvas.Rgb(0xe8dcc0));
+            ui.Sprites.Sheet(StructureLook.PathOf(structure)).Draw("idle", new Vector2(area.X + area.Width / 2f, area.Y + area.Height), area.Height, false, Canvas.Rgb(0xe8dcc0));
             return;
         }
         var image = ui.Sprites.Image(StructureLook.PathOf(structure));
@@ -225,8 +225,9 @@ internal sealed class HumanMap(Desk desk, Ui ui)
         for (int i = 0; i < spots.Count; i++)
         {
             var foot = ToScreen(area, spots[i].Center + new Vector2(0f, 0.6f));
-            ui.Sprites.Sheet($"units/{seen[i].Look.Sheet}").DrawOutline("idle", foot, _scale * 1.35f, false, Paper, 2f);
-            ui.Sprites.Sheet($"units/{seen[i].Look.Sheet}").Draw("idle", foot, _scale * 1.35f);
+            var sheet = ui.Sprites.SheetOf(seen[i]);
+            sheet.DrawOutline("idle", foot, _scale * 1.35f, false, Paper, 2f);
+            sheet.Draw("idle", foot, _scale * 1.35f);
         }
     }
 

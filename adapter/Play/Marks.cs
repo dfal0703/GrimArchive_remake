@@ -223,7 +223,7 @@ internal sealed class Marks(Desk desk, Theme theme)
                 if (line.IsStuck)
                     Canvas.OutlinedText("출현 대기", new Vector2(at.X, bar.Y - 21f * Zoom), 18f * Zoom, Palette.Warning, Color.Black, TextAlign.Center);
                 else
-                    desk.Host.Sprites.Sheet($"units/{unit.Look.Sheet}").Draw("idle", new Vector2(bar.X - 15f * Zoom, bar.Y + 15f * Zoom), 40f * Zoom, mirrored: true);
+                    desk.Host.Sprites.SheetOf(unit).Draw("idle", new Vector2(bar.X - 15f * Zoom, bar.Y + 15f * Zoom), 40f * Zoom, mirrored: true);
                 break;
             case { Refinery: { Stored.Count: > 0 } refinery }:
                 DrawBar(bar, (float)refinery.Progress, Canvas.Rgb(0xb79cff));

@@ -111,7 +111,7 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
         Vector2[] offsets = [new(0f, 0f), new(-24f, 0f), new(24f, 0f)];
         for (int i = Math.Min(members.Count, 3) - 1; i >= 0; i--)
         {
-            var sheet = ui.Sprites.Sheet($"units/{members[i].Look.Sheet}");
+            var sheet = ui.Sprites.SheetOf(members[i]);
             var foot = at + offsets[i] + new Vector2(0f, 21f + 2f * MathF.Abs(MathF.Sin(ui.Time * 7f + i)));
             string pose = (int)(ui.Time * 3.5f + i) % 2 == 0 ? "walk1" : "walk2";
             sheet.DrawOutline(pose, foot, 54f, mirrored: true, Canvas.Rgb(0xe8b0a0), 1.5f);

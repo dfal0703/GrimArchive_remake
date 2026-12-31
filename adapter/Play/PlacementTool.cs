@@ -184,9 +184,8 @@ internal sealed class PlacementTool(Desk desk)
         }
         Canvas.Rect(DungeonView.Box(body), color.WithAlpha(0.14f));
         Canvas.Frame(DungeonView.Box(body), 0.05f, color.WithAlpha(0.85f));
-        var sheet = desk.Host.Sprites.Sheet($"units/{unit.Definition.Look.Sheet}");
-        float size = Figure.SheetSize * (float)unit.Definition.Look.Scale * unit.Definition.Size.Width;
-        sheet.DrawBlended("idle", new Vector2(body.Center.X, body.Bottom - 0.16f), size, facing is Facing.NorthEast or Facing.East or Facing.SouthEast, color.WithAlpha(0.4f), Color.White.WithAlpha(alpha));
+        desk.Host.Sprites.SheetOf(unit.Definition).DrawBlended(
+            "idle", new Vector2(body.Center.X, body.Bottom - 0.16f), UnitSprite.SizeOf(unit.Definition), UnitSprite.IsMirrored(facing), color.WithAlpha(0.4f), Color.White.WithAlpha(alpha));
         var step = Vector2.Normalize(facing.Step().ToVector());
         var side = new Vector2(-step.Y, step.X);
         var tip = body.Center + step * (Math.Max(body.Width, body.Height) / 2f + 0.34f);

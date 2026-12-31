@@ -123,7 +123,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         Canvas.Frame(DungeonView.Box(area), 0.05f, color.WithAlpha(0.8f));
         if (definition.Kind == StructureKind.Tower)
         {
-            var sheet = sprites.Sheet($"units/{definition.Look}");
+            var sheet = sprites.Sheet(StructureLook.PathOf(definition));
             var foot = new Vector2(area.Center.X, area.Bottom - 0.16f);
             sheet.DrawBlended("idle", foot, 1.9f, false, color.WithAlpha(0.5f), Color.White.WithAlpha(alpha));
             return;
