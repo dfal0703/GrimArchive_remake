@@ -34,6 +34,7 @@ internal static class Menus
             ("R", "지을 시설이나 바라볼 쪽 돌리기"),
             ("X", "고른 유닛 정지"),
             ("Esc", "닫기, 메뉴"),
+            ("F1", "디버그"),
             ("F11", "전체 화면"),
         ]),
     ];
@@ -92,7 +93,7 @@ internal static class Menus
     public static bool Keys(Ui ui)
     {
         ui.Cover("keys");
-        var area = Centered(1240f, 700f);
+        var area = Centered(1240f, 738f);
         var inner = ui.Window(area, "키 가이드");
         float width = (inner.Width - 40f) / 2f;
         for (int i = 0; i < Guide.Length; i++)

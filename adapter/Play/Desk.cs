@@ -29,6 +29,7 @@ internal enum WindowKind
     Codex,
     Humans,
     Works,
+    Debug,
 }
 
 /// <summary>플레이 화면의 여러 부분이 함께 보고 고치는 것. 게임에 시키는 일은 모두 여기를 거친다.</summary>
