@@ -32,8 +32,9 @@ public sealed class SpriteImage : IDisposable
     public void DrawFitted(Rectangle area, Color? color = null)
     {
         float scale = Math.Min(area.Width / Width, area.Height / Height);
-        var size = new Vector2(Width, Height) * scale;
-        Draw(new Rectangle(area.Center - size / 2f, size), color);
+        float width = Width * scale;
+        float height = Height * scale;
+        Draw(new Rectangle(area.X + (area.Width - width) / 2f, area.Y + (area.Height - height) / 2f, width, height), color);
     }
 
     /// <summary>가운데를 축으로 돌려서 그린다.</summary>

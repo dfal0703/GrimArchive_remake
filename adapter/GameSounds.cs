@@ -55,7 +55,6 @@ public static class GameSounds
     public const string Lose = "lose";
 
     // 화면
-    public const string Hover = "hover";
     public const string Select = "select";
     public const string Order = "order";
     public const string Open = "open";
@@ -153,7 +152,6 @@ public static class GameSounds
             new Tone(392, 370, 0.45f, 0.3f, Square: 0.4f), new Tone(311, 294, 0.45f, 0.3f, Square: 0.4f, Delay: 0.4f),
             new Tone(233, 110, 1.2f, 0.36f, Square: 0.4f, Delay: 0.8f));
 
-        bank.Add(Hover, new Tone(1200, 1240, 0.03f, 0.06f, Square: 0.2f));
         bank.Add(Select, new Tone(880, 900, 0.05f, 0.18f, Square: 0.3f), new Tone(1320, 1320, 0.08f, 0.12f, Delay: 0.03f));
         bank.Add(Order, new Tone(520, 520, 0.05f, 0.2f, Square: 0.4f), new Tone(700, 700, 0.09f, 0.2f, Square: 0.4f, Delay: 0.05f));
         bank.Add(Open, new Tone(500, 800, 0.1f, 0.16f, Square: 0.2f), new Tone(2600, 3600, 0.1f, 0.1f, Noise: 1f));

@@ -262,7 +262,7 @@ public sealed class PlayScene : Scene
             _placement.Leave();
     }
 
-    // 층
+    // 창과 표시
 
     private void RoomLabels()
     {

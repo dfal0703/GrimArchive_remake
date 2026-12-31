@@ -152,7 +152,7 @@ internal static class Icons
 
     // 상태
 
-    public static Color ColorOf(StatusKind kind) => Canvas.Rgb(kind switch
+    private static Color ColorOf(StatusKind kind) => Canvas.Rgb(kind switch
     {
         StatusKind.Stun or StatusKind.Stagger => 0xffe08au,
         StatusKind.Root or StatusKind.Caught => 0xff8a5au,

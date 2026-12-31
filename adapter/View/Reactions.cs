@@ -235,9 +235,9 @@ internal sealed class Reactions(
         {
             case StrikeResult.Hit:
                 target.Flinch(attacker?.Position);
-                float weight = struck.Critical || struck.Ambush ? look.Weight * 1.4f : look.Weight;
-                effects.Spark(target.Chest, push, struck.Skill.Nature == DamageNature.Magic ? look.Color : Canvas.Rgb(0xffe0b0), weight);
                 bool isBig = struck.Critical || struck.Ambush;
+                float weight = isBig ? look.Weight * 1.4f : look.Weight;
+                effects.Spark(target.Chest, push, struck.Skill.Nature == DamageNature.Magic ? look.Color : Canvas.Rgb(0xffe0b0), weight);
                 string note = struck.Ambush && target.Surprise() ? " 기습" : struck.Critical ? "!" : "";
                 effects.Text(
                     target.Head, $"{struck.Damage:0}{note}",

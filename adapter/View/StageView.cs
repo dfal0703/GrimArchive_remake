@@ -1,6 +1,5 @@
 using System.Numerics;
 using Grim.Core;
-using Grim.Core.Combat;
 using Grim.Core.Data;
 using Grim.Core.Units;
 using Grim.Core.World;
