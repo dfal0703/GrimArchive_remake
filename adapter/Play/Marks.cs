@@ -58,11 +58,11 @@ internal sealed class Marks(Desk desk, Theme theme)
             Canvas.Ring(to, 0.3f, 0.05f, color.WithAlpha(0.8f));
         }
         if (desk.Selection.Structure is { } structure)
-            Canvas.Frame(Grown(structure.Area, 0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(DungeonView.Box(structure.Area).Inset(-0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
         if (desk.Selection.Door is { } door)
-            Canvas.Frame(Grown(door.Area, 0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(DungeonView.Box(door.Area).Inset(-0.06f), 0.07f, Canvas.Rgb(0xfff0b0));
         if (desk.Selection.Item?.At is { } place)
-            Canvas.Frame(Grown(place.ToRect(), 0f), 0.06f, Canvas.Rgb(0xfff0b0));
+            Canvas.Frame(DungeonView.Box(place.ToRect()), 0.06f, Canvas.Rgb(0xfff0b0));
     }
 
     /// <summary>마우스가 가리키는 칸이나 시설의 테두리.</summary>
@@ -76,10 +76,8 @@ internal sealed class Marks(Desk desk, Theme theme)
             _ => isWalkable ? cell.ToRect() : null,
         };
         if (area is { } box)
-            Canvas.Frame(Grown(box, 0f), 0.04f, Color.White.WithAlpha(pointed is Structure or Door ? 0.55f : 0.22f));
+            Canvas.Frame(DungeonView.Box(box), 0.04f, Color.White.WithAlpha(pointed is Structure or Door ? 0.55f : 0.22f));
     }
-
-    private static Rectangle Grown(CellRect area, float by) => new(area.X - by, area.Y - by, area.Width + by * 2f, area.Height + by * 2f);
 
     // 위
 
@@ -151,7 +149,7 @@ internal sealed class Marks(Desk desk, Theme theme)
 
     private static void DrawBar(Rectangle bar, float ratio, Color color, float lagging = 0f)
     {
-        Canvas.Rect(bar.X - 2f, bar.Y - 2f, bar.Width + 4f, bar.Height + 4f, Canvas.Rgb(0x100c14));
+        Canvas.Rect(bar.Inset(-2f), Canvas.Rgb(0x100c14));
         Canvas.Rect(bar, Canvas.Rgb(0x34303c));
         if (lagging > ratio)
             Canvas.Rect(bar with { Width = bar.Width * Math.Clamp(lagging, 0f, 1f) }, Canvas.Rgb(0xf5e6c0));

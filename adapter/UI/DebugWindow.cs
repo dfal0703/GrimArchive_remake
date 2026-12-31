@@ -57,13 +57,12 @@ internal sealed class DebugWindow(Desk desk, Ui ui)
     {
         const float Head = 70f;
         ui.Label(new Rectangle(area.X, y, Head, RowHeight), name, 22f, Palette.Dim);
-        float width = (area.Width - Head - Gap * (buttons.Length - 1)) / buttons.Length;
+        var row = new Rectangle(area.X + Head, y, area.Width - Head, RowHeight);
         for (int i = 0; i < buttons.Length; i++)
         {
             var (action, text, note) = buttons[i];
             var refusal = Game.Debug.Check(action);
-            var button = new Rectangle(area.X + Head + (width + Gap) * i, y, width, RowHeight);
-            if (ui.Button(button, text, refusal is null, size: 22f, note: () => refusal is { } why ? note().Add(Words.Of(why), Palette.Danger) : note()))
+            if (ui.Button(row.Column(i, buttons.Length, Gap), text, refusal is null, size: 22f, note: () => refusal is { } why ? note().Add(Words.Of(why), Palette.Danger) : note()))
                 desk.Do(new DebugCommand(action));
         }
         y += RowHeight + Gap;
@@ -131,10 +130,9 @@ internal sealed class DebugWindow(Desk desk, Ui ui)
     private int? Choose(Rectangle row, string[] names)
     {
         int? picked = null;
-        float width = (row.Width - Gap * (names.Length - 1)) / names.Length;
         for (int i = 0; i < names.Length; i++)
         {
-            if (ui.Button(row with { X = row.X + (width + Gap) * i, Width = width }, names[i], size: 20f))
+            if (ui.Button(row.Column(i, names.Length, Gap), names[i], size: 20f))
                 picked = i;
         }
         return picked;

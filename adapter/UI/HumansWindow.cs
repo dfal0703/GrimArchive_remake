@@ -124,11 +124,11 @@ internal sealed class HumansWindow(Desk desk, Ui ui)
             (HumanInsight.WeakenRaid, $"최대 체력이 {tuning.WeakenRatio * 100.0:0}% 줄어든 채로 옵니다."),
             (HumanInsight.UnsettleRaid, "정신력이 크게 떨어진 채로 옵니다."),
         ];
-        float width = (area.Width - 32f - 2f * 16f) / 3f;
+        var cards = new Rectangle(area.X + 16f, area.Y + 104f, area.Width - 32f, 240f);
         for (int i = 0; i < ways.Length; i++)
         {
             var (way, effect) = ways[i];
-            var card = new Rectangle(area.X + 16f + i * (width + 16f), area.Y + 104f, width, 240f);
+            var card = cards.Column(i, ways.Length, 16f);
             bool isChosen = invasions.Disruption == way;
             ui.Frame(isChosen ? Slice.RowSelected : Slice.Row, card);
             ui.Label(new Rectangle(card.X, card.Y + 26f, card.Width, 34f), Words.Of(way), 28f, isChosen ? Palette.BronzeLight : Palette.Text, TextAlign.Center, bold: true);
@@ -175,7 +175,7 @@ internal sealed class Fieldbook(Desk desk, Ui ui)
         const float Head = 36f;
         var list = new Rectangle(area.X, area.Y, 330f, area.Height);
         ui.Frame(Slice.Inset, list);
-        var rows = new Rectangle(list.X + 8f, list.Y + 8f, list.Width - 16f, list.Height - 16f);
+        var rows = list.Inset(8f);
         float content = groups.Sum(g => Head + g.Entries.Count * Row);
         float y = ui.BeginScroll(rows, _list, content);
         foreach (var (name, entries) in groups)
@@ -219,8 +219,8 @@ internal sealed class Fieldbook(Desk desk, Ui ui)
         if (ui.IsDrawing)
         {
             Canvas.Rect(area, Canvas.Rgb(0x4a3826));
-            Canvas.Gradient(new Rectangle(area.X + 4f, area.Y + 4f, area.Width - 8f, area.Height - 8f), Canvas.Rgb(0xdccbA4), Canvas.Rgb(0xc4ae84));
-            Canvas.Frame(new Rectangle(area.X + 14f, area.Y + 14f, area.Width - 28f, area.Height - 28f), 1.5f, faint.WithAlpha(0.5f));
+            Canvas.Gradient(area.Inset(4f), Canvas.Rgb(0xdccbA4), Canvas.Rgb(0xc4ae84));
+            Canvas.Frame(area.Inset(14f), 1.5f, faint.WithAlpha(0.5f));
         }
         const float Size = 220f;
         Picture(subject, new Rectangle(area.X + 34f, area.Y + 34f, Size, Size));

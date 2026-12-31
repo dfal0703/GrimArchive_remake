@@ -76,12 +76,12 @@ internal static class Menus
     }
 
     /// <summary>되돌릴 수 없는 일을 하기 전에 묻는다. 고르기 전에는 null이다.</summary>
-    /// <param name="action">하겠다는 단추의 글</param>
-    public static bool? Confirm(Ui ui, string title, string text, string action)
+    /// <param name="action">하려는 일. 창의 제목이자, 하겠다는 단추의 글이다</param>
+    public static bool? Confirm(Ui ui, string action, string text)
     {
         ui.Cover("confirm");
         var area = Centered(620f, 272f);
-        var inner = ui.Window(area, title);
+        var inner = ui.Window(area, action);
         ui.Label(new Rectangle(inner.X, inner.Y + 34f, inner.Width, 40f), text, 26f, align: TextAlign.Center);
         float y = area.Y + area.Height - 92f;
         if (ui.Button(new Rectangle(area.X + 44f, y, 256f, 58f), action, size: 26f))
@@ -95,17 +95,16 @@ internal static class Menus
         ui.Cover("keys");
         var area = Centered(1240f, 738f);
         var inner = ui.Window(area, "키 가이드");
-        float width = (inner.Width - 40f) / 2f;
         for (int i = 0; i < Guide.Length; i++)
         {
             var (head, lines) = Guide[i];
-            float x = inner.X + i * (width + 40f);
-            ui.Label(new Rectangle(x, inner.Y + 4f, width, 34f), head, 25f, Palette.BronzeLight, bold: true);
-            float y = inner.Y + 48f;
+            var half = inner.Column(i, Guide.Length, 40f);
+            ui.Label(new Rectangle(half.X, half.Y + 4f, half.Width, 34f), head, 25f, Palette.BronzeLight, bold: true);
+            float y = half.Y + 48f;
             foreach (var (keys, use) in lines)
             {
-                ui.Label(new Rectangle(x, y, 186f, 34f), keys, 22f);
-                ui.Label(new Rectangle(x + 196f, y, width - 196f, 34f), use, 21f, Palette.Dim);
+                ui.Label(new Rectangle(half.X, y, 186f, 34f), keys, 22f);
+                ui.Label(new Rectangle(half.X + 196f, y, half.Width - 196f, 34f), use, 21f, Palette.Dim);
                 y += 37f;
             }
         }

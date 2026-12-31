@@ -24,7 +24,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         ui.Frame(Slice.Panel, Area);
         var (origin, scale) = Fit();
         // 누르거나 끌면 그 자리로 화면이 옮겨 간다. 부대는 움직이지 않는다.
-        if (ui.Dragging("minimap", new Rectangle(Area.X + 8f, Area.Y + 8f, Area.Width - 16f, Area.Height - 16f)))
+        if (ui.Dragging("minimap", Area.Inset(8f)))
             desk.Rig.JumpTo((ui.Mouse - origin) / scale);
         if (ui.IsDrawing)
             Draw(origin, scale);
@@ -34,8 +34,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
     private (Vector2 Origin, float Scale) Fit()
     {
         float scale = MathF.Min(Size / Floor.Area.Width, Size / Floor.Area.Height);
-        var center = new Vector2(Area.X + Area.Width / 2f, Area.Y + Area.Height / 2f);
-        return (center - Floor.Area.Center * scale, scale);
+        return (Area.Center - Floor.Area.Center * scale, scale);
     }
 
     private void Draw(Vector2 origin, float scale)

@@ -144,10 +144,7 @@ internal sealed class Ui(GameHost host)
         bool clicked = Clicked(area);
         if (IsDrawing)
         {
-            var center = new Vector2(area.X + area.Width / 2f, area.Y + area.Height / 2f);
-            var color = IsOver(area) ? Palette.Text : Palette.Dim;
-            Canvas.Line(center + new Vector2(-8f, -8f), center + new Vector2(8f, 8f), 4f, color);
-            Canvas.Line(center + new Vector2(8f, -8f), center + new Vector2(-8f, 8f), 4f, color);
+            Icons.Cross(area.Center, 8f, 4f, IsOver(area) ? Palette.Text : Palette.Dim);
         }
         if (clicked)
             host.Sounds.Play(GameSounds.Close);
@@ -172,7 +169,7 @@ internal sealed class Ui(GameHost host)
         {
             Theme.Draw(!enabled ? Slice.ButtonOff : active ? Slice.ButtonActive : over && host.Input.Left.Held ? Slice.ButtonPressed : over ? Slice.ButtonHover : Slice.Button, area);
             if (active && over)
-                Canvas.Rect(new Rectangle(area.X + 4f, area.Y + 4f, area.Width - 8f, area.Height - 8f), Color.White.WithAlpha(0.06f));
+                Canvas.Rect(area.Inset(4f), Color.White.WithAlpha(0.06f));
         }
         if (note is not null)
             Hint(area, note);

@@ -46,13 +46,13 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
             desk.Show(WindowKind.None);
 
         var categories = Enum.GetValues<ResearchCategory>();
-        float width = (inner.Width - 14f * (categories.Length - 1)) / categories.Length;
+        var trees = inner with { Height = inner.Height - 150f };
         for (int i = 0; i < categories.Length; i++)
-            Column(categories[i], new Rectangle(inner.X + (width + 14f) * i, inner.Y, width, inner.Height - 150f));
+            Tree(categories[i], trees.Column(i, categories.Length, 14f));
         Studios(new Rectangle(inner.X, inner.Y + inner.Height - 136f, inner.Width, 136f));
     }
 
-    private void Column(ResearchCategory category, Rectangle area)
+    private void Tree(ResearchCategory category, Rectangle area)
     {
         ui.Frame(Slice.Inset, area);
         ui.Label(new Rectangle(area.X, area.Y + 8f, area.Width, 30f), Words.Of(category), 24f, Palette.BronzeLight, TextAlign.Center, bold: true);
@@ -209,9 +209,8 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
             ui.Label(area, Game.Core.WasActivated ? "코어가 있는 방에 팝업 설계실을 지으면 연구할 수 있습니다." : "코어를 완전히 활성화하면 연구시설을 지을 수 있습니다.", 23f, Palette.Dim, TextAlign.Center);
             return;
         }
-        float width = (area.Width - 30f) / 2f;
         for (int i = 0; i < Math.Min(2, studios.Count); i++)
-            Studio(studios[i], i + 1, new Rectangle(area.X + 10f + (width + 10f) * i, area.Y + 10f, width, area.Height - 20f));
+            Studio(studios[i], i + 1, area.Inset(10f).Column(i, 2, 10f));
     }
 
     private void Studio(Structure studio, int number, Rectangle area)

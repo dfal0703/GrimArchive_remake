@@ -69,6 +69,13 @@ internal static class Icons
         Canvas.Circle(at, r * 0.3f, Palette.Ink);
     }
 
+    /// <summary>가위표</summary>
+    public static void Cross(Vector2 at, float r, float thickness, Color color)
+    {
+        Canvas.Line(at + new Vector2(-r, -r), at + new Vector2(r, r), thickness, color);
+        Canvas.Line(at + new Vector2(r, -r), at + new Vector2(-r, r), thickness, color);
+    }
+
     // 기술
 
     /// <summary>기술의 움직임을 본뜬 그림.</summary>
@@ -227,11 +234,6 @@ internal static class Icons
             ui.Sprites.Sheet(StructureLook.PathOf(structure)).Draw("idle", new Vector2(slot.X + slot.Width / 2f, slot.Y + slot.Height * 0.93f), slot.Height, false, color);
             return;
         }
-        var image = ui.Sprites.Image(StructureLook.PathOf(structure));
-        float room = Math.Min(slot.Width, slot.Height) * 0.84f;
-        float scale = Math.Min(room / image.Width, room / image.Height);
-        float width = image.Width * scale;
-        float height = image.Height * scale;
-        image.Draw(new Rectangle(slot.X + (slot.Width - width) / 2f, slot.Y + (slot.Height - height) / 2f, width, height), color);
+        ui.Sprites.Image(StructureLook.PathOf(structure)).DrawFitted(slot.Inset(slot.Width * 0.08f), color);
     }
 }

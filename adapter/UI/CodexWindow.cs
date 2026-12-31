@@ -46,7 +46,7 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
     {
         const float Row = 66f;
         ui.Frame(Slice.Inset, area);
-        var rows = new Rectangle(area.X + 8f, area.Y + 8f, area.Width - 16f, area.Height - 16f);
+        var rows = area.Inset(8f);
         float content = units.Count * Row;
         float y = ui.BeginScroll(rows, _list, content);
         foreach (var unit in units)
@@ -122,10 +122,9 @@ internal sealed class CodexWindow(Desk desk, Ui ui)
             ("마력", $"{stats.Magic:0}"), ("치명타", $"{stats.Critical:0}%"),
             ("마법 방어", $"{stats.MagicDefense:0}"), ("마나", $"{stats.Mana:0}"),
         ];
-        float half = (area.Width - 40f) / 2f;
         for (int i = 0; i < cells.Length; i++)
         {
-            var cell = new Rectangle(area.X + i % 2 * (half + 40f), area.Y + i / 2 * 34f, half, 30f);
+            var cell = new Rectangle(area.X, area.Y + i / 2 * 34f, area.Width, 30f).Column(i % 2, 2, 40f);
             ui.Label(cell, cells[i].Name, 22f, Palette.Dim);
             ui.Label(cell, cells[i].Value, 22f, Palette.Text, TextAlign.Right);
         }

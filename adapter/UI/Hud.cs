@@ -216,12 +216,12 @@ internal sealed class Hud(Desk desk, Ui ui, PlacementTool placement)
             if (ui.Press(button, active: isOn, note: () => new Note(name).Add(key, Palette.Dim)))
                 SetPace(speed);
             if (ui.IsDrawing)
-                Icons.Pace(new Vector2(button.X + Button / 2f, button.Y + button.Height / 2f), speed == 0 ? 13f : 10f, speed, Ui.InkOf(true, isOn));
+                Icons.Pace(button.Center, speed == 0 ? 13f : 10f, speed, Ui.InkOf(true, isOn));
         }
         var menu = new Rectangle(x, area.Y + 7f, Button, 44f);
         bool clicked = ui.Press(menu, note: () => new Note("메뉴").Add("Esc", Palette.Dim));
         if (ui.IsDrawing)
-            Icons.Gear(new Vector2(menu.X + Button / 2f, menu.Y + menu.Height / 2f), 13f, Palette.Text);
+            Icons.Gear(menu.Center, 13f, Palette.Text);
         return clicked;
     }
 
