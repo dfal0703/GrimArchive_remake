@@ -1,6 +1,7 @@
 using Grim.Core.Combat;
 using Grim.Core.Commands;
 using Grim.Core.Data;
+using Grim.Core.Humans;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -23,6 +24,10 @@ internal static class Words
         int whole = (int)Math.Ceiling(Math.Max(0.0, seconds));
         return $"{whole / 60}:{whole % 60:00}";
     }
+
+    /// <summary>다음 침공이 언제 오는지. 와 있는 침공이 끝나기 전에는 시간이 흐르지 않는다.</summary>
+    public static string WhenNext(Invasions invasions) =>
+        invasions.IsUnderWay ? $"지금 침공이 끝나고 {Clock(invasions.Countdown)} 뒤" : $"도착까지 {Clock(invasions.Countdown)}";
 
     // 거절
 

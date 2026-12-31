@@ -246,13 +246,12 @@ internal sealed class HumanBrain(Game game)
         unit.Intent = new Intent(IntentKind.Enter, null, mind.Slot);
         if (mind.Slot is { } slot && game.Movement.Go(unit, PathGoal.Exactly(slot), walk))
             return true;
-        // 맡은 자리를 빼앗겼으면 방 안 아무 데로나 들어간다.
+        // 맡은 자리가 없거나 빼앗겼으면 방 안 아무 데로나 들어간다. 문턱은 아직 방이 아니다.
         mind.Slot = null;
-        if (game.Movement.Go(unit, new PathGoal(room.Area, 0, 1, false), walk) && !game.Movement.IsAt(unit, new PathGoal(room.Area, 0, 1, false)))
+        var inside = new PathGoal(room.Area.Grow(-1), 0, 1, false);
+        if (game.Movement.Go(unit, inside, walk))
             return true;
-        if (Fight(unit, mind, null))
-            return true;
-        return Travel(unit, new PathGoal(room.Area, 0, 1, false), 1.0, dt);
+        return Fight(unit, mind, null) || Travel(unit, inside, 1.0, dt);
     }
 
     // 무리의 일

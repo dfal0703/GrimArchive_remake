@@ -27,7 +27,7 @@ public sealed class AutoPilot
     private const double GuardMargin = 0.9;
 
     /// <summary>다음 침공이 이만큼 남았으면 지키는 무리도 함께 쳐들어간다(초).</summary>
-    private const double LongQuiet = 50.0;
+    private const double LongQuiet = 40.0;
 
     /// <summary>다음 침공이 이만큼 남으면 지키는 무리는 첫 방으로 돌아온다(초).</summary>
     private const double ShortQuiet = 18.0;
@@ -78,7 +78,7 @@ public sealed class AutoPilot
         Study();
         AssignGuards();
         var raiders = Raiders().ToList();
-        double quiet = _game.Invasions.Countdown;
+        double quiet = _game.Invasions.IsUnderWay ? 0.0 : _game.Invasions.Countdown;
         if (raiders.Count > 0 || quiet < ShortQuiet)
             _guardsMarch = false;
         else if (quiet > LongQuiet)

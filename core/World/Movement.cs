@@ -549,7 +549,8 @@ public sealed class Movement
                     return -1.0;
             }
             else if ((rules.Within is not null && room != rules.Within && _standingIn?.Joins(room) != true)
-                || (unit.IsHuman && game.Territory.IsClosedToHumans(room)))
+                // 들어가지 않는 방이라도 떠밀려 들어갔으면 걸어 나올 수는 있어야 한다.
+                || (unit.IsHuman && room != unit.Room && game.Territory.IsClosedToHumans(room)))
             {
                 return -1.0;
             }
