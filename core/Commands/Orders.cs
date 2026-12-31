@@ -44,6 +44,8 @@ internal sealed class Orders(Game game)
             ? game.Laboratory.Cancel(definition)
             : Refusal.NotAvailable,
         DisruptCommand disrupt => game.Invasions.Disrupt(disrupt.Way),
+        DebugCommand debug => game.Debug.Do(debug.Action),
+        DebugStockCommand stock => game.Debug.SetStock(new Cost(stock.Energy, stock.Shards)),
         _ => throw new ArgumentOutOfRangeException(nameof(command)),
     };
 

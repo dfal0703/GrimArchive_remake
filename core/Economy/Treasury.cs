@@ -30,6 +30,10 @@ public sealed class Treasury(Cost initial)
         Stock = new(Stock.Energy - cost.Energy, Stock.Shards - cost.Shards);
     }
 
+    /// <summary>쓸 수 있는 양을 그만큼으로 맞춘다. 잡아 둔 것은 그대로 두어, 걸어 둔 일이 어긋나지 않는다.</summary>
+    internal void SetAvailable(Cost amount) =>
+        Stock = new(Held.Energy + Math.Max(0.0, amount.Energy), Held.Shards + Math.Max(0.0, amount.Shards));
+
     internal void Refund(Cost cost) => Stock = new(Stock.Energy + cost.Energy, Stock.Shards + cost.Shards);
 
     internal void Earn(Cost cost)

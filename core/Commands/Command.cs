@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Grim.Core.Dev;
 using Grim.Core.World;
 
 namespace Grim.Core.Commands;
@@ -38,6 +39,8 @@ public readonly record struct SiteId(bool IsDoor, int Id)
 [JsonDerivedType(typeof(ResearchCommand), "research")]
 [JsonDerivedType(typeof(CancelResearchCommand), "cancelResearch")]
 [JsonDerivedType(typeof(DisruptCommand), "disrupt")]
+[JsonDerivedType(typeof(DebugCommand), "debug")]
+[JsonDerivedType(typeof(DebugStockCommand), "debugStock")]
 public abstract record Command;
 
 /// <summary>고른 유닛들을 그 칸 둘레로 보낸다.</summary>
@@ -94,3 +97,9 @@ public sealed record CancelResearchCommand(string Research) : Command;
 
 /// <summary>연구해 둔 방법으로 다음 침공을 방해한다.</summary>
 public sealed record DisruptCommand(HumanInsight Way) : Command;
+
+/// <summary>디버그 메뉴에서 고른 일.</summary>
+public sealed record DebugCommand(DebugAction Action) : Command;
+
+/// <summary>디버그 메뉴에서 자원을 바꾼다. 걸어 둔 일에 묶인 것을 빼고 쓸 수 있는 양을 적는다.</summary>
+public sealed record DebugStockCommand(double Energy, double Shards) : Command;

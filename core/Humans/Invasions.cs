@@ -113,6 +113,20 @@ public sealed class Invasions
     /// <summary>코어의 잔해가 던전 밖으로 나갔다. 인류는 장치를 만들어 몇 번 뒤의 침공에 가져온다.</summary>
     internal void NoteShardTaken() => _occupyWave = Arrived + Plan.OccupyAfter;
 
+    /// <summary>와 있는 침공이 끝나기를 기다리지 않고 다음 침공을 곧바로 부른다.</summary>
+    internal void Hurry()
+    {
+        _raidedAt = double.NegativeInfinity;
+        Countdown = 0.0;
+    }
+
+    /// <summary>침공의 차례와 상관없이 점령 파티 하나를 계단 앞에 세워 바로 내려보낸다.</summary>
+    internal void SendOccupiers()
+    {
+        var party = _game.Expeditions.Send(_muster.Fixed(Plan.Occupiers) with { SkipsHall = true }, Arrived, line: 0);
+        _game.Expeditions.Launch(party, _game.Time, 1.0, _game.Tuning.Humans.Morale);
+    }
+
     /// <summary>그 방법으로 지금 방해할 수 없는 까닭.</summary>
     public Refusal? CheckDisrupt(HumanInsight way)
     {
