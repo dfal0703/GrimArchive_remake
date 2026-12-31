@@ -260,7 +260,7 @@ public class FightTests
             game.Step();
             if (game.TakeEvents().Any(e => e is CastStarted started && started.Cast.Caster == unit))
                 backed = 0;
-            bool isBacking = unit.Intent.Kind == IntentKind.KeepDistance;
+            bool isBacking = unit.Intent == Intent.KeepDistance;
             if (isBacking && !wasBacking)
             {
                 hasBacked = true;

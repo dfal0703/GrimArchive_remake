@@ -40,15 +40,14 @@ public sealed record Healed(Unit Target, double Amount) : GameEvent;
 public sealed record StatusApplied(Unit Target, StatusKind Kind) : GameEvent;
 
 /// <summary>겹이 깨졌다.</summary>
-public sealed record ShellBroken(Unit Target, int Left) : GameEvent;
+public sealed record ShellBroken(Unit Target) : GameEvent;
 
 public sealed record Shifted(Unit Unit, Vector2 From, StrikeResult? Cause) : GameEvent;
 
 public sealed record Spawned(Unit Unit) : GameEvent;
 
 /// <summary>계단을 건너 다른 층에 나타났다.</summary>
-/// <param name="From">건너기 전에 서 있던 자리</param>
-public sealed record Climbed(Unit Unit, Vector2 From) : GameEvent;
+public sealed record Climbed(Unit Unit) : GameEvent;
 
 /// <param name="Killer">쓰러뜨린 유닛. 함정이나 독이면 null이다</param>
 public sealed record Died(Unit Unit, Unit? Killer) : GameEvent;
@@ -106,8 +105,7 @@ public sealed record StructureBuilt(Structure Structure) : GameEvent;
 
 public sealed record StructureLost(Structure Structure, bool Dismantled) : GameEvent;
 
-/// <param name="Victim">밟은 유닛. 옆의 폭발에 이어 터졌으면 null이다</param>
-public sealed record TrapSprung(Structure Trap, Unit? Victim) : GameEvent;
+public sealed record TrapSprung(Structure Trap) : GameEvent;
 
 public sealed record RoomCleared(Room Room) : GameEvent;
 
@@ -118,14 +116,12 @@ public sealed record UnitUnlocked(UnitDefinition Unit) : GameEvent;
 public sealed record StructureUnlocked(StructureDefinition Structure) : GameEvent;
 
 /// <summary>만든 유닛이 시설에서 나왔다.</summary>
-public sealed record UnitProduced(Unit Unit, Structure From) : GameEvent;
+public sealed record UnitProduced(Unit Unit) : GameEvent;
 
 public sealed record ResourceGained(Vector2 At, Cost Amount) : GameEvent;
 
-public sealed record ItemMoved(Item Item, Unit By, bool PickedUp) : GameEvent;
-
 /// <summary>길을 막던 시체가 짓밟혀 사라졌다.</summary>
-public sealed record ItemRuined(Item Item, Cell At, Unit By) : GameEvent;
+public sealed record ItemRuined(Cell At) : GameEvent;
 
 public sealed record ResearchFinished(ResearchDefinition Research) : GameEvent;
 
@@ -137,12 +133,6 @@ public sealed record InvasionArrived(int Number, IReadOnlyList<Party> Parties) :
 
 /// <summary>침공해 온 파티들이 모두 쓰러지거나 떠나, 다음 침공까지의 시간이 흐르기 시작했다.</summary>
 public sealed record InvasionEnded(int Number) : GameEvent;
-
-/// <summary>파티의 마지막 사람까지 죽거나 던전을 나갔다.</summary>
-public sealed record PartyGone(Party Party) : GameEvent;
-
-/// <summary>살아 나간 사람의 말로 인류가 새로 알게 되었다.</summary>
-public sealed record ReportDelivered(Unit Survivor, Party Party) : GameEvent;
 
 public enum CoreChange
 {

@@ -112,7 +112,7 @@ internal sealed class MonsterBrain(Game game)
         }
         if (best is not { } hideout)
             return false;
-        unit.Intent = new Intent(IntentKind.TakeCover, null, hideout);
+        unit.Intent = Intent.TakeCover;
         return game.Movement.Go(unit, PathGoal.Exactly(hideout), new Movement.Rules(unit.Room));
 
         bool IsHidden(CellRect body) => !shooters.Any(s => game.Dungeon.HasSight(s, body));
@@ -123,7 +123,7 @@ internal sealed class MonsterBrain(Game game)
     {
         if (game.Senses.Listen(unit, stays: IsShotFromOutside(unit)))
             return;
-        unit.Intent = new Intent(IntentKind.Alert);
+        unit.Intent = Intent.Alert;
         Glance(unit, 1.6);
     }
 
@@ -152,7 +152,7 @@ internal sealed class MonsterBrain(Game game)
             return true;
         unit.Target = null;
         unit.Alert = 0.0;
-        unit.Intent = new Intent(IntentKind.Move, null, move.Cell);
+        unit.Intent = Intent.Move;
         var goal = PathGoal.Exactly(move.Cell);
         if (game.Movement.CanReach(unit, goal, default) && game.Movement.Go(unit, goal))
         {
@@ -241,7 +241,7 @@ internal sealed class MonsterBrain(Game game)
             Settle(unit, new Post(unit.Walk.IsStepping ? unit.Walk.Next : unit.At, unit.Facing));
             return false;
         }
-        unit.Intent = new Intent(IntentKind.Breach, null, door.Area.Corner);
+        unit.Intent = Intent.Breach;
         game.Demolition.Assault(unit, door, null, 1.0, dt);
         return true;
     }
@@ -253,7 +253,7 @@ internal sealed class MonsterBrain(Game game)
             FinishWork(unit);
             return false;
         }
-        unit.Intent = new Intent(IntentKind.Build, null, build.Site.Area.Corner);
+        unit.Intent = Intent.Build;
         if (unit.Body.GapTo(build.Site.Area) == 1 && !unit.Walk.IsStepping)
         {
             game.Movement.Stop(unit);
@@ -279,7 +279,7 @@ internal sealed class MonsterBrain(Game game)
             FinishWork(unit);
             return false;
         }
-        unit.Intent = new Intent(IntentKind.Work, null, structure.Area.Corner);
+        unit.Intent = Intent.Work;
         if (unit.Body.GapTo(structure.Area) > 1 || unit.Walk.IsStepping)
         {
             game.Movement.GoBeside(unit, structure.Area);
@@ -295,7 +295,7 @@ internal sealed class MonsterBrain(Game game)
 
     private void WorkInside(Unit unit, Structure place)
     {
-        unit.Intent = new Intent(IntentKind.Work, null, place.Area.Corner);
+        unit.Intent = Intent.Work;
         bool isOver = unit.Order is not WorkOrder order || order.Structure != place
             || (place.Definition.Kind == StructureKind.Research && place.Queue.Count == 0);
         if (!isOver && !IsSuspended(unit, place))
@@ -345,7 +345,7 @@ internal sealed class MonsterBrain(Game game)
             return true;
         }
         item.ClaimedBy = unit;
-        unit.Intent = new Intent(IntentKind.Collect, null, at);
+        unit.Intent = Intent.Collect;
         var area = new CellRect(at.X, at.Y, 1, 1);
         if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
         {
@@ -389,7 +389,7 @@ internal sealed class MonsterBrain(Game game)
         .FirstOrDefault(i => game.Movement.CanReach(unit, PathGoal.Within(new CellRect(i.At!.Value.X, i.At.Value.Y, 1, 1), 1), default));
 
     /// <summary>그 시체를 받아 줄 정제 시설. 이미 오고 있는 시체의 자리는 비워 둔다.</summary>
-    internal Structure? FreeRefinery(Item corpse)
+    private Structure? FreeRefinery(Item corpse)
     {
         foreach (var structure in game.Dungeon.Structures)
         {
@@ -424,7 +424,7 @@ internal sealed class MonsterBrain(Game game)
             FinishWork(unit);
             return false;
         }
-        unit.Intent = new Intent(IntentKind.Carry, null, area.Corner);
+        unit.Intent = Intent.Carry;
         if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
         {
             game.Movement.GoBeside(unit, area);
@@ -436,7 +436,6 @@ internal sealed class MonsterBrain(Game game)
         if (refinery is not null)
         {
             refinery.Refinery!.Bodies.Add(item);
-            game.Emit(new ItemMoved(item, unit, PickedUp: false));
             return true;
         }
         game.ReturnRelic(item, unit);
@@ -460,13 +459,13 @@ internal sealed class MonsterBrain(Game game)
             unit.Home = home with { Cell = unit.At };
             return false;
         }
-        unit.Intent = new Intent(IntentKind.Return, null, home.Cell);
+        unit.Intent = Intent.Return;
         return game.Movement.Go(unit, PathGoal.Exactly(home.Cell));
     }
 
     private void Idle(Unit unit)
     {
-        unit.Intent = unit.Home is null ? Intent.Idle : new Intent(IntentKind.Guard);
+        unit.Intent = unit.Home is null ? Intent.Idle : Intent.Guard;
         if (unit.Walk.IsMoving)
             return;
         if (unit.Home is { } home && unit.At == home.Cell && unit.Side == Side.Dungeon)

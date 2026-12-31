@@ -16,6 +16,9 @@ public sealed class Fighting
     /// <summary>날아가던 것이 벽 모서리를 이만큼까지 파고들어도 스친 것으로 본다(칸). 움직이는 상대를 따라가느라 길이 휠 수 있다.</summary>
     private const float Graze = 0.15f;
 
+    /// <summary>공격을 피하려고 비켜서는 거리(칸).</summary>
+    private const double DodgeDistance = 1.0;
+
     private const double EvadeSeconds = 0.18;
     private const double PushSeconds = 0.22;
 
@@ -23,7 +26,6 @@ public sealed class Fighting
 
     private readonly Game _game;
     private readonly List<Projectile> _projectiles = [];
-    private int _nextProjectile;
 
     internal Fighting(Game game) => _game = game;
 
@@ -37,7 +39,7 @@ public sealed class Fighting
     }
 
     /// <summary>기술을 쓰기 시작한다. 사거리와 조건은 부르는 쪽에서 확인했다.</summary>
-    internal Cast Begin(Unit unit, int slot, Unit? target)
+    internal void Begin(Unit unit, int slot, Unit? target)
     {
         var skill = unit.Definition.Skills[slot];
         unit.Walk.Halt();
@@ -54,7 +56,6 @@ public sealed class Fighting
         NoteFight(unit, target);
         NoticeThreat(cast);
         _game.Emit(new CastStarted(cast));
-        return cast;
     }
 
     /// <summary>기술이 닿을 칸들.</summary>
@@ -258,7 +259,7 @@ public sealed class Fighting
 
         if (skill.Projectile)
         {
-            _projectiles.Add(new Projectile(_nextProjectile++, cast, cast.Target!, unit.Position, spot!.Value));
+            _projectiles.Add(new Projectile(cast, cast.Target!, unit.Position, spot!.Value));
             return;
         }
 
@@ -298,9 +299,6 @@ public sealed class Fighting
                 break;
             case SkillMotion.PassThrough when cast.Target is { } through:
                 PassThrough(unit, through, skill.MotionCells);
-                break;
-            case SkillMotion.FlankRush when cast.Target is { } beside:
-                PassThrough(unit, beside, skill.MotionCells);
                 break;
             case SkillMotion.Swap when cast.Target is { } ally:
                 Swap(unit, ally);
@@ -420,7 +418,7 @@ public sealed class Fighting
         var attacker = cast.Caster;
         double? morale = target.IsHuman ? target.Morale : null;
         double bonus = target.IsHuman ? Morale.DefenseBonus(StageOf(target)) : 0.0;
-        var (escape, needed) = SafeCell(cast, target);
+        var escape = SafeCell(cast, target);
         double reach = CombatMath.EvadeReach(target.Stats, leeway);
 
         var options = new List<Defense>(4);
@@ -429,7 +427,7 @@ public sealed class Fighting
         {
             bool possible = defense switch
             {
-                Defense.Evade => escape is not null && target.CanMove && !target.Walk.IsStepping && reach >= needed,
+                Defense.Evade => escape is not null && target.CanMove && !target.Walk.IsStepping && reach >= DodgeDistance,
                 Defense.Blink => escape is not null && target.CanMove && !target.Walk.IsStepping
                     && target.Stats.Arcana >= CombatMath.BlinkArcana && target.Mana >= target.Stats.MaxMana * CombatMath.BlinkManaRatio
                     && target.Stats.MaxMana > 0.0,
@@ -453,7 +451,7 @@ public sealed class Fighting
                 return StrikeResult.Guarded;
 
             case Defense.Evade:
-                if (_game.Dice.Chance(CombatMath.EvadeChance(score, strength, reach - needed, bonus)))
+                if (_game.Dice.Chance(CombatMath.EvadeChance(score, strength, reach - DodgeDistance, bonus)))
                 {
                     Shift(target, escape!.Value, EvadeSeconds, StrikeResult.Evaded);
                     return StrikeResult.Evaded;
@@ -482,7 +480,7 @@ public sealed class Fighting
     }
 
     /// <summary>공격 범위 밖의 가까운 빈 칸. 때린 쪽에서 멀어지는 칸을 먼저 고른다.</summary>
-    private (Cell? Cell, double Distance) SafeCell(Cast cast, Unit target)
+    private Cell? SafeCell(Cast cast, Unit target)
     {
         Cell? best = null;
         double bestScore = double.MaxValue;
@@ -498,7 +496,7 @@ public sealed class Fighting
             if (score < bestScore)
                 (best, bestScore) = (cell, score);
         }
-        return (best, 1.0);
+        return best;
     }
 
     /// <summary>맞는 쪽의 상태와 특성에 따라 받는 피해가 달라지는 배율.</summary>
@@ -567,7 +565,7 @@ public sealed class Fighting
             // 겹이 깨지면 넘친 피해는 사라지고, 안에 있던 다음 겹이 온전한 몸으로 나온다.
             target.Shells--;
             target.Health = target.Base.MaxHealth;
-            _game.Emit(new ShellBroken(target, target.Shells));
+            _game.Emit(new ShellBroken(target));
             return;
         }
         if (damage >= target.Health && !target.HasPlayedDead && target.Definition.Trait(TraitKind.PlayDead) is { } trick)
@@ -596,7 +594,7 @@ public sealed class Fighting
         return !target.IsAlive;
     }
 
-    internal void Heal(Unit target, double amount, Unit? healer)
+    private void Heal(Unit target, double amount, Unit? healer)
     {
         if (!target.IsAlive)
             return;

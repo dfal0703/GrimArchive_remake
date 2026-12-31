@@ -18,10 +18,10 @@ public static class CombatMath
 {
     public const double AmbushScale = 1.5;
     public const double CriticalScale = 1.5;
-    public const double MaxHaste = 50.0;
     public const double BlinkArcana = 80.0;
     public const double BlinkManaRatio = 0.30;
     public const double StaggerSeconds = 1.0;
+    private const double MaxHaste = 50.0;
 
     /// <summary>피해를 주기까지의 준비 시간(초). 2.6</summary>
     public static double Windup(SkillDefinition skill, UnitStats stats, double moraleScale = 1.0)
@@ -139,11 +139,10 @@ public static class CombatMath
         _ => 0.0,
     };
 
-    /// <summary>처치할 수 있으면 더하고, 다가가야 하면 빼고, 마나를 많이 쓰면 뺀다. 2.3</summary>
-    public static double SkillPriority(
-        SkillDefinition skill, bool kills, int extraSteps, double maxMana, double typeBonus) =>
-        skill.Priority + typeBonus + (kills ? 20.0 : 0.0) + (10.0 - 5.0 * extraSteps)
-        - skill.Mana / Math.Max(maxMana, 1.0) * 10.0;
+    /// <summary>처치할 수 있으면 더하고, 마나를 많이 쓰면 뺀다. 2.3</summary>
+    /// <remarks>문서는 다가가야 하는 칸마다 5점을 빼지만, 선 자리에서 쓸 수 있는 기술만 견주므로 그 차이는 생기지 않는다.</remarks>
+    public static double SkillPriority(SkillDefinition skill, bool kills, double maxMana, double typeBonus) =>
+        skill.Priority + typeBonus + (kills ? 20.0 : 0.0) - skill.Mana / Math.Max(maxMana, 1.0) * 10.0;
 
     /// <summary>한 명을 노리는 기술의 보정. 남은 체력을 많이 깎을수록 크다. 2.3</summary>
     public static double SingleBonus(double expectedDamage, double targetHealth) =>

@@ -129,7 +129,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
         var side = new Rectangle(top.X + 104f, top.Y, top.Width - 104f, 26f);
         string role = isOpen ? $"{Words.Of(unit.Side)} · {Words.Of(unit.Definition.Role)}" : Words.Of(unit.Side);
         ui.Label(side, unit.Summoner is null ? role : $"{role} · 소환", 20f, Palette.Dim);
-        ui.Label(side with { Y = top.Y + 30f }, unit.Side == Side.Dungeon ? Words.Of(unit.Intent.Kind) : unit.Room.Name, 23f);
+        ui.Label(side with { Y = top.Y + 30f }, unit.Side == Side.Dungeon ? Words.Of(unit.Intent) : unit.Room.Name, 23f);
         ui.Label(side with { Y = top.Y + 60f }, unit.Side == Side.Dungeon ? unit.Room.Name : "", 20f, Palette.Dim);
 
         Gauge(unit.Health, unit.Base.MaxHealth, Slice.BarRed, isOpen ? null : Words.Percent(unit.HealthRatio));
@@ -273,7 +273,7 @@ internal sealed class SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
             var box = new Rectangle(grid.X + i % Columns * (Slot + 9f), grid.Y + i / Columns * (Slot + 14f), Slot, Slot);
             Icons.Portrait(ui, unit.Definition, box);
             ui.Bar(new Rectangle(box.X, box.Y + Slot, Slot, 9f), (float)unit.HealthRatio, Slice.BarRed);
-            ui.Hint(box, () => new Note(unit.Name).Add($"체력 {Words.Whole(unit.Health)} / {Words.Whole(unit.Base.MaxHealth)}").Add(Words.Of(unit.Intent.Kind), Palette.Dim));
+            ui.Hint(box, () => new Note(unit.Name).Add($"체력 {Words.Whole(unit.Health)} / {Words.Whole(unit.Base.MaxHealth)}").Add(Words.Of(unit.Intent), Palette.Dim));
             if (ui.Clicked(box))
             {
                 if (desk.Host.Input.Shift)

@@ -54,7 +54,7 @@ public sealed class Senses
     public static double RecognitionRange(double sense) => 4.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);
 
     /// <summary>말이 전해지는 거리(칸).</summary>
-    public static double TalkRange(double leadership) => Math.Min(7.0, 3.0 + Math.Floor(leadership / 25.0));
+    private static double TalkRange(double leadership) => Math.Min(7.0, 3.0 + Math.Floor(leadership / 25.0));
 
     /// <summary>눈에 들어오는 부채꼴의 절반 각도.</summary>
     private const float HalfView = MathF.PI / 3f;
@@ -188,7 +188,7 @@ public sealed class Senses
     {
         if (unit.Awareness.Heard is not { } heard)
             return _game.Time < unit.ListensUntil;
-        unit.Intent = new Intent(IntentKind.Listen, null, heard.Cell);
+        unit.Intent = Intent.Listen;
         // 발소리는 어느 쪽인지만 알려 준다.
         if (!stays && heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
         {

@@ -81,7 +81,7 @@ public sealed class Tactics
             || ChooseAttack(unit, target) is not (>= 0 and int slot))
             return false;
         unit.Target = target;
-        unit.Intent = new Intent(IntentKind.Fight, target);
+        unit.Intent = Intent.Fight;
         _game.Fighting.Begin(unit, slot, target);
         return true;
     }
@@ -276,7 +276,7 @@ public sealed class Tactics
         int slot = ChooseAttack(unit, target);
         if (slot >= 0)
         {
-            unit.Intent = new Intent(IntentKind.Fight, target);
+            unit.Intent = Intent.Fight;
             _game.Fighting.Begin(unit, slot, target);
             return;
         }
@@ -286,14 +286,14 @@ public sealed class Tactics
         {
             if (PreferredRange(unit) > 1 && KeepDistance(unit, target, within))
                 return;
-            unit.Intent = new Intent(IntentKind.Fight, target);
+            unit.Intent = Intent.Fight;
             _game.Movement.Stop(unit);
             if (!unit.Walk.IsStepping)
                 unit.Facing = Facings.Of(target.Position - unit.Position) ?? unit.Facing;
             return;
         }
 
-        unit.Intent = new Intent(IntentKind.Chase, target, target.At);
+        unit.Intent = Intent.Chase;
         var goal = StanceAgainst(unit, target.Body);
         var rules = new Movement.Rules(within, Quarry: forced ? null : target);
         // 다른 적들이 길을 메우고 있으면 그 앞까지라도 간다.
@@ -330,7 +330,7 @@ public sealed class Tactics
         if (unit.Obstacle is not { } cell)
             return false;
         _game.Movement.Stop(unit);
-        unit.Intent = new Intent(IntentKind.Demolish, target, cell);
+        unit.Intent = Intent.Demolish;
         if (_game.Dungeon.ItemAt(cell) is { } corpse)
             _game.Demolition.Trample(unit, corpse, Game.ThinkInterval);
         else if (_game.Dungeon.StructureAt(cell) is { } wall)
@@ -378,7 +378,7 @@ public sealed class Tactics
     {
         if (!unit.Awareness.Enemies.TryGetValue(target, out var sighting))
             return;
-        unit.Intent = new Intent(IntentKind.Search, target, sighting.Cell);
+        unit.Intent = Intent.Search;
         var goal = new PathGoal(new CellRect(sighting.Cell, target.Definition.Size), 0, PreferredRange(unit), Opening.Sight);
         unit.Facing = unit.Walk.IsMoving ? unit.Facing : Facings.Of(sighting.Cell.Center - unit.Position) ?? unit.Facing;
         if (_game.Movement.IsAt(unit, goal) && _game.Time - sighting.Time > 1.0)
@@ -434,7 +434,7 @@ public sealed class Tactics
             SkillKind.Breakthrough => CombatMath.BreakthroughBonus(gap, IsStraight(unit, target)),
             _ => 0.0,
         };
-        return CombatMath.SkillPriority(skill, knowsHealth && expected >= target.Health, 0, unit.Stats.MaxMana, bonus);
+        return CombatMath.SkillPriority(skill, knowsHealth && expected >= target.Health, unit.Stats.MaxMana, bonus);
     }
 
     private double AreaBonus(Unit unit, SkillDefinition skill, Unit target)
@@ -506,14 +506,14 @@ public sealed class Tactics
                 continue;
             if (_game.Fighting.IsReady(unit, slot) && _game.Dungeon.Reaches(unit.Body, ally.Body, skill.Range))
             {
-                unit.Intent = new Intent(IntentKind.Support, ally);
+                unit.Intent = Intent.Support;
                 _game.Fighting.Begin(unit, slot, ally);
                 return true;
             }
             bool isHealer = unit.Definition.Role is UnitRole.MeleeSupport or UnitRole.RangedSupport;
             if (!isHealer || unit.Cooldowns[slot] > 1.0 || unit.Recovery > 0.0 || _game.Dungeon.Reaches(unit.Body, ally.Body, skill.Range))
                 continue;
-            unit.Intent = new Intent(IntentKind.Support, ally, ally.At);
+            unit.Intent = Intent.Support;
             double haste = 1.0 + (unit.Definition.Trait(TraitKind.EmergencyDispatch)?.Value ?? 0.0);
             return _game.Movement.Go(unit, PathGoal.Within(ally.Body, skill.Range), new Movement.Rules(within), haste);
         }
@@ -549,7 +549,7 @@ public sealed class Tactics
     }
 
     /// <summary>누군가 그 유닛을 노리고 때리는 중인지.</summary>
-    public bool IsThreatened(Unit unit)
+    private bool IsThreatened(Unit unit)
     {
         foreach (var enemy in _game.Units)
         {
@@ -566,7 +566,7 @@ public sealed class Tactics
     // 어디에 설까
 
     /// <summary>평소에 서서 싸우는 거리(칸).</summary>
-    public static int PreferredRange(Unit unit)
+    private static int PreferredRange(Unit unit)
     {
         int basic = unit.Definition.Basic.Range;
         if (basic > 1 || !unit.Definition.IsRanged)
@@ -586,7 +586,7 @@ public sealed class Tactics
     /// </summary>
     private bool KeepDistance(Unit unit, Unit target, Room? within)
     {
-        if (unit.Intent.Kind == IntentKind.KeepDistance && unit.Walk.IsMoving)
+        if (unit.Intent == Intent.KeepDistance && unit.Walk.IsMoving)
             return true;
         if (!unit.CanMove || unit.Walk.IsStepping || unit.Definition.Boss || unit.HasBackedOff || unit.Cooldowns[0] < 0.5 || !HasEnemyBeside(unit))
             return false;
@@ -605,7 +605,7 @@ public sealed class Tactics
         }
         if (best is not { } cell)
             return false;
-        unit.Intent = new Intent(IntentKind.KeepDistance, target, cell);
+        unit.Intent = Intent.KeepDistance;
         return unit.HasBackedOff = _game.Movement.Go(unit, PathGoal.Exactly(cell), new Movement.Rules(room));
     }
 
@@ -623,7 +623,7 @@ public sealed class Tactics
         return threat;
     }
 
-    public bool HasEnemyBeside(Unit unit) => EnemiesBeside(unit, unit.Body) > 0;
+    private bool HasEnemyBeside(Unit unit) => EnemiesBeside(unit, unit.Body) > 0;
 
     /// <summary>그 자리에 서면 곁에 있을, 아는 적의 수.</summary>
     private int EnemiesBeside(Unit unit, CellRect body)

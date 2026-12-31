@@ -28,8 +28,6 @@ public sealed class Awareness
 
     public bool Sees(Unit enemy) => _enemies.TryGetValue(enemy, out var sighting) && sighting.InSight;
 
-    public bool Knows(Unit enemy) => _enemies.ContainsKey(enemy);
-
     /// <summary>적을 보거나 전해 들었다. 처음 안 것이면 참을 돌려준다.</summary>
     internal bool Note(Unit enemy, Cell cell, double time, bool inSight)
     {

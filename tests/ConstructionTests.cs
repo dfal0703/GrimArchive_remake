@@ -202,7 +202,7 @@ public class ConstructionTests
         // 혼자서는 체력 300을 초당 20으로 깎는다.
         game.Run(10.0);
         Assert.True(door.IsShut);
-        Assert.Equal(IntentKind.Breach, unit.Intent.Kind);
+        Assert.Equal(Intent.Breach, unit.Intent);
         Assert.True(game.RunUntil(() => !door.IsStanding, 10.0));
         Assert.Equal(Side.Wild, door.Owner);
         game.Run(0.5);

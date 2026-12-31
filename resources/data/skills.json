@@ -344,7 +344,7 @@
   },
   {
     "id": "scimitar_rush", "name": "측면 돌파", "description": "두 배로 빠르게 달리며 옆에 있는 적을 벤다.",
-    "kind": "breakthrough", "aim": "enemy", "windup": 200, "cooldown": 9, "range": 2, "motion": "flankRush", "motionCells": 2, "priority": 70,
+    "kind": "breakthrough", "aim": "enemy", "windup": 200, "cooldown": 9, "range": 2, "motion": "passThrough", "motionCells": 2, "priority": 70,
     "effects": [ { "type": "damage", "power": 0.8, "hits": 2 } ]
   }
 ]

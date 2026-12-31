@@ -1,4 +1,3 @@
-using Grim.Core.Geometry;
 using Raylib_cs;
 
 namespace Grim.Adapter.View;

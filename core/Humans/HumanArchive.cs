@@ -52,9 +52,7 @@ public sealed class Briefing(
     /// <summary>그 방에서 보고된 몬스터.</summary>
     public IReadOnlyList<UnitDefinition> MonstersIn(Room room) => monsters.GetValueOrDefault(room.Index) ?? [];
 
-    public double UnderstandingOf(string subject) => understanding.GetValueOrDefault(subject);
-
-    public bool Knows(UnitDefinition unit, Insight insight) => UnderstandingOf(unit.Id) >= (double)insight;
+    public bool Knows(UnitDefinition unit, Insight insight) => understanding.GetValueOrDefault(unit.Id) >= (double)insight;
 
     public double DangerOf(UnitDefinition unit) => Math.Max(3.0, unit.Danger + danger.GetValueOrDefault(unit.Id));
 }

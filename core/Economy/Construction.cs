@@ -148,7 +148,7 @@ public sealed class Construction
     }
 
     /// <summary>양쪽으로 절반씩 넓힌 문의 자리. 옆이 방 밖이면 넓힐 수 없어 null이다.</summary>
-    public CellRect? WidenedArea(Door door)
+    private CellRect? WidenedArea(Door door)
     {
         int width = Math.Max(door.Area.Width, door.Area.Height);
         if (width >= 4)

@@ -96,7 +96,8 @@ public sealed class Expeditions
             if (!party.IsActive)
             {
                 _parties.RemoveAt(i--);
-                Close(party);
+                if (party.Survivors == 0)
+                    _game.Archive.NoteWipe(Tuning.WipeDanger);
             }
         }
     }
@@ -196,7 +197,6 @@ public sealed class Expeditions
             party.HasReported = true;
             Reward(party);
         }
-        _game.Emit(new ReportDelivered(unit, party));
         _game.Vanish(unit);
     }
 
@@ -241,13 +241,6 @@ public sealed class Expeditions
             foreach (var (kind, count) in party.Slain)
                 _game.Archive.Learn(kind.Id, MissionMath.HuntLesson(before) * count / all);
         }
-    }
-
-    private void Close(Party party)
-    {
-        if (party.Survivors == 0)
-            _game.Archive.NoteWipe(Tuning.WipeDanger);
-        _game.Emit(new PartyGone(party));
     }
 
     // 쓰러지고 달아나기

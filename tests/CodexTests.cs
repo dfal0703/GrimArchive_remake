@@ -235,12 +235,12 @@ public class CodexTests
         var game = Stage.Empty();
         var (ours, squire) = Face(game);
         var toy = game.Spawn(game.Data.Unit("tumbler"), Side.Dungeon, new Cell(12, 44), Facing.South, summoner: ours).Freeze();
-        var tower = game.Dungeon.Structures.First(s => s.Turret is not null);
+        var tower = game.Dungeon.Structures.First(s => s.Turret is not null).Turret!;
         var chronicle = new Chronicle();
         chronicle.Observe(
         [
-            new Died(ours, squire), new Died(toy, squire), new Died(tower.Turret!, squire), new Died(squire, ours),
-            new Vanished(squire, squire.Position), new Vanished(toy, toy.Position), new UnitProduced(ours, tower),
+            new Died(ours, squire), new Died(toy, squire), new Died(tower, squire), new Died(squire, ours),
+            new Vanished(squire, squire.Position), new Vanished(toy, toy.Position), new UnitProduced(ours),
         ]);
         Assert.Equal((1, 1, 1, 1), (chronicle.Slain, chronicle.Escaped, chronicle.Produced, chronicle.Lost));
     }

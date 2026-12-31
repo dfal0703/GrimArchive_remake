@@ -340,7 +340,7 @@ public sealed class Game
 
     /// <summary>할 일 없이 서 있어 길을 비켜 줄 수 있는지.</summary>
     internal bool IsIdle(Unit unit) => unit is { Target: null, Cast: null } && !unit.Walk.IsMoving
-        && unit.Intent.Kind is IntentKind.Idle or IntentKind.Guard or IntentKind.Alert or IntentKind.Listen or IntentKind.Rest or IntentKind.Rally;
+        && unit.Intent is Intent.Idle or Intent.Guard or Intent.Alert or Intent.Listen or Intent.Rest or Intent.Rally;
 
     /// <summary>한 걸음을 마쳤거나, 밀리거나 뛰어 새 칸에 섰다.</summary>
     internal void OnArrived(Unit unit)
@@ -550,10 +550,10 @@ public sealed class Game
     }
 
     /// <summary>들고 있던 것을 가까운 칸에 모두 내려놓는다. 놓을 자리가 없으면 계속 들고 있는다.</summary>
-    internal bool PutDownLoad(Unit unit)
+    internal void PutDownLoad(Unit unit)
     {
         if (unit.Load.Count == 0)
-            return true;
+            return;
         var (near, room) = FootOf(unit, unit.At);
         for (int i = unit.Load.Count - 1; i >= 0; i--)
         {
@@ -561,10 +561,8 @@ public sealed class Game
             if (!Drop(item, near, room))
                 break;
             unit.Load.RemoveAt(i);
-            Emit(new ItemMoved(item, unit, PickedUp: false));
         }
         Refresh(unit);
-        return unit.Load.Count == 0;
     }
 
     internal void PickUp(Unit unit, Item item)
@@ -573,7 +571,6 @@ public sealed class Game
         item.ClaimedBy = null;
         unit.Load.Add(item);
         Refresh(unit);
-        Emit(new ItemMoved(item, unit, PickedUp: true));
     }
 
     /// <summary>인류가 유물을 뜯어내 든다.</summary>
@@ -581,10 +578,8 @@ public sealed class Game
     {
         RemoveStructure(relic);
         Emit(new StructureLost(relic, Dismantled: false));
-        var item = new Item(NextId(), ItemKind.Relic, 1.0);
-        unit.Load.Add(item);
+        unit.Load.Add(new Item(NextId(), ItemKind.Relic, 1.0));
         Refresh(unit);
-        Emit(new ItemMoved(item, unit, PickedUp: true));
     }
 
     /// <summary>유물을 제자리에 돌려놓는다. 그 자리가 막혔으면 바닥에 둔다.</summary>
@@ -594,14 +589,9 @@ public sealed class Game
         var definition = Data.Structure(placement.Structure);
         var area = Construction.AreaOf(definition, placement.At, placement.Facing);
         if (Dungeon.IsFree(area) && Dungeon.StructureAt(placement.At) is null)
-        {
             CreateStructure(definition, area, placement.Facing, Dungeon.RoomAt(placement.At)!, Side.Dungeon);
-            Emit(new ItemMoved(relic, unit, PickedUp: false));
-        }
         else
-        {
             Drop(relic, unit.At, unit.Room);
-        }
     }
 
     private void LeaveCorpse(Unit unit)

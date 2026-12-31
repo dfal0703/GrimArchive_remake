@@ -59,7 +59,7 @@ public class MonsterTests
         var inside = game.Put("signalman", 13, 37, Side.Wild).Freeze();
         game.Fighting.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
         game.Vanish(inside);
-        bool hid = game.RunUntil(() => mine.Intent.Kind == IntentKind.TakeCover, 2.0);
+        bool hid = game.RunUntil(() => mine.Intent == Intent.TakeCover, 2.0);
         Assert.Contains(outside, mine.Awareness.Enemies.Keys);
         Assert.Equal(isHurtFromOutside, hid);
     }

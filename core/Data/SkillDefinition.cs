@@ -66,9 +66,6 @@ public enum SkillMotion
     /// <summary>대상을 지나 뒤 칸으로 나아간다</summary>
     PassThrough,
 
-    /// <summary>빠르게 달리며 지나는 길옆의 적을 벤다</summary>
-    FlankRush,
-
     /// <summary>아군과 자리를 바꾼다</summary>
     Swap,
 }

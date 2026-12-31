@@ -111,7 +111,7 @@ public sealed class Industry
     }
 
     /// <summary>이름이 하나뿐인 유닛인지. 보스였던 유닛은 온 던전에 한 기만 둔다.</summary>
-    public static bool IsUnique(UnitDefinition unit) => unit.Boss;
+    private static bool IsUnique(UnitDefinition unit) => unit.Boss;
 
     private int CountOwned(UnitDefinition unit) =>
         _game.Units.Count(u => u.IsAlive && u.Side == Side.Dungeon && u.Definition == unit)
@@ -162,7 +162,7 @@ public sealed class Industry
         }
         var unit = _game.Spawn(line.Current, structure.Owner, cell, structure.Facing);
         line.Clear();
-        _game.Emit(new UnitProduced(unit, structure));
+        _game.Emit(new UnitProduced(unit));
         if (unit.Side == Side.Wild)
             unit.Home = new Post(cell, structure.Facing);
     }

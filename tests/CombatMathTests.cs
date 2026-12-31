@@ -87,15 +87,12 @@ public class CombatMathTests
     }
 
     [Fact]
-    public void 마나를_많이_쓰는_기술과_다가가야_하는_기술은_뒤로_밀린다()
+    public void 처치할_수_있는_기술은_앞서고_마나를_많이_쓰는_기술은_밀린다()
     {
         var skill = Stage.Data.Unit("tumbler").Basic with { Priority = 50.0, Mana = 0.0 };
-        double here = CombatMath.SkillPriority(skill, kills: false, extraSteps: 0, maxMana: 100.0, typeBonus: 0.0);
-        Assert.Equal(60.0, here, 6);
-        Assert.Equal(80.0, CombatMath.SkillPriority(skill, kills: true, extraSteps: 0, maxMana: 100.0, typeBonus: 0.0), 6);
-        // 추가로 다가가는 칸마다 5점씩 빠져 음수가 되어도 그대로 둔다.
-        Assert.Equal(40.0, CombatMath.SkillPriority(skill, kills: false, extraSteps: 4, maxMana: 100.0, typeBonus: 0.0), 6);
-        Assert.Equal(57.0, CombatMath.SkillPriority(skill with { Mana = 30.0 }, kills: false, extraSteps: 0, maxMana: 100.0, typeBonus: 0.0), 6);
+        Assert.Equal(50.0, CombatMath.SkillPriority(skill, kills: false, maxMana: 100.0, typeBonus: 0.0), 6);
+        Assert.Equal(70.0, CombatMath.SkillPriority(skill, kills: true, maxMana: 100.0, typeBonus: 0.0), 6);
+        Assert.Equal(47.0, CombatMath.SkillPriority(skill with { Mana = 30.0 }, kills: false, maxMana: 100.0, typeBonus: 0.0), 6);
     }
 
     [Fact]

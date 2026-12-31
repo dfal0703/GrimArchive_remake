@@ -17,10 +17,10 @@ public class NoiseTests
         game.Run(0.3);
         game.Senses.Noise(new Cell(12, 43), NoiseKind.Blow, null);
         game.Run(1.0);
-        Assert.Equal((new Cell(9, 40), Facing.SouthEast, IntentKind.Listen), (unit.At, unit.Facing, unit.Intent.Kind));
+        Assert.Equal((new Cell(9, 40), Facing.SouthEast, Intent.Listen), (unit.At, unit.Facing, unit.Intent));
         game.Run(2.0);
         // 아무 일도 없으면 지키던 쪽으로 돌아선다.
-        Assert.Equal((new Cell(9, 40), Facing.North, IntentKind.Guard), (unit.At, unit.Facing, unit.Intent.Kind));
+        Assert.Equal((new Cell(9, 40), Facing.North, Intent.Guard), (unit.At, unit.Facing, unit.Intent));
     }
 
     [Fact]
@@ -91,14 +91,14 @@ public class NoiseTests
         game.Run(0.4);
         game.Senses.Noise(new Cell(21, 20), NoiseKind.Cry, null);
         var events = game.Run(0.8);
-        Assert.All(party, u => Assert.Equal(IntentKind.Listen, u.Intent.Kind));
+        Assert.All(party, u => Assert.Equal(Intent.Listen, u.Intent));
         Assert.Single(events.OfType<Said>(), s => s.Topic == SpeechTopic.HeardNoise);
         // 다 들었으면 하던 일로 돌아가고, 곧바로 이어지는 소리는 흘려듣는다.
         game.Run(2.0);
-        Assert.All(party, u => Assert.NotEqual(IntentKind.Listen, u.Intent.Kind));
+        Assert.All(party, u => Assert.NotEqual(Intent.Listen, u.Intent));
         game.Senses.Noise(new Cell(21, 20), NoiseKind.Cry, null);
         game.Run(0.3);
-        Assert.All(party, u => Assert.NotEqual(IntentKind.Listen, u.Intent.Kind));
+        Assert.All(party, u => Assert.NotEqual(Intent.Listen, u.Intent));
     }
 
     [Fact]

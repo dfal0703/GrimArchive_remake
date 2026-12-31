@@ -96,7 +96,7 @@ internal sealed class HumanBrain(Game game)
     {
         if (game.Senses.Listen(unit))
             return;
-        unit.Intent = new Intent(IntentKind.Alert);
+        unit.Intent = Intent.Alert;
         Glance(unit, 1.2);
     }
 
@@ -108,13 +108,13 @@ internal sealed class HumanBrain(Game game)
     {
         if (mind.Squad.Stage != SquadStage.Act || mind.Chore is not (null or LookChore or InvestigateChore))
             return false;
-        if (unit.Intent.Kind == IntentKind.Listen)
+        if (unit.Intent == Intent.Listen)
             return true;
         if (unit.Awareness.Heard is not { } heard || game.Time < mind.NextListen || (heard.Kind == NoiseKind.Trap && mind.Chore is InvestigateChore))
             return false;
         mind.NextListen = game.Time + ListenInterval;
         // 여럿이 한꺼번에 같은 말을 하지 않는다.
-        if (!mind.Squad.Members.Any(m => m.Intent.Kind == IntentKind.Listen))
+        if (!mind.Squad.Members.Any(m => m.Intent == Intent.Listen))
             game.Say(unit, SpeechTopic.HeardNoise);
         return true;
     }
@@ -134,7 +134,7 @@ internal sealed class HumanBrain(Game game)
         unit.Target = null;
         unit.Alert = 0.0;
         mind.Chore = null;
-        if (HeadOut(unit, mind.IsFleeing ? IntentKind.Flee : IntentKind.Retreat, mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
+        if (HeadOut(unit, mind.IsFleeing ? Intent.Flee : Intent.Retreat, mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
             return;
         // 적이 길을 막아섰다. 살려면 싸우는 수밖에 없다.
         if (!game.Tactics.Fight(unit, null))
@@ -145,7 +145,7 @@ internal sealed class HumanBrain(Game game)
     private void GoOut(Unit unit, HumanMind mind, double dt)
     {
         mind.Chore = null;
-        if (HeadOut(unit, IntentKind.Leave, WalkHaste(mind), dt))
+        if (HeadOut(unit, Intent.Leave, WalkHaste(mind), dt))
             return;
         if (!Fight(unit, mind, null))
             game.Movement.Stop(unit);
@@ -154,15 +154,12 @@ internal sealed class HumanBrain(Game game)
     /// <summary>
     /// 던전 밖으로 향한다. 계단을 올라, 던전 입구의 어둠 속으로 걸어 들어가면 나간 것이다. 갈 길이 없으면 거짓이다.
     /// </summary>
-    private bool HeadOut(Unit unit, IntentKind why, double haste, double dt)
+    private bool HeadOut(Unit unit, Intent why, double haste, double dt)
     {
+        unit.Intent = why;
         if (!unit.Room.IsHall)
-        {
-            unit.Intent = new Intent(why, null, game.Dungeon.Entrance.On(unit.Room.Floor).Area.Corner);
             return TakeStairs(unit, haste, dt);
-        }
         var outside = game.Dungeon.Definition.Hall.Outside;
-        unit.Intent = new Intent(why, null, new Cell(outside.Right - 1, unit.At.Y));
         if (outside.Contains(unit.Body) && !unit.Walk.IsStepping)
         {
             game.Expeditions.Leave(unit);
@@ -214,7 +211,7 @@ internal sealed class HumanBrain(Game game)
             bool mustFight = !unit.Definition.IsRanged && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && e.Room == room);
             if (!mustFight && mind.Slot is { } inner && unit.At != inner && game.Movement.Go(unit, PathGoal.Exactly(inner), walk))
             {
-                unit.Intent = new Intent(IntentKind.Enter, null, inner);
+                unit.Intent = Intent.Enter;
                 return true;
             }
             mind.EnterAt = null;
@@ -227,15 +224,12 @@ internal sealed class HumanBrain(Game game)
             return true;
         if (isWaiting)
         {
-            unit.Intent = new Intent(IntentKind.Rally);
+            unit.Intent = Intent.Rally;
             return true;
         }
+        unit.Intent = Intent.Enter;
         if (unit.Room.Floor != room.Floor)
-        {
-            unit.Intent = new Intent(IntentKind.Enter, null, game.Dungeon.Entrance.On(unit.Room.Floor).Area.Corner);
             return TakeStairs(unit, 1.0, dt) || Fight(unit, mind, null);
-        }
-        unit.Intent = new Intent(IntentKind.Enter, null, mind.Slot);
         if (mind.Slot is { } slot && game.Movement.Go(unit, PathGoal.Exactly(slot), walk))
             return true;
         // 맡은 자리가 없거나 빼앗겼으면 방 안 아무 데로나 들어간다. 문턱은 아직 방이 아니다.
@@ -255,7 +249,7 @@ internal sealed class HumanBrain(Game game)
             return;
         mind.Chore = null;
         var squad = mind.Squad;
-        unit.Intent = new Intent(squad.Stage == SquadStage.Rest ? IntentKind.Rest : IntentKind.Rally, null, mind.Slot);
+        unit.Intent = squad.Stage == SquadStage.Rest ? Intent.Rest : Intent.Rally;
         if (mind.Slot is { } slot && unit.At != slot
             && game.Movement.Go(unit, PathGoal.Exactly(slot), new Movement.Rules(squad.Room), WalkHaste(mind)))
             return;
@@ -270,7 +264,7 @@ internal sealed class HumanBrain(Game game)
         var squad = mind.Squad;
         if (squad.Door is not { IsShut: true } door)
             return;
-        unit.Intent = new Intent(IntentKind.Breach, null, door.Area.Corner);
+        unit.Intent = Intent.Breach;
         game.Demolition.Assault(unit, door, squad.Room, 1.0, dt);
     }
 
@@ -326,7 +320,7 @@ internal sealed class HumanBrain(Game game)
     {
         if (mind.HasSeen(game.Dungeon.Index(look.From)))
             return false;
-        unit.Intent = new Intent(IntentKind.Explore, null, look.From);
+        unit.Intent = Intent.Explore;
         int range = (int)Senses.SightOf(unit) - 1;
         var goal = new PathGoal(new CellRect(look.From.X, look.From.Y, 1, 1), 0, range, Opening.Sight);
         if (!game.Movement.IsAt(unit, goal))
@@ -388,7 +382,7 @@ internal sealed class HumanBrain(Game game)
             mind.Chore = null;
             return false;
         }
-        unit.Intent = new Intent(IntentKind.Collect, null, at);
+        unit.Intent = Intent.Collect;
         if (Reach(unit, mind, new CellRect(at.X, at.Y, 1, 1), item) is not { } arrived)
         {
             mind.Chore = null;
@@ -420,7 +414,7 @@ internal sealed class HumanBrain(Game game)
         var target = investigate.Structure;
         if (game.FindStructure(target.Id) is null || !IsNovel(mind, target))
             return false;
-        unit.Intent = new Intent(IntentKind.Investigate, null, target.Area.Corner);
+        unit.Intent = Intent.Investigate;
         if (Reach(unit, mind, target.Area, target) is not { } arrived)
             return false;
         if (!arrived)
@@ -438,7 +432,7 @@ internal sealed class HumanBrain(Game game)
         var relic = take.Relic;
         if (game.FindStructure(relic.Id) is null || RoomLeft(unit) < 1.0)
             return false;
-        unit.Intent = new Intent(IntentKind.Collect, null, relic.Area.Corner);
+        unit.Intent = Intent.Collect;
         if (Reach(unit, mind, relic.Area, relic) is not { } arrived)
             return false;
         if (!arrived)
@@ -456,7 +450,7 @@ internal sealed class HumanBrain(Game game)
         var target = smash.Structure;
         if (game.FindStructure(target.Id) is null || RoomLeft(unit) < 1.0)
             return false;
-        unit.Intent = new Intent(IntentKind.Demolish, null, target.Area.Corner);
+        unit.Intent = Intent.Demolish;
         game.Demolition.Assault(unit, target, mind.Squad.Room, 1.0, dt);
         return true;
     }
@@ -585,7 +579,7 @@ internal sealed class HumanBrain(Game game)
         {
             if (mind.Party.Mission != MissionKind.Occupy || !unit.Load.Any(i => i.Kind == ItemKind.Device))
                 return false;
-            unit.Intent = new Intent(IntentKind.Work, null, heart.Area.Corner);
+            unit.Intent = Intent.Work;
             if (Reach(unit, mind, heart.Area, heart) == true)
                 core.Attach(unit, dt);
             return true;
@@ -597,7 +591,7 @@ internal sealed class HumanBrain(Game game)
         {
             if (unit != leader)
                 return false;
-            unit.Intent = new Intent(IntentKind.Investigate, null, heart.Area.Corner);
+            unit.Intent = Intent.Investigate;
             if (Reach(unit, mind, heart.Area, heart) != true)
                 return true;
             unit.Effort += dt;
@@ -610,7 +604,7 @@ internal sealed class HumanBrain(Game game)
             game.Say(unit, SpeechTopic.StrikeCore);
             return true;
         }
-        unit.Intent = new Intent(IntentKind.Demolish, null, heart.Area.Corner);
+        unit.Intent = Intent.Demolish;
         game.Demolition.Assault(unit, heart, squad.Room, 1.0, dt);
         return true;
     }

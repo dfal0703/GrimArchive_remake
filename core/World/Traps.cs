@@ -175,7 +175,7 @@ public sealed class Traps
                 continue;
             _fuses.RemoveAt(i--);
             _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
-            _game.Emit(new TrapSprung(trap, null));
+            _game.Emit(new TrapSprung(trap));
             Explode(trap, caught);
         }
     }
@@ -184,7 +184,7 @@ public sealed class Traps
     {
         var work = trap.Definition.Trap!;
         trap.Rearm = work.Rearm;
-        _game.Emit(new TrapSprung(trap, victim));
+        _game.Emit(new TrapSprung(trap));
         _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
         Reveal(trap, victim);
         switch (work.Kind)

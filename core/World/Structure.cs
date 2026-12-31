@@ -76,9 +76,6 @@ public sealed class Structure : IWorkSite
     /// <summary>함정이 다시 움직일 때까지 남은 시간(초).</summary>
     public double Rearm { get; internal set; }
 
-    /// <summary>마지막으로 맞은 때.</summary>
-    public double LastStruck { get; internal set; } = double.NegativeInfinity;
-
     /// <summary>남은 체력이 적을수록 느리고 적게 일한다. 1에서 0.5까지 떨어진다.</summary>
     public double Efficiency => MaxHealth <= 0.0 ? 1.0 : 0.5 + 0.5 * Health / MaxHealth;
 

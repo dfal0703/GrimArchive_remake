@@ -211,8 +211,8 @@ public sealed class Unit
     /// <summary>플레이어의 명령을 따르는지. 불러낸 인형과 방어 건물은 스스로 움직인다.</summary>
     public bool IsCommandable => this is { Side: Side.Dungeon, IsAlive: true, Summoner: null, Definition.Structure: false };
 
-    /// <summary>지금 무엇을 왜 하는지. 화면 표시와 확인에 쓴다.</summary>
-    public Intent Intent { get; internal set; } = Intent.Idle;
+    /// <summary>지금 하는 일.</summary>
+    public Intent Intent { get; internal set; }
 
     /// <summary>다음에 생각할 때까지 남은 시간(초).</summary>
     internal double Think { get; set; }
@@ -275,8 +275,6 @@ public sealed class Unit
         }
         _statuses.Add(status);
     }
-
-    internal void Clear(StatusKind kind) => _statuses.RemoveAll(s => s.Kind == kind);
 
     internal void ClearStatuses() => _statuses.Clear();
 

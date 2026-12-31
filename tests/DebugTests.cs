@@ -3,7 +3,6 @@ using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Dev;
 using Grim.Core.Geometry;
-using Grim.Core.Humans;
 using Grim.Core.World;
 
 namespace Grim.Tests;
