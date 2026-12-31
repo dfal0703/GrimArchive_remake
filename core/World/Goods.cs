@@ -20,8 +20,8 @@ internal sealed class Goods(Game game)
 
     /// <summary>물건은 한 칸을 막으므로, 문이나 계단 앞이 아니고 방 안의 길이 끊기지 않는 칸에만 놓는다.</summary>
     private bool CanPutItem(Cell cell, Room room) =>
-        !game.Dungeon.IsBlocked(cell) && game.Dungeon.StructureAt(cell) is null && game.Dungeon.UnitAt(cell) is null
-        && !room.Gates.Any(g => g.Contains(cell)) && game.Dungeon.KeepsWay(room, cell.ToRect());
+        game.Dungeon.IsBare(cell) && game.Dungeon.UnitAt(cell) is null
+        && !room.Gates.Any(g => g.Contains(cell)) && game.Passage.KeepsOpen(room, cell.ToRect());
 
     /// <summary>
     /// 그 유닛이 떨어뜨린 것이 놓일 곳. 몬스터는 던전 입구에 갈 수 없으므로, 거기서 떨어뜨린 것은 계단 아래에 놓아 거둘 수 있게 한다.

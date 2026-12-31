@@ -45,7 +45,7 @@ public sealed class Construction
         {
             if (room.Gates.Any(g => g.Overlaps(area)))
                 return Refusal.BlocksDoor;
-            if (!_game.Dungeon.KeepsWay(room, area, needsAccess: definition.Kind != StructureKind.Wall))
+            if (!_game.Passage.KeepsOpen(room, area, needsAccess: definition.Kind != StructureKind.Wall))
                 return Refusal.BlocksWay;
         }
         if (LimitOf(definition) is { } limit && CountOf(definition) >= limit)
@@ -276,7 +276,7 @@ public sealed class Construction
     private bool ClearGround(Structure plan)
     {
         bool clear = true;
-        foreach (var unit in plan.Area.Cells().Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct())
+        foreach (var unit in _game.Dungeon.UnitsIn(plan.Area.Cells()))
         {
             clear = false;
             if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null

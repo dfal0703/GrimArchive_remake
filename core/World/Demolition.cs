@@ -74,7 +74,7 @@ public sealed class Demolition
         float bestAway = float.MaxValue;
         foreach (var cell in door.Area.Grow(Math.Max(size.Width, size.Height)).Cells())
         {
-            var body = new CellRect(cell, size);
+            var body = unit.BodyAt(cell);
             float away = Vector2.DistanceSquared(body.Center, unit.Position);
             if (away < bestAway && IsBefore(body) && _game.Dungeon.RoomAt(cell) == unit.Room && _game.Dungeon.IsFree(body, unit))
                 (best, bestAway) = (cell, away);

@@ -64,8 +64,7 @@ internal sealed class Footwork(Game game)
     {
         var cell = target.At + target.Facing.Turn(4).Step();
         var body = unit.BodyAt(cell);
-        return game.Dungeon.IsFree(body, unit) && game.Dungeon.RoomAt(cell) == game.Dungeon.RoomAt(unit.At)
-            && !game.Traps.IsKnownAt(unit, body) ? cell : null;
+        return game.Movement.CanStand(unit, body) && game.Dungeon.RoomAt(cell) == game.Dungeon.RoomAt(unit.At) ? cell : null;
     }
 
     /// <summary>대상의 등 뒤로 돌아간다. 등 뒤가 비어 있지 않으면 그 자리에서 친다.</summary>
@@ -90,8 +89,7 @@ internal sealed class Footwork(Game game)
             for (int i = 0; i < cells; i++)
             {
                 var body = unit.BodyAt(cell + side.Step());
-                if (!game.Dungeon.IsFree(body, unit) || game.Dungeon.RoomAt(body.Corner) != game.Dungeon.RoomAt(unit.At)
-                    || game.Traps.IsKnownAt(unit, body))
+                if (!game.Movement.CanStand(unit, body) || game.Dungeon.RoomAt(body.Corner) != game.Dungeon.RoomAt(unit.At))
                     break;
                 cell = body.Corner;
             }

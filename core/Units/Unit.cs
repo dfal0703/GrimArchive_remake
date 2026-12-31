@@ -288,6 +288,15 @@ public sealed class Unit
     /// <summary>지금 머물기로 한 자리. 싸우러 나섰다가 싸움이 끝나면 돌아온다.</summary>
     public Post? Home { get; internal set; }
 
+    /// <summary>하던 일을 접고 그 자리를 지킬 곳으로 삼는다.</summary>
+    internal void Settle(Post post)
+    {
+        Order = null;
+        Home = post;
+        Facing = post.Facing;
+        Intent = Intent.Idle;
+    }
+
     /// <summary>아군에게 길을 비켜 준 때부터 제자리로 돌아가지 않고 기다리는 때까지.</summary>
     internal double AsideUntil { get; set; }
 

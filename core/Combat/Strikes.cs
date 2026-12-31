@@ -138,8 +138,7 @@ internal sealed class Strikes(Game game)
         {
             var cell = target.At + side.Step();
             var body = target.BodyAt(cell);
-            if (!game.Dungeon.IsFree(body, target) || (room is not null && game.Dungeon.RoomAt(cell) != room)
-                || cast.Cells.Any(body.Contains) || game.Traps.IsKnownAt(target, body))
+            if (!game.Movement.CanStand(target, body) || (room is not null && game.Dungeon.RoomAt(cell) != room) || cast.Cells.Any(body.Contains))
                 continue;
             double score = -Vector2.Distance(body.Center, cast.Caster.Position) + (side.IsDiagonal() ? 0.2 : 0.0);
             if (score < bestScore)

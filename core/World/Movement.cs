@@ -21,6 +21,9 @@ public sealed class Movement
     /// <summary>이미 그 목표에 와 서 있는지.</summary>
     public bool IsAt(Unit unit, PathGoal goal) => !unit.Walk.IsStepping && goal.IsMet(_game.Dungeon, unit.Body);
 
+    /// <summary>발을 디뎌도 되는 빈자리인지. 알고 피할 함정이 있어도 안 된다.</summary>
+    internal bool CanStand(Unit unit, CellRect body) => _game.Dungeon.IsFree(body, unit) && !_game.Traps.IsKnownAt(unit, body);
+
     /// <summary>그 목표로 걷게 한다. 이미 가는 중이면 가던 길을 잇는다. 갈 길이 없으면 거짓이다.</summary>
     public bool Go(Unit unit, PathGoal goal, WalkRules rules = default, double haste = 1.0)
     {

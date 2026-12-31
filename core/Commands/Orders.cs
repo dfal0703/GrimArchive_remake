@@ -188,7 +188,7 @@ internal sealed class Orders(Game game)
             return Refusal.NotAvailable;
         if (coming >= workplace.Capacity)
             return Refusal.FacilityFull;
-        if (structure.Definition.Kind == StructureKind.Research && structure.Queue.Count == 0)
+        if (structure.IsIdleStudio)
             return Refusal.NeedsResearch;
         return Send(units, structure.Area, workplace.Capacity - coming, () => new WorkOrder(structure));
     }

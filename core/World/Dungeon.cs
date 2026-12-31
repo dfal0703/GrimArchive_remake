@@ -21,8 +21,6 @@ public sealed class Dungeon
     private readonly List<Door> _doors = [];
     private readonly List<Structure> _structures = [];
     private readonly List<Item> _items = [];
-    private readonly Queue<Cell> _open = new();
-    private readonly HashSet<Cell> _reached = [];
 
     public Dungeon(FloorDefinition definition, double doorHealth)
     {
@@ -139,6 +137,9 @@ public sealed class Dungeon
         return null;
     }
 
+    /// <summary>그 칸들에 서 있는 유닛들.</summary>
+    internal IEnumerable<Unit> UnitsIn(IEnumerable<Cell> cells) => cells.Select(UnitAt).OfType<Unit>().Distinct();
+
     /// <summary>시야와 소리와 날아가는 것을 막는 칸인지.</summary>
     public bool BlocksSight(Cell cell)
     {
@@ -169,23 +170,24 @@ public sealed class Dungeon
     }
 
     /// <summary>한 줄로만 지나갈 수 있는 칸인지. 양옆이 모두 막혀 있으면 마주 오는 유닛을 비켜 갈 수 없다.</summary>
-    public bool IsNarrow(Cell cell) => (IsShut(cell + Facing.North.Step()) && IsShut(cell + Facing.South.Step()))
-        || (IsShut(cell + Facing.West.Step()) && IsShut(cell + Facing.East.Step()));
+    public bool IsNarrow(Cell cell) => (IsBlocked(cell + Facing.North.Step()) && IsBlocked(cell + Facing.South.Step()))
+        || (IsBlocked(cell + Facing.West.Step()) && IsBlocked(cell + Facing.East.Step()));
 
     /// <summary>맞닿은 두 칸 사이가 한 줄로만 지나는 길목인지. 그 옆으로 나란히 지날 자리가 어느 쪽에도 없는 걸음이다.</summary>
     public bool IsStrait(Cell from, Cell to)
     {
         var step = to - from;
         if (step.X != 0 && step.Y != 0)
-            return IsShut(new Cell(to.X, from.Y)) && IsShut(new Cell(from.X, to.Y));
+            return IsBlocked(new Cell(to.X, from.Y)) && IsBlocked(new Cell(from.X, to.Y));
         var side = new Cell(step.Y, step.X);
-        return (IsShut(from + side) || IsShut(to + side)) && (IsShut(from - side) || IsShut(to - side));
+        return (IsBlocked(from + side) || IsBlocked(to + side)) && (IsBlocked(from - side) || IsBlocked(to - side));
     }
-
-    private bool IsShut(Cell cell) => !Contains(cell) || IsBlocked(cell);
 
     /// <summary>유닛과 상관없이 지나갈 수 없는 칸인지. 단단한 칸과 바닥의 물건이다.</summary>
     public bool IsBlocked(Cell cell) => IsSolid(cell) || _item[Index(cell)] is not null;
+
+    /// <summary>물건도 시설도 함정도 없는 맨바닥인지.</summary>
+    internal bool IsBare(Cell cell) => !IsBlocked(cell) && StructureAt(cell) is null;
 
     public bool IsBlocked(CellRect body)
     {
@@ -296,56 +298,6 @@ public sealed class Dungeon
     /// <summary>몸이 그만큼 떨어진 상대를 칠 수 있는지. 벽 너머는 맞닿아도 닿지 않는다.</summary>
     public bool Reaches(CellRect from, CellRect to, int range, Opening opening = Opening.Sight) =>
         from.GapTo(to) <= range && IsOpen(from, to, opening);
-
-    /// <summary>
-    /// 방 안의 그 칸들을 막아도 문과 계단 사이를 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
-    /// 시설을 지을 때와 시체를 놓을 때 확인해, 아무도 지나지 못하는 방이 생기지 않게 한다.
-    /// </summary>
-    /// <param name="needsAccess">막는 그 자리에도 다가설 수 있어야 하는지</param>
-    public bool KeepsWay(Room room, CellRect blocked, bool needsAccess = false)
-    {
-        var gates = room.Gates.Select(g => g.Cells().Where(room.Area.Contains).ToList()).ToList();
-        if (gates.Count == 0)
-            return true;
-        if (gates.Any(gate => !gate.Any(c => IsOpen(c, room, blocked))))
-            return false;
-        var start = gates[0].First(c => IsOpen(c, room, blocked));
-        Flood(start, room, blocked);
-        bool IsReachable(CellRect area) => area.Grow(1).Cells().Any(_reached.Contains);
-        if (!gates.All(gate => gate.Any(_reached.Contains))
-            || (needsAccess && !IsReachable(blocked))
-            || _structures.Any(s => s.Room == room && !s.Definition.IsWalkable && s.Definition.Kind != StructureKind.Wall && !IsReachable(s.Area)))
-            return false;
-
-        var cutOff = room.Area.Cells().Where(c => _unit[Index(c)] is not null && !blocked.Contains(c) && !_reached.Contains(c)).ToList();
-        if (cutOff.Count == 0)
-            return true;
-        // 그 전부터 갇혀 있던 유닛 때문에 안 된다고 하지는 않는다.
-        Flood(start, room, null);
-        return !cutOff.Any(_reached.Contains);
-    }
-
-    private bool IsOpen(Cell cell, Room room, CellRect? blocked) =>
-        room.Area.Contains(cell) && blocked?.Contains(cell) != true
-        && _structure[Index(cell)] is not { Definition.IsWalkable: false } && _item[Index(cell)] is null;
-
-    /// <summary>방 안에서 그 칸부터 걸어서 닿는 칸을 모두 센다.</summary>
-    private void Flood(Cell start, Room room, CellRect? blocked)
-    {
-        _reached.Clear();
-        _open.Clear();
-        _open.Enqueue(start);
-        _reached.Add(start);
-        while (_open.TryDequeue(out var cell))
-        {
-            for (var side = Facing.North; side <= Facing.NorthWest; side += 2)
-            {
-                var next = cell + side.Step();
-                if (IsOpen(next, room, blocked) && _reached.Add(next))
-                    _open.Enqueue(next);
-            }
-        }
-    }
 
     internal Structure? FindStructure(int id) => _structures.Find(s => s.Id == id);
 

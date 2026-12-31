@@ -272,8 +272,7 @@ internal sealed class LeaderBrain(Game game)
         var clear = door.Threshold(2);
         var center = door.Area.Center;
         var cells = squad.Room.Area.Cells()
-            .Where(c => !clear.Contains(c) && !game.Dungeon.IsBlocked(c) && game.Dungeon.StructureAt(c) is null
-                && squad.HasSeen(game.Dungeon.Index(c)))
+            .Where(c => !clear.Contains(c) && game.Dungeon.IsBare(c) && squad.HasSeen(game.Dungeon.Index(c)))
             .OrderBy(c => Vector2.DistanceSquared(c.Center, center)).ThenBy(c => c.Y).ThenBy(c => c.X)
             .ToList();
         foreach (var member in squad.Members.OrderBy(OrderOf).ThenBy(m => m.Id))
@@ -331,7 +330,7 @@ internal sealed class LeaderBrain(Game game)
     {
         var line = squad.Members.Where(m => m.Room == squad.Room).OrderBy(OrderOf).ThenByDescending(m => m.HealthRatio).ThenBy(m => m.Id).ToList();
         var cells = gate.Thicken(3).Cells()
-            .Where(c => room.Area.Contains(c) && !game.Dungeon.IsBlocked(c) && game.Dungeon.StructureAt(c) is null)
+            .Where(c => room.Area.Contains(c) && game.Dungeon.IsBare(c))
             .OrderByDescending(gate.GapTo)
             .ThenBy(c => Vector2.DistanceSquared(c.Center, gate.Center)).ThenBy(c => c.Y).ThenBy(c => c.X)
             .ToList();

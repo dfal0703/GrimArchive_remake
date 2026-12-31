@@ -63,7 +63,7 @@ internal sealed class Nerve(Game game)
     {
         if (loss <= 0.0 || unit.Mind is not { } mind || !unit.IsAlive)
             return;
-        double scale = Morale.LossScale(Morale.StageOf(unit.Morale));
+        double scale = Morale.LossScale(unit.Mood);
         if (unit.Mind.Party.Leader == unit)
             scale *= 1.0 - unit.Stats.Leadership * 0.005;
         Set(unit, mind, unit.Morale - loss * scale);
@@ -82,12 +82,12 @@ internal sealed class Nerve(Game game)
     private void Set(Unit unit, HumanMind mind, double morale)
     {
         double before = unit.Morale;
-        var stage = Morale.StageOf(before);
+        var mood = unit.Mood;
         unit.Morale = Math.Clamp(morale, -100.0, 100.0);
-        if (Morale.StageOf(unit.Morale) != stage)
+        if (unit.Mood != mood)
         {
             game.Units.Refresh(unit);
-            if (Morale.StageOf(unit.Morale) == MoraleStage.Panic && stage != MoraleStage.Panic)
+            if (unit.Mood == MoraleStage.Panic)
                 game.Say(unit, SpeechTopic.Panicked);
         }
         if (mind.IsFleeing)

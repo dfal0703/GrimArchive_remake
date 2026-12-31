@@ -177,7 +177,7 @@ internal sealed class Routes(Game game)
                 cost += TurnBackCost;
             if (isBreach)
                 cost += BreachCost;
-            if (_dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && game.Traps.Knows(unit, trap))
+            if (game.Traps.IsKnownAt(unit, cell))
                 cost += TrapCost;
             if (_dungeon.UnitAt(cell) is { } other && other != unit)
             {
@@ -214,7 +214,7 @@ internal sealed class Routes(Game game)
     {
         public double Enter(Cell cell) =>
             (room is null || room.Area.Contains(cell)) && !game.Dungeon.IsBlocked(cell) && (game.Dungeon.UnitAt(cell) ?? unit) == unit
-            && !game.Traps.IsKnownAt(unit, cell.ToRect()) ? 0.0 : -1.0;
+            && !game.Traps.IsKnownAt(unit, cell) ? 0.0 : -1.0;
 
         public bool IsSolid(Cell cell) => game.Dungeon.IsSolid(cell);
 

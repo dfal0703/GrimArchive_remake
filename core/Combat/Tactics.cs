@@ -1,5 +1,4 @@
 using System.Numerics;
-using Grim.Core.Humans;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -228,7 +227,7 @@ internal sealed class Tactics
         foreach (var side in Facings.All)
         {
             var body = unit.BodyAt(unit.At + side.Step());
-            if (!_game.Dungeon.IsFree(body, unit) || _game.Dungeon.RoomAt(body.Corner) != room || _game.Traps.IsKnownAt(unit, body)
+            if (!_game.Movement.CanStand(unit, body) || _game.Dungeon.RoomAt(body.Corner) != room
                 || !Stance.CanHitFrom(_game.Dungeon, unit, body, target.Body) || Stance.EnemiesBeside(_game.Dungeon, unit, body) > 0)
                 continue;
             double score = Threat(unit, body);

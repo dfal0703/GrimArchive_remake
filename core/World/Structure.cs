@@ -76,6 +76,9 @@ public sealed class Structure : IWorkSite
     /// <summary>연구할 차례를 기다리는 줄.</summary>
     public List<ResearchDefinition> Queue { get; } = [];
 
+    /// <summary>연구할 것을 아직 정하지 않은 연구 시설인지. 일꾼을 넣어도 할 일이 없다.</summary>
+    internal bool IsIdleStudio => Definition.Kind == StructureKind.Research && Queue.Count == 0;
+
     /// <summary>함정이 다시 움직일 때까지 남은 시간(초).</summary>
     public double Rearm { get; internal set; }
 

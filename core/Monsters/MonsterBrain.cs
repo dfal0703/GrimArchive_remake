@@ -25,11 +25,10 @@ internal sealed class MonsterBrain(Game game)
 
     private const int CrowdRange = 3;
 
-    /// <summary>이어서 거둘 것을 고를 때 길까지 따져 보는 물건의 수.</summary>
-    private const int NearbyItems = 6;
-
     /// <summary>맞은 뒤로 이만큼은 사선을 벗어날 생각을 한다(초).</summary>
     private const double CoverSeconds = 3.0;
+
+    private readonly Labor _labor = new(game);
 
     internal void Think(Unit unit, double dt)
     {
@@ -41,7 +40,7 @@ internal sealed class MonsterBrain(Game game)
         }
         if (unit.Inside is { } place)
         {
-            WorkInside(unit, place);
+            _labor.WorkInside(unit, place);
             return;
         }
         if (unit.IsHelpless || unit.Cast is not null)
@@ -57,7 +56,7 @@ internal sealed class MonsterBrain(Game game)
             Guard(unit);
             return;
         }
-        if (unit.Order is { } order && DoWork(unit, order, dt))
+        if (unit.Order is { } order && _labor.Do(unit, order, dt))
             return;
         if (game.Senses.Listen(unit) || GoHome(unit))
             return;
@@ -99,7 +98,7 @@ internal sealed class MonsterBrain(Game game)
         {
             var body = unit.BodyAt(cell);
             int gap = body.GapTo(unit.Body);
-            if (gap < bestGap && unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body) && IsHidden(body))
+            if (gap < bestGap && unit.Room.Area.Contains(body) && game.Movement.CanStand(unit, body) && IsHidden(body))
                 (best, bestGap) = (cell, gap);
         }
         if (best is not { } hideout)
@@ -132,14 +131,9 @@ internal sealed class MonsterBrain(Game game)
         bool arrived = unit.Room == move.Room && game.Dungeon.DoorAt(unit.At) is null;
         if (arrived && !move.PlaceFirst && unit.Awareness.Enemies.Keys.Any(e => e.IsTargetable && e.Room == move.Room && !e.Definition.Structure))
             return false;
-        if (unit.At == move.Cell && !unit.Walk.IsStepping)
+        if ((unit.At == move.Cell && !unit.Walk.IsStepping) || (!move.PlaceFirst && IsCrowdedOut(unit, move.Cell)))
         {
-            Settle(unit, new Post(unit.At, move.Facing ?? unit.Facing));
-            return false;
-        }
-        if (!move.PlaceFirst && IsCrowdedOut(unit, move.Cell))
-        {
-            Settle(unit, new Post(unit.At, move.Facing ?? unit.Facing));
+            unit.Settle(new Post(unit.At, move.Facing ?? unit.Facing));
             return false;
         }
         // 앞에서 싸우는 아군에게 막혀 서 있는 동안에는, 닿는 적을 그 자리에서 친다.
@@ -165,10 +159,12 @@ internal sealed class MonsterBrain(Game game)
         return !unit.Awareness.HasEnemy();
     }
 
+    /// <summary>가려던 자리를 눈앞에 두고 붐벼서 더 다가서지 못하는지.</summary>
     private bool IsCrowdedOut(Unit unit, Cell cell) =>
         unit.Walk.Blocked > CrowdSeconds && unit.Body.GapTo(cell) <= CrowdRange && unit.Room.Area.Contains(cell)
         && game.Dungeon.RoomAt(unit.At) == unit.Room;
 
+    /// <summary>가려던 자리를, 닿을 수 있는 가까운 빈자리로 바꾼다.</summary>
     private bool Reseat(Unit unit, MoveOrder move)
     {
         if (game.Routes.NearestOpen(unit, move.Cell, move.Room) is not { } cell || cell == move.Cell)
@@ -177,21 +173,12 @@ internal sealed class MonsterBrain(Game game)
         return true;
     }
 
-    /// <summary>다 와서 그 자리를 지킬 곳으로 삼는다.</summary>
-    private static void Settle(Unit unit, Post post)
-    {
-        unit.Order = null;
-        unit.Home = post;
-        unit.Facing = post.Facing;
-        unit.Intent = Intent.Idle;
-    }
-
     /// <summary>명령받은 상대를 그 층 어디까지든 쫓는다. 상대가 사라지거나 계단을 올라가 버리면 그 자리에 선다.</summary>
     private bool Hunt(Unit unit, AttackOrder attack)
     {
         if (!attack.Target.IsAlive || !attack.Target.IsEnemyOf(unit) || attack.Target.Room.Floor != unit.Room.Floor)
         {
-            Settle(unit, new Post(unit.At, unit.Facing));
+            unit.Settle(new Post(unit.At, unit.Facing));
             return false;
         }
         unit.Alert = 0.0;
@@ -199,200 +186,6 @@ internal sealed class MonsterBrain(Game game)
         if (unit.Walk.Blocked > StuckSeconds && game.Tactics.FightFromHere(unit))
             return true;
         return game.Tactics.Fight(unit, null, attack.Target.IsTargetable ? attack.Target : null);
-    }
-
-    // 일
-
-    private bool DoWork(Unit unit, Order order, double dt)
-    {
-        switch (order)
-        {
-            case BreakOrder smash:
-                return BreakDown(unit, smash.Door, dt);
-            case BuildOrder build:
-                return Build(unit, build);
-            case WorkOrder work:
-                return GoInside(unit, work);
-            case CollectOrder collect:
-                return Collect(unit, collect, dt);
-            default:
-                return false;
-        }
-    }
-
-    /// <summary>맡은 일이 끝났다. 정해 둔 지킬 자리가 있으면 그리로 돌아간다.</summary>
-    private static void FinishWork(Unit unit)
-    {
-        unit.Order = null;
-        unit.Effort = 0.0;
-        unit.Home = unit.Post;
-    }
-
-    /// <summary>남의 문이 부서질 때까지 두드린다. 부서지면 그 앞을 지킨다.</summary>
-    private bool BreakDown(Unit unit, Door door, double dt)
-    {
-        if (door is not { IsStanding: true, Owner: not Side.Dungeon })
-        {
-            Settle(unit, new Post(unit.Footing, unit.Facing));
-            return false;
-        }
-        unit.Intent = Intent.Breach;
-        game.Demolition.Assault(unit, door, null, 1.0, dt);
-        return true;
-    }
-
-    private bool Build(Unit unit, BuildOrder build)
-    {
-        if (build.Site.Job is null)
-        {
-            FinishWork(unit);
-            return false;
-        }
-        unit.Intent = Intent.Build;
-        if (unit.Body.GapTo(build.Site.Area) == 1 && !unit.Walk.IsStepping)
-        {
-            game.Movement.Stop(unit);
-            return true;
-        }
-        game.Movement.GoBeside(unit, build.Site.Area);
-        return true;
-    }
-
-    private bool GoInside(Unit unit, WorkOrder work)
-    {
-        var structure = work.Structure;
-        if (structure is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true, IsGone: false }
-            || (structure.Definition.Kind == StructureKind.Research && structure.Queue.Count == 0))
-        {
-            FinishWork(unit);
-            return false;
-        }
-        if (IsSuspended(unit, structure))
-            return false;
-        if (workplace.Crew.Count >= workplace.Capacity)
-        {
-            FinishWork(unit);
-            return false;
-        }
-        unit.Intent = Intent.Work;
-        if (unit.Body.GapTo(structure.Area) > 1 || unit.Walk.IsStepping)
-        {
-            game.Movement.GoBeside(unit, structure.Area);
-            return true;
-        }
-        game.Facilities.Enter(unit, structure);
-        return true;
-    }
-
-    private void WorkInside(Unit unit, Structure place)
-    {
-        unit.Intent = Intent.Work;
-        bool isOver = unit.Order is not WorkOrder order || order.Structure != place
-            || (place.Definition.Kind == StructureKind.Research && place.Queue.Count == 0);
-        if (!isOver && !IsSuspended(unit, place))
-            return;
-        if (game.Facilities.Leave(unit) && isOver && unit.Order is WorkOrder)
-            FinishWork(unit);
-    }
-
-    /// <summary>그 시설의 일을 잠시 미루어야 하는지. 멈춰 두었거나, 코어가 부서졌거나, 방에 적이 들어와 있다.</summary>
-    private bool IsSuspended(Unit unit, Structure place) => place.IsHalted || !game.Core.LetsFacilitiesRun
-        || game.Units.Any(u => u.IsEnemyOf(unit) && u.IsTargetable && u.Room == place.Room && !u.Definition.Structure);
-
-    // 물건 거두기
-
-    private bool Collect(Unit unit, CollectOrder collect, double dt)
-    {
-        if (unit.Load.Count > 0)
-            return Deliver(unit, collect);
-
-        var item = collect.Item;
-        if (item.At is not { } at || (item.ClaimedBy is { } other && other != unit) || !game.Goods.CanCollect(item))
-        {
-            // 먼저 거둬 갔으면 같은 방에 남은 다른 시체를 찾는다.
-            if (NextItem(unit, collect.Room) is not { } next)
-            {
-                FinishWork(unit);
-                return false;
-            }
-            next.ClaimedBy = unit;
-            unit.Order = collect with { Item = next };
-            return true;
-        }
-        item.ClaimedBy = unit;
-        unit.Intent = Intent.Collect;
-        var area = at.ToRect();
-        if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
-        {
-            unit.Effort = 0.0;
-            // 다른 시체에 가려 닿지 않으면 닿는 것부터 치운다.
-            if (!game.Movement.GoBeside(unit, area) && NextItem(unit, collect.Room) is { } nearer)
-                unit.Order = collect with { Item = nearer };
-            return true;
-        }
-        game.Movement.Stop(unit);
-        unit.Face(at.Center);
-        unit.Effort += dt;
-        if (unit.Effort < game.Tuning.Monsters.PickUpSeconds)
-            return true;
-        unit.Effort = 0.0;
-        if (item.Kind == ItemKind.Salvage)
-        {
-            // 조각은 그 자리에서 자원으로 되돌린다.
-            game.Dungeon.Take(item);
-            var value = new Cost(Math.Floor(item.From!.Cost * game.Tuning.Economy.SalvageRatio));
-            game.Treasury.Refund(value);
-            game.Emit(new ResourceGained(at.Center, value));
-            return true;
-        }
-        game.Goods.PickUp(unit, item);
-        return true;
-    }
-
-    /// <summary>그 방에서 이어서 거둘, 닿을 수 있는 가장 가까운 시체나 조각.</summary>
-    private Item? NextItem(Unit unit, Room room) => game.Dungeon.Items
-        .Where(i => i.Kind is ItemKind.Corpse or ItemKind.Salvage && i.At is { } at && game.Dungeon.RoomAt(at) == room && i.ClaimedBy is null && game.Goods.CanCollect(i))
-        .OrderBy(i => unit.Body.GapTo(i.At!.Value)).ThenBy(i => i.Id).Take(NearbyItems)
-        .FirstOrDefault(i => game.Routes.CanReach(unit, PathGoal.Within(i.At!.Value.ToRect(), 1), default));
-
-    private bool Deliver(Unit unit, CollectOrder collect)
-    {
-        var item = unit.Load[0];
-        CellRect area;
-        Structure? refinery = null;
-        if (item.Kind == ItemKind.Relic)
-        {
-            area = game.Goods.RelicPlace.At.ToRect();
-        }
-        else if (game.Industry.FreeRefinery(item) is { } found)
-        {
-            refinery = found;
-            area = found.Area;
-        }
-        else
-        {
-            // 넣을 곳이 없어졌다. 그 자리에 내려놓고 일을 마친다.
-            game.Goods.PutDownLoad(unit);
-            FinishWork(unit);
-            return false;
-        }
-        unit.Intent = Intent.Carry;
-        if (unit.Body.GapTo(area) > 1 || unit.Walk.IsStepping)
-        {
-            game.Movement.GoBeside(unit, area);
-            return true;
-        }
-        game.Movement.Stop(unit);
-        unit.Load.RemoveAt(0);
-        game.Units.Refresh(unit);
-        if (refinery is not null)
-        {
-            refinery.Refinery!.Bodies.Add(item);
-            return true;
-        }
-        game.Goods.ReturnRelic(item, unit);
-        unit.Order = collect with { Item = item };
-        return true;
     }
 
     // 한가할 때
@@ -438,7 +231,7 @@ internal sealed class MonsterBrain(Game game)
         var cell = new Cell(
             lair.Cell.X + game.Dice.Below(StrollRange * 2 + 1) - StrollRange, lair.Cell.Y + game.Dice.Below(StrollRange * 2 + 1) - StrollRange);
         var body = unit.BodyAt(cell);
-        if (unit.Room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && !game.Traps.IsKnownAt(unit, body))
+        if (unit.Room.Area.Contains(body) && game.Movement.CanStand(unit, body))
             game.Movement.Go(unit, PathGoal.Exactly(cell), new WalkRules(unit.Room));
         // 서성인 자리에 절반쯤 머물다가, 나머지는 제자리로 돌아와 쉰다.
         unit.AsideUntil = (game.Time + unit.NextStroll) / 2.0;

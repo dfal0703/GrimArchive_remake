@@ -57,7 +57,7 @@ internal sealed class AttackChoice(Game game)
     private double AreaBonus(Unit unit, SkillDefinition skill, Unit target)
     {
         var cells = Footprint.Of(game.Dungeon, unit, skill, target);
-        int targets = cells.Select(game.Dungeon.UnitAt).OfType<Unit>().Distinct().Count(u => u.IsEnemyOf(unit) && u.IsTargetable);
+        int targets = game.Dungeon.UnitsIn(cells).Count(u => u.IsEnemyOf(unit) && u.IsTargetable);
         return CombatMath.AreaBonus(cells.Count, targets);
     }
 

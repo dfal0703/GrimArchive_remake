@@ -261,8 +261,7 @@ public sealed class Fighting
                 : [];
         }
         var cells = skill.Area == SkillArea.Ring ? [cast.Cells[strike]] : cast.Cells;
-        return cells.Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct()
-            .Where(u => u.IsEnemyOf(unit) && u.IsTargetable && _game.Dungeon.HasSight(unit.Body, u.Body));
+        return _game.Dungeon.UnitsIn(cells).Where(u => u.IsEnemyOf(unit) && u.IsTargetable && _game.Dungeon.HasSight(unit.Body, u.Body));
     }
 
     /// <summary>기술의 효과를 대상 하나에게 준다.</summary>

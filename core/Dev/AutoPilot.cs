@@ -188,8 +188,7 @@ public sealed class AutoPilot
 
     private void Study()
     {
-        var studio = _game.Dungeon.Structures.FirstOrDefault(s =>
-            s is { Definition.Kind: StructureKind.Research, Owner: Side.Dungeon, IsBuilt: true, Queue.Count: 0 });
+        var studio = _game.Dungeon.Structures.FirstOrDefault(s => s is { IsIdleStudio: true, Owner: Side.Dungeon, IsBuilt: true });
         if (studio is null)
             return;
         foreach (var research in _game.Data.Research.Values)
@@ -243,8 +242,7 @@ public sealed class AutoPilot
             return;
         foreach (var place in _game.Dungeon.Structures)
         {
-            if (place is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true }
-                || (place.Definition.Kind == StructureKind.Research && place.Queue.Count == 0))
+            if (place is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true, IsIdleStudio: false })
                 continue;
             var crew = Mine().Where(u => u.Order is WorkOrder order && order.Structure == place).ToList();
             if (place.Definition.Kind == StructureKind.Resource && _game.Treasury.Available.Energy > PlentyEnergy)

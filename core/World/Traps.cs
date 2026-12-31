@@ -66,12 +66,18 @@ public sealed class Traps
     /// <summary>던전이 아는 함정인지. 플레이어의 화면에도 이때만 보인다.</summary>
     public bool IsFound(Structure trap) => trap.Owner == Side.Dungeon || _found.Contains(trap);
 
-    /// <summary>그 자리에 알고 피할 함정이 있는지. 함정은 주인의 적에게만 움직인다.</summary>
-    public bool IsKnownAt(Unit unit, CellRect body)
+    /// <summary>그 칸에 놓인, 그 유닛이 밟으면 움직일 함정. 함정은 주인의 적에게만 움직인다.</summary>
+    private Structure? ThreatAt(Unit unit, Cell cell) =>
+        _game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side ? trap : null;
+
+    /// <summary>그 칸에 알고 피할 함정이 있는지.</summary>
+    internal bool IsKnownAt(Unit unit, Cell cell) => ThreatAt(unit, cell) is { } trap && Knows(unit, trap);
+
+    internal bool IsKnownAt(Unit unit, CellRect body)
     {
         foreach (var cell in body.Cells())
         {
-            if (_game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && Knows(unit, trap))
+            if (IsKnownAt(unit, cell))
                 return true;
         }
         return false;
@@ -146,7 +152,7 @@ public sealed class Traps
     {
         foreach (var cell in unit.Body.Cells())
         {
-            if (_game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && IsReady(trap))
+            if (ThreatAt(unit, cell) is { } trap && IsReady(trap))
             {
                 Spring(trap, unit);
                 return;
@@ -200,7 +206,7 @@ public sealed class Traps
     }
 
     private List<Unit> EnemiesOn(Structure trap, IEnumerable<Cell> cells) =>
-        [.. cells.Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct().Where(u => u.Side != trap.Owner)];
+        [.. _game.Dungeon.UnitsIn(cells).Where(u => u.Side != trap.Owner)];
 
     private void Hit(Structure trap, Unit unit, Action? then)
     {

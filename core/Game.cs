@@ -48,6 +48,7 @@ public sealed class Game
         Seed = seed;
         Dice = new Dice(seed);
         Dungeon = new Dungeon(data.Floor, data.Tuning.Building.DoorHealth);
+        Passage = new Passage(Dungeon);
         Units = new Roster(this);
         Goods = new Goods(this);
         Facilities = new Facilities(this);
@@ -122,6 +123,7 @@ public sealed class Game
     public Expeditions Expeditions { get; }
     public Invasions Invasions { get; }
     public DebugTools Debug { get; }
+    internal Passage Passage { get; }
     internal Routes Routes { get; }
     internal Tactics Tactics { get; }
     internal Wounds Wounds { get; }
