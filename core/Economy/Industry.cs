@@ -60,7 +60,7 @@ public sealed class Industry
     internal Structure? FreeRefinery(Item corpse)
     {
         double coming = _game.Units.Where(u => u.Order is CollectOrder).SelectMany(u => u.Load).Where(i => i != corpse).Sum(i => i.Share);
-        return _game.Dungeon.Structures.FirstOrDefault(s => s is { Refinery: { } refinery, Owner: Side.Dungeon, IsBuilt: true }
+        return _game.Dungeon.Structures.FirstOrDefault(s => s is { Refinery: { } refinery, Owner: Side.Dungeon, IsBuilt: true, IsBeingMoved: false }
             && refinery.Used + coming + corpse.Share <= refinery.Capacity + 1e-6);
     }
 
@@ -68,6 +68,8 @@ public sealed class Industry
     {
         if (structure is not { Line: { } line, Owner: Side.Dungeon, IsBuilt: true } || !IsUnlocked(unit) || count is < 1 or > 99)
             return Refusal.NotAvailable;
+        if (structure.IsBeingMoved)
+            return Refusal.BeingMoved;
         if (unit.Production!.Shards > 0 && !_game.Core.WasActivated)
             return Refusal.NeedsCore;
         if (IsUnique(unit) && (count > 1 || CountOwned(unit) > 0))
@@ -88,6 +90,8 @@ public sealed class Industry
     {
         if (structure is not { Line: { } line, Owner: Side.Dungeon })
             return Refusal.NotAvailable;
+        if (structure.IsBeingMoved)
+            return Refusal.BeingMoved;
         if (index < 0)
         {
             if (line.Current is null)

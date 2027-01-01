@@ -187,7 +187,7 @@ internal sealed class Errands(Game game)
     private bool DoBreak(Unit unit, HumanMind mind, BreakChore smash, double dt)
     {
         var target = smash.Structure;
-        if (target.IsGone || RoomLeft(unit) < 1.0)
+        if (target.IsGone || !target.IsSolid || RoomLeft(unit) < 1.0)
             return false;
         unit.Intent = Intent.Demolish;
         game.Demolition.Assault(unit, target, mind.Squad.Room, 1.0, dt);
@@ -221,6 +221,8 @@ internal sealed class Errands(Game game)
     {
         ItemKind.CoreShard => mission != MissionKind.Occupy,
         ItemKind.Device => mission == MissionKind.Occupy,
+        // 분해해 둔 시설을 챙기면 무엇을 얻는지는 문서가 아직 정하지 않았다.
+        ItemKind.Pack => false,
         _ => mission == MissionKind.Salvage,
     };
 
