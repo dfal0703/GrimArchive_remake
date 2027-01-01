@@ -93,7 +93,11 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         var place = lab.PlaceOf(research);
         var refusal = lab.Check(research);
         bool isOpen = isDone || place is not null || refusal is null or Refusal.NotEnoughEnergy or Refusal.NotEnoughShards;
-        if (ui.Row(card, selected: place is not null, enabled: !isDone, note: () => Describe(research, refusal, isDone, place)))
+        bool isWaiting = place is not null && place.Queue[0] != research;
+        var sooner = new Rectangle(card.X + card.Width - 46f, card.Y + 38f, 36f, 32f);
+        // 카드 위에 놓인 단추를 누른 것은 카드를 누른 것으로 치지 않는다.
+        if (ui.Row(card, selected: place is not null, enabled: !isDone, note: () => Describe(research, refusal, isDone, place))
+            && !(isWaiting && ui.IsOver(sooner)))
             Choose(research, place, refusal);
         _shown.Add(research.Id);
 
@@ -114,7 +118,12 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         }
         else if (place is not null)
         {
-            ui.Label(line, $"연구시설 {Owned().IndexOf(place) + 1} · 대기 {place.Queue.IndexOf(research)}", 19f, Palette.Dim);
+            int turn = place.Queue.IndexOf(research);
+            ui.Label(line with { Width = sooner.X - line.X - 8f }, $"연구시설 {Owned().IndexOf(place) + 1} · 대기 {turn}", 19f, Palette.Dim);
+            if (ui.Press(sooner, note: () => new Note("먼저 하기").Add("대기 순서를 한 칸 앞당깁니다. 하던 연구를 미루어도 낸 자원과 나아간 만큼은 남습니다.")))
+                desk.Do(new ReorderResearchCommand(research.Id, turn - 1));
+            if (ui.IsDrawing)
+                Icons.Up(sooner.Center, 8f, Palette.Text);
         }
         else if (refusal is Refusal.NeedsResearch)
         {

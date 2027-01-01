@@ -42,6 +42,9 @@ internal sealed class Orders(Game game)
         CancelResearchCommand cancel => game.Data.Research.TryGetValue(cancel.Research, out var definition)
             ? game.Laboratory.Cancel(definition)
             : Refusal.NotAvailable,
+        ReorderResearchCommand reorder => game.Data.Research.TryGetValue(reorder.Research, out var definition)
+            ? game.Laboratory.Reorder(definition, reorder.Index)
+            : Refusal.NotAvailable,
         DisruptCommand disrupt => game.Invasions.Disrupt(disrupt.Way),
         DebugCommand debug => game.Debug.Do(debug.Action),
         DebugStockCommand stock => game.Debug.SetStock(new Cost(stock.Energy, stock.Shards)),

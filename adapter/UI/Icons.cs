@@ -76,6 +76,10 @@ internal static class Icons
         Canvas.Line(at + new Vector2(r, -r), at + new Vector2(-r, r), thickness, color);
     }
 
+    /// <summary>위로 가는 화살촉</summary>
+    public static void Up(Vector2 at, float r, Color color) =>
+        Canvas.Polygon([at + new Vector2(0f, -r * 0.7f), at + new Vector2(r, r * 0.6f), at + new Vector2(-r, r * 0.6f)], color);
+
     // 기술
 
     /// <summary>기술의 움직임을 본뜬 그림.</summary>
