@@ -28,6 +28,9 @@ internal sealed class MonsterBrain(Game game)
     /// <summary>맞은 뒤로 이만큼은 사선을 벗어날 생각을 한다(초).</summary>
     private const double CoverSeconds = 3.0;
 
+    /// <summary>머무는 방으로 돌아갈 길이 막혀 있으면 이만큼 뒤에 다시 찾아본다(초).</summary>
+    private const double LostSeconds = 1.0;
+
     private readonly Labor _labor = new(game);
 
     internal void Think(Unit unit, double dt)
@@ -58,7 +61,8 @@ internal sealed class MonsterBrain(Game game)
         }
         if (unit.Order is { } order && _labor.Do(unit, order, dt))
             return;
-        if (game.Senses.Listen(unit) || GoHome(unit))
+        // 머무는 방 밖에서는 소리에 멈춰 서지 않고 돌아간다.
+        if ((!unit.IsAstray && game.Senses.Listen(unit)) || GoHome(unit))
             return;
         Idle(unit);
     }
@@ -192,7 +196,11 @@ internal sealed class MonsterBrain(Game game)
 
     private bool GoHome(Unit unit)
     {
-        if (unit.Home is not { } home || game.Time < unit.AsideUntil)
+        if (game.Time < unit.AsideUntil)
+            return false;
+        if (unit.IsAstray)
+            FindWayBack(unit);
+        if (unit.Home is not { } home)
             return false;
         if (unit.At == home.Cell && !unit.Walk.IsStepping)
             return false;
@@ -206,6 +214,18 @@ internal sealed class MonsterBrain(Game game)
         }
         unit.Intent = Intent.Return;
         return game.Movement.Go(unit, PathGoal.Exactly(home.Cell));
+    }
+
+    /// <summary>머무는 방으로 돌아가 설 자리를 정한다. 떠나온 자리로 갈 수 없게 됐으면 그 곁의 빈자리다.</summary>
+    private void FindWayBack(Unit unit)
+    {
+        if (unit.Home is { } home && unit.Station.Area.Contains(home.Cell) && game.Routes.CanReach(unit, PathGoal.Exactly(home.Cell), default))
+            return;
+        var near = unit.Home?.Cell ?? Cell.At(unit.Station.Area.Center);
+        if (game.Routes.NearestOpen(unit, near, unit.Station) is { } cell)
+            unit.Home = new Post(cell, unit.Home?.Facing ?? unit.Facing);
+        else
+            unit.AsideUntil = game.Time + LostSeconds;
     }
 
     private void Idle(Unit unit)

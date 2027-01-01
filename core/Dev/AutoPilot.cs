@@ -158,7 +158,7 @@ public sealed class AutoPilot
     /// <summary>정원이 허락하는 만큼 가까운 유닛부터 그 방으로 보낸다. 앞에서 싸우는 유닛이 먼저 간다.</summary>
     private void Send(IEnumerable<Unit> units, Room room)
     {
-        foreach (var unit in units.Where(u => u.Heading != room)
+        foreach (var unit in units.Where(u => u.Station != room)
             .OrderBy(u => u.Definition.IsRanged).ThenBy(u => u.Body.GapTo(room.Area)).ThenBy(u => u.Id).ToList())
         {
             if (_give(new MoveCommand([unit.Id], Middle(room))) == Refusal.RoomFull)
@@ -356,7 +356,7 @@ public sealed class AutoPilot
         int wanted = Math.Min(Entry.Definition.Capacity, _game.Invasions.Arrived + 1);
         if (IsOpening)
             wanted = Math.Min(wanted, Mine().Count() / 4);
-        foreach (var unit in Mine().Where(u => !IsBusy(u) && !_guards.Contains(u) && u.Heading.IsCleared)
+        foreach (var unit in Mine().Where(u => !IsBusy(u) && !_guards.Contains(u) && u.Station.IsCleared)
             .OrderBy(u => u.Body.GapTo(Entry.Area)).ThenBy(u => u.Id).ToList())
         {
             int population = _guards.Sum(u => u.Definition.Population);
@@ -379,7 +379,7 @@ public sealed class AutoPilot
         var behind = _game.Dungeon.Rooms.Where(r => r.IsCleared && r.Index > front.Index).MinBy(r => r.Index) ?? front;
         if (ours >= theirs * 0.7 || hands.Any(u => u.Room == front))
             Send(hands.Where(u => u.HealthRatio > 0.35), front);
-        Send(hands.Where(u => u.Heading != front), behind);
+        Send(hands.Where(u => u.Station != front), behind);
     }
 
     // 나아가기
@@ -389,11 +389,11 @@ public sealed class AutoPilot
         var army = Army();
         if (army.Count == 0)
             return;
-        var home = army.Where(u => u.Heading.IsCleared).ToList();
+        var home = army.Where(u => u.Station.IsCleared).ToList();
         if (_target is { IsCleared: false } front)
         {
             // 한번 쳐들어가면 끝을 본다. 가는 길에 있는 유닛까지 쳐도 이기지 못할 싸움이면 모두 물러난다.
-            var force = army.Where(u => u.Heading == front).ToList();
+            var force = army.Where(u => u.Station == front).ToList();
             if (force.Sum(Power) >= Strength(front) * RetreatMargin)
             {
                 Send(home.Where(u => u.HealthRatio > 0.6), front);
@@ -417,7 +417,7 @@ public sealed class AutoPilot
         {
             // 남의 문은 부숴야 지나간다. 쳐들어갈 무리가 함께 두드린다.
             if (army.All(u => u.Order is not BreakOrder))
-                _give(new BreakCommand([.. army.Where(u => u.Room == staging).Select(u => u.Id)], door.Id));
+                _give(new BreakCommand([.. army.Where(u => u.Room == staging && u.Station == staging).Select(u => u.Id)], door.Id));
             return;
         }
         if (door.IsShut && _give(new DoorCommand(door.Id, true)) is not null)

@@ -19,14 +19,6 @@ internal sealed class Labor(Game game)
         _ => false,
     };
 
-    /// <summary>맡은 일이 끝났다. 정해 둔 지킬 자리가 있으면 그리로 돌아간다.</summary>
-    private static void Finish(Unit unit)
-    {
-        unit.Order = null;
-        unit.Effort = 0.0;
-        unit.Home = unit.Post;
-    }
-
     /// <summary>남의 문이 부서질 때까지 두드린다. 부서지면 그 앞을 지킨다.</summary>
     private bool BreakDown(Unit unit, Door door, double dt)
     {
@@ -45,7 +37,7 @@ internal sealed class Labor(Game game)
     {
         if (build.Site.Job is null)
         {
-            Finish(unit);
+            game.Population.Dismiss(unit);
             return false;
         }
         unit.Intent = Intent.Build;
@@ -64,14 +56,14 @@ internal sealed class Labor(Game game)
         var structure = work.Structure;
         if (structure is not { Workplace: { } workplace, Owner: Side.Dungeon, IsBuilt: true, IsGone: false, IsIdleStudio: false })
         {
-            Finish(unit);
+            game.Population.Dismiss(unit);
             return false;
         }
         if (IsSuspended(unit, structure))
             return false;
         if (workplace.Crew.Count >= workplace.Capacity)
         {
-            Finish(unit);
+            game.Population.Dismiss(unit);
             return false;
         }
         unit.Intent = Intent.Work;
@@ -92,7 +84,7 @@ internal sealed class Labor(Game game)
         if (!isOver && !IsSuspended(unit, place))
             return;
         if (game.Facilities.Leave(unit) && isOver && unit.Order is WorkOrder)
-            Finish(unit);
+            game.Population.Dismiss(unit);
     }
 
     /// <summary>그 시설의 일을 잠시 미루어야 하는지. 멈춰 두었거나, 코어가 부서졌거나, 방에 적이 들어와 있다.</summary>
@@ -111,7 +103,7 @@ internal sealed class Labor(Game game)
             // 먼저 거둬 갔으면 같은 방에 남은 다른 시체를 찾는다.
             if (NextItem(unit, collect.Room) is not { } next)
             {
-                Finish(unit);
+                game.Population.Dismiss(unit);
                 return false;
             }
             next.ClaimedBy = unit;
@@ -173,7 +165,7 @@ internal sealed class Labor(Game game)
         {
             // 넣을 곳이 없어졌다. 그 자리에 내려놓고 일을 마친다.
             game.Goods.PutDownLoad(unit);
-            Finish(unit);
+            game.Population.Dismiss(unit);
             return false;
         }
         unit.Intent = Intent.Carry;

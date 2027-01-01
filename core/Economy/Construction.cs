@@ -299,11 +299,16 @@ public sealed class Construction
         unit.Order is BuildOrder order && order.Site == site && unit.CanAct && !unit.Walk.IsStepping && unit.Target is null
         && unit.Body.GapTo(site.Area) == 1;
 
-    /// <summary>일을 마친 작업자들은 이어서 할 가까운 일을 찾는다.</summary>
+    /// <summary>일을 마친 작업자들은 이어서 할 가까운 일을 찾고, 없으면 돌아간다.</summary>
     private void ReleaseCrew(IWorkSite site)
     {
         foreach (var unit in _game.Units.BuildersOf(site))
-            unit.Order = NextSite(unit) is { } next ? new BuildOrder(next) : null;
+        {
+            if (NextSite(unit) is { } next)
+                unit.Order = new BuildOrder(next);
+            else
+                _game.Population.Dismiss(unit);
+        }
     }
 
     private IWorkSite? NextSite(Unit unit) => _game.Dungeon.Structures.Cast<IWorkSite>().Concat(_game.Dungeon.Doors)

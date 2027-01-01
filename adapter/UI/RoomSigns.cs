@@ -184,7 +184,7 @@ internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<
         float s = Scale;
         float x = at.X;
         int foes = Game.Territory.CountFoes(room);
-        var (inside, coming) = Game.Population.Of(room);
+        int count = Game.Population.Of(room).Total;
         int capacity = room.Definition.Capacity;
 
         Chip(Words.Of(room.Owner), Tints.Of(room.Owner));
@@ -196,7 +196,7 @@ internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<
             Say("정원", 18f, Palette.Dim);
             x += 6f * s;
         }
-        Say($"{inside + coming}/{capacity}", 27f, inside + coming >= capacity ? Palette.Warning : Color.White);
+        Say($"{count}/{capacity}", 27f, count >= capacity ? Palette.Warning : Color.White);
         x += 11f * s;
         if (foes > 0)
             Chip($"적 {foes}", Tints.Of(room.IsCleared ? Side.Human : Side.Wild));
@@ -225,27 +225,27 @@ internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<
         }
     }
 
-    /// <summary>정원만큼 나눈 칸. 와 있는 만큼 채우고, 오고 있는 만큼은 옅게 채운다.</summary>
+    /// <summary>정원만큼 나눈 칸. 방에 있는 만큼 채우고, 오고 있거나 일하러 나간 만큼은 옅게 채운다.</summary>
     private void DrawGauge(Room room, Rectangle area)
     {
-        var (inside, coming) = Game.Population.Of(room);
+        var count = Game.Population.Of(room);
         int capacity = room.Definition.Capacity;
-        var color = inside + coming >= capacity ? Palette.Warning : Tints.Of(Side.Dungeon);
+        var color = count.Total >= capacity ? Palette.Warning : Tints.Of(Side.Dungeon);
         for (int i = 0; i < capacity; i++)
         {
             var cell = area.Column(i, capacity, 3f * Scale);
-            Canvas.Rect(cell, i < inside ? color : i < inside + coming ? color.WithAlpha(0.45f) : Canvas.Rgb(0x3b3644));
+            Canvas.Rect(cell, i < count.Inside ? color : i < count.Total ? color.WithAlpha(0.45f) : Canvas.Rgb(0x3b3644));
         }
     }
 
     private Note Describe(Room room)
     {
-        var (inside, coming) = Game.Population.Of(room);
+        var count = Game.Population.Of(room);
         int foes = Game.Territory.CountFoes(room);
         var note = new Note(room.Name)
             .Add(room.IsCleared ? "아군이 확보한 방입니다. 시설을 지을 수 있습니다." : "야생이 차지한 방입니다. 적을 모두 쓰러뜨리면 확보합니다.", Tints.Of(room.Owner))
-            .Add($"방 정원 ({inside + coming}/{room.Definition.Capacity}) · 방 내부 {inside} · 이동 중 {coming}");
-        if (inside + coming >= room.Definition.Capacity)
+            .Add($"방 정원 ({count.Total}/{room.Definition.Capacity}) · 방 내부 {count.Inside} · 이동 중 {count.Coming}{(count.Away > 0 ? $" · 일하러 나감 {count.Away}" : "")}");
+        if (count.Total >= room.Definition.Capacity)
             note.Add("정원이 차서 더 보낼 수 없습니다.", Palette.Warning);
         if (foes > 0)
             note.Add(room.IsCleared ? $"침입한 적 {foes}" : $"보이는 적 {foes}", Palette.Danger);

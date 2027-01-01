@@ -70,22 +70,36 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
     {
         if (session.Do(command) is { } refusal)
         {
-            Complain(Words.Of(refusal));
-            if (refusal == Refusal.RoomFull && command is MoveCommand move && Game.Dungeon.RoomAt(move.To) is { } room)
-                FullRoom = (room, 0f);
+            Refuse(refusal);
             return false;
         }
         host.Sounds.Play(sound, 0.7f);
         return true;
     }
 
-    /// <summary>쉬고 있는 유닛 가운데 가장 가까운 하나에게 시킨다.</summary>
+    /// <summary>쉬고 있는 유닛 가운데 가장 가까운 하나에게 시킨다. 그 유닛이 갈 수 없으면 그다음으로 가까운 유닛에게 시킨다.</summary>
     public void SendNearest(Vector2 to, Func<int[], Command> order)
     {
-        if (Game.Units.Where(u => u.IsSpare).MinBy(u => Vector2.Distance(u.Position, to)) is { } hand)
-            Do(order([hand.Id]));
-        else
-            Complain(Words.Of(Refusal.NoWorker));
+        Refusal? nearest = null;
+        foreach (var hand in Game.Units.Where(u => u.IsSpare).OrderBy(u => Vector2.Distance(u.Position, to)).ToList())
+        {
+            if (session.Do(order([hand.Id])) is not { } refusal)
+            {
+                host.Sounds.Play(GameSounds.Order, 0.7f);
+                return;
+            }
+            nearest ??= refusal;
+            if (refusal is not (Refusal.RoomFull or Refusal.NoWay or Refusal.DoorShut))
+                break;
+        }
+        Refuse(nearest ?? Refusal.NoWorker);
+    }
+
+    private void Refuse(Refusal refusal)
+    {
+        Complain(Words.Of(refusal));
+        if (refusal == Refusal.RoomFull && Game.Population.LastFull is { } room)
+            FullRoom = (room, 0f);
     }
 
     /// <summary>이 네모(칸 좌표) 안에 있는, 명령을 내릴 수 있는 유닛들.</summary>

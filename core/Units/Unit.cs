@@ -21,6 +21,7 @@ public sealed class Unit
         At = at;
         Facing = facing;
         Room = room;
+        Station = room;
         Base = UnitStats.Of(definition.Stats);
         Stats = Base;
         Health = Base.MaxHealth;
@@ -59,8 +60,14 @@ public sealed class Unit
     /// <summary>있는 방. 문턱을 지나는 동안에는 방금 나온 방이다.</summary>
     public Room Room { get; internal set; }
 
-    /// <summary>옮겨 가라는 명령을 받았으면 그 방, 아니면 지금 있는 방.</summary>
-    public Room Heading => (Order as MoveOrder)?.Room ?? Room;
+    /// <summary>
+    /// 머무는 방. 정원은 이 방의 것을 쓴다. 옮겨 가라는 명령을 받으면 떠나기 전에 바뀌고, 잠깐 일하러 다녀오는 동안에는 그대로다.
+    /// 플레이어의 명령을 따르는 유닛에게만 뜻이 있다.
+    /// </summary>
+    public Room Station { get; internal set; }
+
+    /// <summary>맡은 일도 없이 머무는 방 밖에 있는지.</summary>
+    internal bool IsAstray => IsCommandable && Order is null && Room != Station;
 
     /// <summary>시설 안에 들어가 일하고 있으면 그 시설. 모습이 보이지 않고 맞지도 않는다.</summary>
     public Structure? Inside { get; internal set; }
@@ -285,14 +292,14 @@ public sealed class Unit
     /// <summary>배치모드에서 정한 지킬 자리. 일을 마치면 이리로 돌아온다.</summary>
     public Post? Post { get; internal set; }
 
-    /// <summary>지금 머물기로 한 자리. 싸우러 나섰다가 싸움이 끝나면 돌아온다.</summary>
+    /// <summary>지금 머물기로 한 자리. 싸우러 나섰다가 싸움이 끝나거나, 잠깐 일하러 다녀오면 돌아온다.</summary>
     public Post? Home { get; internal set; }
 
-    /// <summary>하던 일을 접고 그 자리를 지킬 곳으로 삼는다.</summary>
+    /// <summary>하던 일을 접고 그 자리를 지킬 곳으로 삼는다. 머무는 방 밖에 있으면 그 방으로 돌아간다.</summary>
     internal void Settle(Post post)
     {
         Order = null;
-        Home = post;
+        Home = Room == Station ? post : null;
         Facing = post.Facing;
         Intent = Intent.Idle;
     }
