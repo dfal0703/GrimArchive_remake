@@ -49,6 +49,10 @@ public sealed class Territory
         return lit && (unit.Stats.Stealth < 50.0 || _game.Units.Any(u => u.Side == Side.Dungeon && u.Awareness.Sees(unit)));
     }
 
+    /// <summary>그 방에서 플레이어의 화면에 보이는 적의 수. 방어 건물은 세지 않는다.</summary>
+    public int CountFoes(Room room) =>
+        _game.Units.Count(u => u.Side != Side.Dungeon && u.Room == room && !u.Definition.Structure && CanSee(u));
+
     /// <summary>유닛이 다른 방에 들어섰다.</summary>
     internal void OnEntered(Unit unit, Room room)
     {
