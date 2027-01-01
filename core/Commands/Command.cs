@@ -38,6 +38,7 @@ public readonly record struct SiteId(bool IsDoor, int Id)
 [JsonDerivedType(typeof(ActivateCoreCommand), "activateCore")]
 [JsonDerivedType(typeof(ResearchCommand), "research")]
 [JsonDerivedType(typeof(CancelResearchCommand), "cancelResearch")]
+[JsonDerivedType(typeof(ReorderResearchCommand), "reorderResearch")]
 [JsonDerivedType(typeof(DisruptCommand), "disrupt")]
 [JsonDerivedType(typeof(DebugCommand), "debug")]
 [JsonDerivedType(typeof(DebugStockCommand), "debugStock")]
@@ -94,6 +95,10 @@ public sealed record ActivateCoreCommand : Command;
 public sealed record ResearchCommand(int Structure, string Research) : Command;
 
 public sealed record CancelResearchCommand(string Research) : Command;
+
+/// <summary>걸어 둔 연구를 같은 시설의 줄에서 다른 차례로 옮긴다.</summary>
+/// <param name="Index">옮겨 갈 차례. 0이면 지금 하는 연구보다 먼저 한다</param>
+public sealed record ReorderResearchCommand(string Research, int Index) : Command;
 
 /// <summary>연구해 둔 방법으로 다음 침공을 방해한다.</summary>
 public sealed record DisruptCommand(HumanInsight Way) : Command;

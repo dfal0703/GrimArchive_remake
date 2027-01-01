@@ -74,6 +74,16 @@ public sealed class Laboratory
         return null;
     }
 
+    /// <summary>그 시설의 줄에서 차례를 바꾼다. 하던 연구를 뒤로 미루어도 낸 자원과 나아간 만큼은 남는다.</summary>
+    internal Refusal? Reorder(ResearchDefinition research, int index)
+    {
+        if (PlaceOf(research) is not { } structure || index < 0 || index >= structure.Queue.Count)
+            return Refusal.NotAvailable;
+        structure.Queue.Remove(research);
+        structure.Queue.Insert(index, research);
+        return null;
+    }
+
     /// <summary>시설을 잃었다. 시작하지 않은 연구는 자원이 풀리고, 시작한 연구는 낸 자원과 진행이 남는다.</summary>
     internal void Abandon(Structure structure)
     {
