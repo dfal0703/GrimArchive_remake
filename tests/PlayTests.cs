@@ -30,6 +30,8 @@ public class PlayTests
             game.TakeEvents();
             if (i % 10 == 0)
                 MovementTests.AssertApart(game);
+            foreach (var room in game.Dungeon.Rooms)
+                Assert.True(room.IsHall || game.Population.Of(room).Total <= room.Definition.Capacity, $"{game.Time:0.0}초 {room.Name}의 정원을 넘었다");
         }
         return game;
     }

@@ -20,7 +20,7 @@ internal sealed class UnitPanel(Desk desk, Ui ui, PanelStack stack, PlacementToo
 
         string role = isOpen ? $"{Words.Of(unit.Side)} · {Words.Of(unit.Definition.Role)}" : Words.Of(unit.Side);
         Icons.Portrait(ui, unit.Definition, stack.Head(
-            unit.Summoner is null ? role : $"{role} · 소환", isOurs ? Words.Of(unit.Intent) : unit.Room.Name, isOurs ? unit.Room.Name : ""));
+            unit.Summoner is null ? role : $"{role} · 소환", isOurs ? Words.Of(unit.Intent) : unit.Room.Name, isOurs ? Words.Whereabouts(unit) : ""));
 
         stack.Gauge(unit.Health, unit.Base.MaxHealth, Slice.BarRed, isOpen ? null : Words.Percent(unit.HealthRatio));
         if (unit.Base.MaxMana > 0.0 && isOpen)

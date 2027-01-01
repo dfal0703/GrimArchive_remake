@@ -69,6 +69,10 @@ internal static class Words
         _ => "인류",
     };
 
+    /// <summary>있는 방. 다른 방의 인원으로 세고 있으면 그 방도 적는다.</summary>
+    public static string Whereabouts(Unit unit) =>
+        unit.IsCommandable && unit.Station != unit.Room ? $"{unit.Room.Name} ({unit.Station.Name} 소속)" : unit.Room.Name;
+
     public static string Of(UnitRole role) => role switch
     {
         UnitRole.MeleeTank => "근접 방어",
