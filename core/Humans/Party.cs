@@ -70,6 +70,9 @@ public sealed class Party
     /// <summary>조사를 마친 시설의 종류. 떠날 때 받은 기록에서 시작한다.</summary>
     internal HashSet<string> Investigated { get; } = [];
 
+    /// <summary>한 번이라도 풀어 본 함정의 종류. 떠날 때 받은 기록에서 시작한다.</summary>
+    internal HashSet<string> Tackled { get; } = [];
+
     /// <summary>이번에 만나, 기록에서 보았다고 이미 말한 종.</summary>
     internal HashSet<string> Remembered { get; } = [];
 

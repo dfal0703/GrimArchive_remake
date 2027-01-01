@@ -127,6 +127,7 @@ internal static class Words
         Intent.Search => "적 찾기",
         Intent.Listen => "소리 확인",
         Intent.Investigate => "조사",
+        Intent.Disarm => "함정 해제",
         Intent.Return => "복귀",
         Intent.Build => "현장 작업",
         Intent.Work => "시설 작업",

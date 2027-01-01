@@ -31,6 +31,25 @@ public sealed record TakeRelicChore(Structure Relic) : Chore
     public double Done { get; set; }
 }
 
+/// <summary>알아본 함정을 푼다.</summary>
+public sealed record DisarmChore(Structure Trap) : Chore
+{
+    public double Done { get; set; }
+}
+
+/// <summary>함정 앞에서 풀 사람의 답을 듣고, 그 사람이 올 때까지 기다린다.</summary>
+public sealed record AwaitChore(Structure Trap) : Chore
+{
+    /// <summary>언제까지 기다리는지.</summary>
+    internal double Until { get; set; }
+
+    /// <summary>풀러 오기로 한 사람.</summary>
+    internal Unit? Worker { get; set; }
+
+    /// <summary>함정을 찾았다는 말을 들은 사람들. 찾은 사람도 든다. 오기로 하고 늦은 사람은 빠진다.</summary>
+    internal List<Unit> Heard { get; init; } = [];
+}
+
 /// <summary>한 사람의 기억. 스스로 본 것과 동료에게 들은 것만 안다.</summary>
 public sealed class HumanMind
 {
@@ -82,6 +101,9 @@ public sealed class HumanMind
 
     /// <summary>지금 혼자 하는 일.</summary>
     public Chore? Chore { get; internal set; }
+
+    /// <summary>길을 막아서 먼저 치우기로 한 함정을 두고 하는 일. 마치면 하던 일로 돌아간다.</summary>
+    internal Chore? Barrier { get; set; }
 
     /// <summary>다가서거나 닿지 못해 이번 방에서는 그만둔 것들.</summary>
     internal HashSet<object> GivenUp { get; } = [];

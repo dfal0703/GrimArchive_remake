@@ -43,6 +43,7 @@ public sealed class Expeditions
         foreach (var member in plan.Members)
             party.Coming.Enqueue(member);
         party.Investigated.UnionWith(party.Briefing.Investigated);
+        party.Tackled.UnionWith(party.Briefing.Tackled);
         _parties.Add(party);
         return party;
     }

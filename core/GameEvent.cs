@@ -83,6 +83,7 @@ public enum SpeechTopic
     EnemySpotted,
     TrapSpotted,
     TrapRemembered,
+    TrapTaken,
     WayRemembered,
     KindRemembered,
     Investigate,
@@ -112,6 +113,12 @@ public sealed record MoveAbandoned(Structure Structure, Refusal Why) : GameEvent
 public sealed record StructureLost(Structure Structure, bool Dismantled) : GameEvent;
 
 public sealed record TrapSprung(Structure Trap) : GameEvent;
+
+/// <summary>인류가 함정을 풀어 없앴다.</summary>
+public sealed record TrapDisarmed(Structure Trap, Unit By) : GameEvent;
+
+/// <summary>인류가 함정을 풀다가 건드렸다. 함정이 쉬는 중이었으면 움직이지는 않는다.</summary>
+public sealed record TrapFumbled(Structure Trap, Unit By) : GameEvent;
 
 public sealed record RoomCleared(Room Room) : GameEvent;
 

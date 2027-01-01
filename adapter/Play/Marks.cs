@@ -185,6 +185,12 @@ internal sealed class Marks(Desk desk, Theme theme)
         {
             DrawWork(structure, bottom + new Vector2(0f, -15f * Zoom), width);
         }
+        if (Game.Disarming.ProgressOn(structure) is { } progress)
+        {
+            var bar = new Rectangle(MathF.Round(top.X - width / 2f), MathF.Round(top.Y - 6f * Zoom), width, MathF.Round(9f * Zoom));
+            DrawBar(bar, (float)progress, Palette.Warning);
+            Canvas.OutlinedText($"해제 {Words.Percent(progress)}", new Vector2(top.X, bar.Y - 22f * Zoom), 18f * Zoom, Palette.Warning, Color.Black, TextAlign.Center);
+        }
         // 방어 건물은 유닛의 체력 막대가 대신한다.
         double most = Game.Hauling.MostHealthOf(structure);
         bool isHurt = structure.IsBuilt && structure.Health < most - 0.5;

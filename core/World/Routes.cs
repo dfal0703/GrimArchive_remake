@@ -26,6 +26,9 @@ internal sealed class Routes(Game game)
     /// <summary>아는 함정은 이만큼 돌아서라도 피한다(칸).</summary>
     private const double TrapCost = 40.0;
 
+    /// <summary>싸우지 않는 인류가 아는 함정의 바로 옆 칸을 지나는 값(칸).</summary>
+    private const double TrapSideCost = 2.0;
+
     /// <summary>길을 막은 것을 부수고 지나가는 값(칸). 부수는 동안 걸었을 거리에 가깝다.</summary>
     private const double BreachCost = 8.0;
 
@@ -45,6 +48,7 @@ internal sealed class Routes(Game game)
 
     private readonly Pathfinder _pathfinder = new(game.Dungeon);
     private readonly List<Vector2> _shunned = [];
+    private readonly HashSet<Cell> _besideTraps = [];
 
     /// <summary>
     /// 그 목표까지 가는 길. 갈 수 없으면 null이다. 방금 막다른 길로 드러난 목표는 잠시 다시 찾지 않는다.
@@ -82,10 +86,16 @@ internal sealed class Routes(Game game)
     internal bool IsOnWay(Unit unit, PathGoal goal, WalkRules rules) =>
         unit.Walk is { Path.Count: > 0 } walk && walk.Goal == goal && walk.Rules == rules && walk.Version == game.Dungeon.Version;
 
-    /// <summary>쏘는 유닛이 곁을 지나지 않으려는 적들의 자리를 적어 둔다. 노리는 적은 뺀다.</summary>
+    /// <summary>쏘는 유닛이 곁을 지나지 않으려는 적들의 자리와, 인류가 가까이 가지 않으려는 함정의 둘레를 적어 둔다. 노리는 적은 뺀다.</summary>
     private void Shun(Unit unit, Unit? quarry)
     {
         _shunned.Clear();
+        _besideTraps.Clear();
+        if (unit is { Mind: { IsAlone: false } mind, Target: null })
+        {
+            foreach (var (cell, _) in mind.Traps.Standing)
+                _besideTraps.UnionWith(cell.ToRect().Grow(1).Cells());
+        }
         if (quarry is null || unit.Definition.Role != UnitRole.RangedAttacker)
             return;
         foreach (var (enemy, sighting) in unit.Awareness.Enemies)
@@ -188,6 +198,8 @@ internal sealed class Routes(Game game)
                 cost += BreachCost;
             if (game.Traps.IsKnownAt(unit, cell))
                 cost += TrapCost;
+            else if (game.Routes._besideTraps.Contains(cell))
+                cost += TrapSideCost;
             if (_dungeon.UnitAt(cell) is { } other && other != unit)
             {
                 if (other.IsEnemyOf(unit) && !rules.PastEnemies)
