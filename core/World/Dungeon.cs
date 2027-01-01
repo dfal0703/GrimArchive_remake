@@ -203,9 +203,7 @@ public sealed class Dungeon
     public bool IsFree(CellRect body, Unit? self = null) => !IsBlocked(body) && Occupant(body, self) is null;
 
     /// <summary>방 안에서 그 칸에 가장 가까운, 몸이 들어갈 빈자리.</summary>
-    /// <param name="avoid">비워 두어야 하는 자리</param>
-    internal Cell? NearestFree(Cell near, CellSize size, Room room, CellRect? avoid = null) =>
-        room.Nearest(near, size, body => avoid?.Overlaps(body) != true && IsFree(body));
+    internal Cell? NearestFree(Cell near, CellSize size, Room room) => room.Nearest(near, size, body => IsFree(body));
 
     /// <summary>두 칸 사이가 트였는지. 어느 쪽에서 보아도 같은 답이 나온다.</summary>
     public bool HasSight(Cell a, Cell b)

@@ -41,6 +41,11 @@ internal sealed class Yielding(Game game)
             if (GiveWay(other, unit))
                 other.AsideUntil = game.Time + AsideSeconds;
         }
+        else if (other is { Target: null, Cast: null, Walk.IsMoving: false, Order: BuildOrder { Site: Structure { IsPlan: true } } })
+        {
+            // 지을 자리가 비기를 기다리는 작업자다. 거기서 나올 길목에 붙어 섰으면 서로 기다리느라 끝나지 않는다.
+            GiveWay(other, unit);
+        }
         else if (IsFacing(other, unit))
         {
             // 통로를 빠져나오는 쪽이 먼저고, 물러날 수 있는 쪽이 양보한다.

@@ -1,3 +1,5 @@
+using Grim.Core.Units;
+
 namespace Grim.Core.World;
 
 /// <summary>방 안의 길이 이어져 있는지 따지는 일. 무언가를 놓아도 끊기지 않는지, 어디에 서야 나갈 수 있는지.</summary>
@@ -33,11 +35,31 @@ internal sealed class Passage(Dungeon dungeon)
             return false;
 
         var cutOff = room.Area.Cells().Where(c => dungeon.UnitAt(c) is not null && !blocked.Contains(c) && !_reached.Contains(c)).ToList();
-        if (cutOff.Count == 0)
-            return true;
-        // 그 전부터 갇혀 있던 유닛 때문에 안 된다고 하지는 않는다.
-        Flood(_reached, [start], OneCell, room, null);
-        return !cutOff.Any(_reached.Contains);
+        if (cutOff.Count > 0)
+        {
+            // 그 전부터 갇혀 있던 유닛 때문에 안 된다고 하지는 않는다.
+            Flood(_reached, [start], OneCell, room, null);
+            if (cutOff.Any(_reached.Contains))
+                return false;
+        }
+        return !ShutsInLarge(room, blocked);
+    }
+
+    /// <summary>
+    /// 몸이 한 칸보다 큰 아군이 갇히는지. 칸으로만 이어 보면 그 몸이 지나지 못할 좁은 길도 길로 친다. 야생의 유닛은 길을 막은 것을 부수고 나오므로 따지지 않는다.
+    /// </summary>
+    private bool ShutsInLarge(Room room, CellRect blocked)
+    {
+        foreach (var unit in dungeon.UnitsIn(room.Area.Cells()))
+        {
+            if (unit is not { Side: Side.Dungeon, Definition: { Structure: false, Size.Area: > 1 } }
+                || unit.Body.Overlaps(blocked) || !HasWayOut(unit.Body, room))
+                continue;
+            FloodFromGates(_reached, unit.Definition.Size, room, blocked);
+            if (!_reached.Contains(unit.At))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
