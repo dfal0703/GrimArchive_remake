@@ -13,6 +13,7 @@ internal sealed class Tactics
     private readonly Targeting _targeting;
     private readonly AttackChoice _attacks;
     private readonly Support _support;
+    private readonly Drill _drill;
 
     internal Tactics(Game game)
     {
@@ -20,6 +21,7 @@ internal sealed class Tactics
         _targeting = new Targeting(game);
         _attacks = new AttackChoice(game);
         _support = new Support(game);
+        _drill = new Drill(game, _attacks, _support);
     }
 
     /// <summary>
@@ -41,10 +43,20 @@ internal sealed class Tactics
         if (target is null)
             return false;
 
-        if (!unit.IsHelpless && unit.Recovery <= 0.0)
+        if (!unit.IsHelpless && unit.Recovery <= 0.0 && !_drill.TryAttack(unit))
             Engage(unit, target, within, forced is not null);
         return true;
     }
+
+    /// <summary>그 명령을 받으면 지금 바로 쓸 기술이 있는지.</summary>
+    /// <param name="marked">제압할 적</param>
+    internal bool CanFollow(Unit unit, DirectiveKind kind, Unit? marked) => _drill.Pick(unit, kind, marked, attacksOnly: false) is not null;
+
+    /// <summary>그 적을 제압할 공격을 지금 쓸 수 있는지.</summary>
+    internal bool CanBind(Unit unit, Unit enemy) => _drill.Pick(unit, DirectiveKind.Suppress, enemy, attacksOnly: true) is not null;
+
+    /// <summary>그쪽에서 도움이 급한 이들.</summary>
+    internal IEnumerable<Unit> InPeril(Side side) => _support.InPeril(side);
 
     /// <summary>싸울 적이 있으면 싸우고, 방금 싸움이 끝났으면 멈춰 서서 그만큼 경계하게 한다.</summary>
     internal bool FightOrWatch(Unit unit, Room? within, double alertSeconds)

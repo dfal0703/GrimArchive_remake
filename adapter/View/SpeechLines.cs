@@ -53,6 +53,13 @@ internal static class SpeechLines
         [SpeechTopic.Rest] = Order(SpeechTone.Calm, 60, "잠깐 숨을 돌리자.", "상처부터 돌봐라. 쉬었다 간다."),
         [SpeechTopic.SetForth] = Order(SpeechTone.Alert, 60, "침공을 개시한다! 던전으로 진입!", "가자! 이 던전을 정복한다!"),
 
+        // 원본 게임의 대사
+        [SpeechTopic.FocusFire] = Order(SpeechTone.Alert, 72, "{을} 집중 공격하라!", "전원 {을} 노려라!", "{} 하나만 노려라! 집중 공격!"),
+        [SpeechTopic.StrikeHard] = Order(SpeechTone.Alert, 72, "지금이다! 강하게 쳐라!", "한 방에 끝내자! 강공격!"),
+        [SpeechTopic.Suppress] = Order(SpeechTone.Alert, 72, "{을} 제압하라!", "{}의 발을 묶어라!", "{}부터 묶어라! 제압!"),
+        [SpeechTopic.Protect] = Order(SpeechTone.Alert, 72, "{을} 보호하라!", "{이} 위험하다! 지켜라!", "{} 곁을 지켜라!"),
+        [SpeechTopic.ProtectMe] = Order(SpeechTone.Alert, 72, "내가 위험하다! 나를 지켜라!", "나부터 지켜라! 위험하다!"),
+
         [SpeechTopic.Panicked] = Own(SpeechTone.Panic, 85, "으아아아악!", "더는 안 돼…!", "몸이 움직이지 않아…"),
         [SpeechTopic.Fled] = Own(SpeechTone.Panic, 90, "난 살아남을거야!!!!", "흐아아악", "더는 못 싸워!!"),
         [SpeechTopic.LeaderLost] = Own(SpeechTone.Panic, 82, "리더가 죽었다!", "리더가 쓰러졌어!"),

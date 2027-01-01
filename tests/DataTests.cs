@@ -118,6 +118,18 @@ public class DataTests
         Assert.Contains("nobody", error.Message);
     }
 
+    [Theory]
+    [InlineData("\"concept\": \"bandits\", ", "")]
+    [InlineData("\"concept\": \"bandits\", ", "\"concept\": \"nobody\", ")]
+    [InlineData("[ \"protect\", \"suppress\", \"strike\" ]", "[ \"protect\", \"suppress\" ]")]
+    public void 리더가_내릴_명령의_차례가_없으면_알린다(string text, string broken)
+    {
+        var sources = DataSources.Read(Files.Read);
+        Assert.Contains(text, sources.Invasions.Json);
+        var invasions = sources with { Invasions = new("invasions.json", sources.Invasions.Json.Replace(text, broken)) };
+        Assert.Contains("invasions.json", Assert.Throws<GameDataException>(() => GameDataParser.Parse(invasions)).Message);
+    }
+
     [Fact]
     public void 이름을_잘못_적으면_알린다()
     {

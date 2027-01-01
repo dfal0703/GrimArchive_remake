@@ -124,6 +124,11 @@ public static class GameDataParser
         Require(!skill.Projectile || (skill.Aim != SkillAim.Self && skill.Area == SkillArea.Target), file, $"{where}: 날아가는 기술은 한 명만 노린다.");
         Require((skill.Motion == SkillMotion.None) == (skill.MotionCells == 0) || skill.Motion is SkillMotion.Behind or SkillMotion.Swap, file,
             $"{where}: motion과 motionCells는 함께 적어야 한다.");
+        foreach (var (kind, rank) in skill.Directives ?? new Dictionary<DirectiveKind, int>())
+        {
+            Require(kind != DirectiveKind.Focus && rank >= 1, file, $"{where}: directives에는 strike, suppress, protect의 차례를 1부터 적는다.");
+            Require(kind != DirectiveKind.Strike || (skill.Aim == SkillAim.Enemy && skill.Damage is not null), file, $"{where}: 적을 다치게 하는 기술만 strike에 이을 수 있다.");
+        }
         foreach (var effect in skill.Effects)
         {
             bool sound = effect switch
@@ -235,6 +240,8 @@ public static class GameDataParser
         foreach (var party in plan.Opening.Append(plan.Occupiers))
         {
             Require(party.Members.Count > 0, file, $"'{party.Name}'에 아무도 없다.");
+            Require(party.Concept is null ? !party.HasLeader : plan.Concepts.Any(c => c.Id == party.Concept), file,
+                $"'{party.Name}': 리더가 있으면 concept에 concepts의 id를 적어야 한다.");
             foreach (string id in party.Members)
                 CheckHuman(id, $"'{party.Name}'");
         }
@@ -245,6 +252,8 @@ public static class GameDataParser
             string where = $"무리 '{concept.Id}'";
             foreach (string id in concept.Leaders.Keys.Concat(concept.Members.Keys))
                 CheckHuman(id, where);
+            Require(concept.Directives.Order().SequenceEqual([DirectiveKind.Strike, DirectiveKind.Suppress, DirectiveKind.Protect]), file,
+                $"{where}: directives에는 strike, suppress, protect를 먼저 내리는 차례로 한 번씩 적어야 한다.");
             Require(concept.Sizes.Count > 0 && concept.Sizes.Keys.All(n => n is >= 1 and <= 6), file, $"{where}: 인원은 1~6명이다.");
             Require(concept.Sizes.Values.Sum() > 0.0 && concept.Leaders.Values.Sum() > 0.0 && concept.Members.Values.Sum() > 0.0
                 && concept.Missions.Values.Sum() > 0.0, file, $"{where}: 비중의 합은 0보다 커야 한다.");
@@ -290,6 +299,8 @@ public static class GameDataParser
         Require(tuning.Humans is { Morale: >= -100.0 and <= 100.0, Capacity: > 0.0, EntryInterval: >= 0.0 }, file,
             "humans: morale은 -100~100, capacity는 0보다 커야 한다.");
         Require(tuning.Humans.Disarm.Seconds > 0.0, file, "humans.disarm.seconds는 0보다 커야 한다.");
+        Require(tuning.Humans.Directives is { Cooldown: > 0.0, Seconds: > 0.0, NewFocus: >= 1.0, SwitchFocus: >= 1.0, ChaseSeconds: >= 0.0 }, file,
+            "humans.directives: cooldown과 seconds는 0보다 크고, newFocus와 switchFocus는 1 이상, chaseSeconds는 0 이상이어야 한다.");
         Require(tuning.Humans.HallSeconds >= 0.0 && tuning.Humans.HallSeconds <= tuning.Humans.MusterSeconds, file,
             "humans: hallSeconds는 0 이상이고 musterSeconds보다 길 수 없다.");
     }

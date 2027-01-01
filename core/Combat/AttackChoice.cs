@@ -15,23 +15,25 @@ internal sealed class AttackChoice(Game game)
         var skills = unit.Definition.Skills;
         for (int slot = 0; slot < skills.Count; slot++)
         {
-            var skill = skills[slot];
-            if (skill.Aim is SkillAim.Ally or SkillAim.Tower || !game.Fighting.IsReady(unit, slot))
+            if (!CanUse(unit, slot, target))
                 continue;
-            bool usable = skill.Aim == SkillAim.Self
-                ? IsRightTime(unit, skill, target) && CanSummon(unit, skill)
-                : InReach(unit, skill, target) && IsRightTime(unit, skill, target);
-            if (!usable)
-                continue;
-            double score = Priority(unit, skill, target);
+            double score = Priority(unit, skills[slot], target);
             if (score > bestScore)
                 (best, bestScore) = (slot, score);
         }
         return best;
     }
 
+    /// <summary>지금 자리에서 그 상대에게 쓸 수 있는 공격인지.</summary>
+    internal bool CanUse(Unit unit, int slot, Unit target)
+    {
+        var skill = unit.Definition.Skills[slot];
+        return skill.Aim is not (SkillAim.Ally or SkillAim.Tower) && game.Fighting.IsReady(unit, slot)
+            && (skill.Aim == SkillAim.Self ? CanSummon(unit, skill) : InReach(unit, skill, target)) && IsRightTime(unit, skill, target);
+    }
+
     /// <summary>쓸 수 있는 공격끼리 견주는 점수.</summary>
-    private double Priority(Unit unit, SkillDefinition skill, Unit target)
+    internal double Priority(Unit unit, SkillDefinition skill, Unit target)
     {
         double expected = 0.0;
         if (skill.Damage is { } damage)

@@ -70,6 +70,11 @@ public enum SpeechTopic
     GoHome,
     Rest,
     SetForth,
+    FocusFire,
+    StrikeHard,
+    Suppress,
+    Protect,
+    ProtectMe,
 
     // 본인의 변화
     Panicked,
