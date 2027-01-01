@@ -211,6 +211,23 @@ public class ConstructionTests
     }
 
     [Fact]
+    public void 작업자를_부를_때마다_쉬던_유닛이_하나씩_더_와서_넷까지_붙는다()
+    {
+        var game = Ready();
+        for (int x = 10; x < 15; x++)
+            game.Put("tumbler", x, 41);
+        var site = Plan(game, "clock_tower", 12, 43);
+        // 짓기로 하면 한 명이 저절로 간다.
+        for (int hands = 1; hands < Construction.MostHands; hands++)
+        {
+            Assert.Equal(hands, game.Units.BuildersOf(site).Count());
+            Assert.Null(game.Do(new AssistCommand([], SiteId.Of(site))));
+        }
+        Assert.Equal(Construction.MostHands, game.Units.BuildersOf(site).Count());
+        Assert.Equal(Refusal.FacilityFull, game.Do(new AssistCommand([], SiteId.Of(site))));
+    }
+
+    [Fact]
     public void 허물면_절반을_돌려받고_부서지면_아무것도_받지_못한다()
     {
         var game = Ready();
