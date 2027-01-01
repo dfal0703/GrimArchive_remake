@@ -130,6 +130,8 @@ internal sealed class Marks(Desk desk, Theme theme)
     private void DrawUnit(Figure figure, bool isMarked, bool isNamed)
     {
         var unit = figure.Unit;
+        if (unit.IsAlive && Game.Expeditions.IsMarked(unit))
+            DrawCrosshair(desk.Camera.ToCanvas(unit.Position));
         bool isBusy = unit.Target is not null || Game.Time - unit.LastHurt < ShowAfterHurt;
         bool isHurt = unit.HealthRatio < 0.995 || unit.Shield > 0.0;
         if (!isMarked && !isHurt && !isBusy && unit.Statuses.Count == 0)
@@ -154,6 +156,16 @@ internal sealed class Marks(Desk desk, Theme theme)
         // 여럿을 골랐을 때 이름까지 띄우면 서로 겹쳐 읽히지 않는다.
         if (isNamed && unit.Statuses.Count == 0)
             Canvas.OutlinedText(unit.Name, new Vector2(at.X, bar.Y - 25f * Zoom), 21f * Zoom, Canvas.Mix(Tints.Of(unit.Side), Color.White, 0.55f), Color.Black, TextAlign.Center);
+    }
+
+    /// <summary>인류의 리더가 함께 치라고 가리킨 유닛의 과녁.</summary>
+    private void DrawCrosshair(Vector2 at)
+    {
+        float radius = 24f * Zoom;
+        Canvas.Ring(at, radius, 6f * Zoom, Color.Black.WithAlpha(0.5f));
+        Canvas.Ring(at, radius, 3f * Zoom, Palette.Danger);
+        foreach (var way in new[] { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY })
+            Canvas.Line(at + way * radius * 0.65f, at + way * radius * 1.35f, 3f * Zoom, Palette.Danger);
     }
 
     private static void DrawBar(Rectangle bar, float ratio, Color color, float lagging = 0f)

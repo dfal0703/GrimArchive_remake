@@ -112,6 +112,15 @@ internal static class Words
         _ => "리더를 잃은 충격",
     };
 
+    /// <summary>인류의 리더가 싸움에서 내리는 명령.</summary>
+    public static string Of(DirectiveKind kind) => kind switch
+    {
+        DirectiveKind.Focus => "집중 공격",
+        DirectiveKind.Strike => "강공격",
+        DirectiveKind.Suppress => "제압",
+        _ => "보호",
+    };
+
     /// <summary>유닛이 지금 무엇을 하고 있는지.</summary>
     public static string Of(Intent intent) => intent switch
     {
