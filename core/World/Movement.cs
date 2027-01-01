@@ -173,6 +173,9 @@ public sealed class Movement
         double spare = dt;
         if (walk.IsStepping)
             spare = Advance(unit, dt);
+        // 방금 들어선 칸의 함정에 죽었으면 거기서 끝이다. 다음 걸음을 떼면 죽은 몸이 그 앞 칸을 차지해 길을 막는다.
+        if (!unit.IsAlive)
+            return;
         if (!walk.IsStepping && spare > 0.0)
         {
             if (walk.Path.Count == 0 || !unit.CanMove)
