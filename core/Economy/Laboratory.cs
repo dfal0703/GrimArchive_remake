@@ -54,6 +54,8 @@ public sealed class Laboratory
     {
         if (structure is not { Definition.Kind: StructureKind.Research, IsBuilt: true, Owner: Side.Dungeon })
             return Refusal.NotAvailable;
+        if (structure.IsBeingMoved)
+            return Refusal.BeingMoved;
         if (Check(research) is { } refusal)
             return refusal;
         _game.Treasury.Hold(CostOf(research));
@@ -66,11 +68,25 @@ public sealed class Laboratory
     {
         if (PlaceOf(research) is not { } structure)
             return Refusal.NotAvailable;
+        if (structure.IsBeingMoved)
+            return Refusal.BeingMoved;
         structure.Queue.Remove(research);
         if (_paid.Remove(research.Id))
             _game.Treasury.Refund(PriceOf(research));
         else
             _game.Treasury.Free(PriceOf(research));
+        return null;
+    }
+
+    /// <summary>그 시설의 줄에서 차례를 바꾼다. 하던 연구를 뒤로 미루어도 낸 자원과 나아간 만큼은 남는다.</summary>
+    internal Refusal? Reorder(ResearchDefinition research, int index)
+    {
+        if (PlaceOf(research) is not { } structure || index < 0 || index >= structure.Queue.Count)
+            return Refusal.NotAvailable;
+        if (structure.IsBeingMoved)
+            return Refusal.BeingMoved;
+        structure.Queue.Remove(research);
+        structure.Queue.Insert(index, research);
         return null;
     }
 

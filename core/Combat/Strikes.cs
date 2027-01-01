@@ -21,7 +21,7 @@ internal sealed class Strikes(Game game)
         var skill = cast.Skill;
         double noticedFor = cast.Noticed.TryGetValue(target, out double since) ? game.Time - since : -1.0;
         double reaction = CombatMath.ReactionSeconds(
-            target.Stats, target.IsHuman ? Morale.ReactionScale(target.Mood) : 1.0);
+            target.Stats, (target.IsHuman ? Morale.ReactionScale(target.Mood) : 1.0) / target.Alertness);
         bool ready = noticedFor >= reaction && !damage.Ambush;
         bool ambush = !ready;
         bool stout = ambush && target.Definition.Trait(TraitKind.AmbushGuard) is not null;

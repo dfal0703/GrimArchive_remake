@@ -9,8 +9,8 @@ namespace Grim.Core.Humans;
 /// </summary>
 internal sealed class HumanBrain(Game game)
 {
-    /// <summary>조사하다 끊기면 잃는 진행의 비율.</summary>
-    private const double InterruptLoss = 0.5;
+    /// <summary>조사하거나 함정을 풀다 끊기면 남는 진행의 비율.</summary>
+    internal const double InterruptLoss = 0.5;
 
     /// <summary>소리를 한 번 확인한 뒤 이만큼은 다시 멈춰 서지 않는다(초). 옆방의 싸움이 길어져도 하던 일을 마치게 한다.</summary>
     private const double ListenInterval = 12.0;
@@ -26,6 +26,14 @@ internal sealed class HumanBrain(Game game)
             RunAway(unit, mind, dt);
             return;
         }
+        if (game.Disarming.ClearWay(unit, mind, dt))
+            return;
+        Act(unit, mind, squad, dt);
+        game.Disarming.WatchStep(unit, mind);
+    }
+
+    private void Act(Unit unit, HumanMind mind, Squad squad, double dt)
+    {
         bool isOutside = mind.EnterAt is not null || unit.Room != squad.Room;
         if (squad.Stage != SquadStage.Leave && isOutside && Cross(unit, mind, dt))
             return;
@@ -70,9 +78,26 @@ internal sealed class HumanBrain(Game game)
         }
         if (!game.Tactics.FightOrWatch(unit, within, game.Tuning.Humans.AlertSeconds))
             return false;
-        if (!wasFighting && mind.Chore is InvestigateChore investigation)
-            investigation.Done *= InterruptLoss;
+        if (!wasFighting)
+        {
+            Interrupt(mind.Chore);
+            Interrupt(mind.Barrier);
+        }
         return true;
+    }
+
+    /// <summary>손대던 일이 끊겨, 들인 시간의 일부를 잃는다.</summary>
+    internal static void Interrupt(Chore? chore)
+    {
+        switch (chore)
+        {
+            case InvestigateChore investigate:
+                investigate.Done *= InterruptLoss;
+                break;
+            case DisarmChore disarm:
+                disarm.Done *= InterruptLoss;
+                break;
+        }
     }
 
     /// <summary>싸움이 끝난 뒤 잠시 둘러본다. 들려온 소리가 있으면 그쪽을 본다.</summary>
@@ -86,15 +111,15 @@ internal sealed class HumanBrain(Game game)
 
     /// <summary>
     /// 들려온 소리에 하던 일을 멈출지. 물건을 챙기거나 시설과 코어를 다루는 사람, 모이거나 문을 부수거나 돌아가는 무리는 하던 일을 잇는다.
-    /// 하던 조사는 함정이 움직인 소리로는 멈추지 않는다.
+    /// 하던 조사와 함정을 푸는 일은 함정이 움직인 소리로는 멈추지 않는다.
     /// </summary>
     private bool TakesNotice(Unit unit, HumanMind mind)
     {
-        if (mind.Squad.Stage != SquadStage.Act || mind.Chore is not (null or LookChore or InvestigateChore))
+        if (mind.Squad.Stage != SquadStage.Act || mind.Chore is not (null or LookChore or InvestigateChore or DisarmChore or AwaitChore))
             return false;
         if (unit.Intent == Intent.Listen)
             return true;
-        if (unit.Awareness.Heard is not { } heard || game.Time < mind.NextListen || (heard.Kind == NoiseKind.Trap && mind.Chore is InvestigateChore))
+        if (unit.Awareness.Heard is not { } heard || game.Time < mind.NextListen || (heard.Kind == NoiseKind.Trap && mind.Chore is InvestigateChore or DisarmChore or AwaitChore))
             return false;
         mind.NextListen = game.Time + ListenInterval;
         // 여럿이 한꺼번에 같은 말을 하지 않는다.
@@ -118,6 +143,7 @@ internal sealed class HumanBrain(Game game)
         unit.Target = null;
         unit.Alert = 0.0;
         mind.Chore = null;
+        mind.Barrier = null;
         if (HeadOut(unit, mind.IsFleeing ? Intent.Flee : Intent.Retreat, mind.IsFleeing ? game.Tuning.Humans.FleeHaste : 1.0, dt))
             return;
         // 적이 길을 막아섰다. 살려면 싸우는 수밖에 없다.
@@ -226,7 +252,7 @@ internal sealed class HumanBrain(Game game)
     /// <summary>맡은 자리로 가서 모이거나 쉰다. 이미 시작한 일은 마치고 간다.</summary>
     private void TakePlace(Unit unit, HumanMind mind, double dt)
     {
-        if (mind.Chore is InvestigateChore or TakeRelicChore && game.Errands.DoChore(unit, mind, dt))
+        if (mind.Chore is InvestigateChore or TakeRelicChore or DisarmChore { Done: > 0.0 } && game.Errands.DoChore(unit, mind, dt))
             return;
         mind.Chore = null;
         var squad = mind.Squad;

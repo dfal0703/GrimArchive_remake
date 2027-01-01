@@ -45,6 +45,50 @@ public class ConstructionTests
     }
 
     [Fact]
+    public void 지을_자리에서_비켜설_때는_다_지은_뒤에도_나갈_수_있는_쪽에_선다()
+    {
+        var (game, corner) = DeadEnd();
+        var guard = game.Put("tumbler", corner.X, corner.Y);
+        var worker = game.Put("tumbler", 10, 42);
+        BuildWall(game, corner, worker);
+        AssertFree(game, guard, worker);
+    }
+
+    [Fact]
+    public void 지을_자리에_서_있던_유닛이_스스로_지어도_벽_안쪽에_갇히지_않는다()
+    {
+        var (game, corner) = DeadEnd();
+        var worker = game.Put("tumbler", corner.X, corner.Y);
+        BuildWall(game, corner, worker);
+        AssertFree(game, worker);
+    }
+
+    [Fact]
+    public void 짓기_전에_안쪽으로_들어간_유닛은_나온_뒤에_짓는다()
+    {
+        var (game, corner) = DeadEnd();
+        var unit = game.Put("tumbler", 13, 45);
+        var worker = game.Put("tumbler", 9, 41);
+        BuildWall(game, corner, worker, () => Assert.Null(game.Do(new MoveCommand([unit.Id], new Cell(14, 44)))));
+        AssertFree(game, unit, worker);
+    }
+
+    [Fact]
+    public void 한_칸짜리_몸은_지나도_두_칸짜리_몸이_갇힐_벽은_세울_수_없다()
+    {
+        var game = Ready();
+        // 아래 두 줄만 남긴 방이다. (10, 44)를 막으면 남는 길은 한 줄뿐이라 세로로 두 칸인 구급차가 지나지 못한다.
+        game.Wall((10, 43), (11, 43), (12, 43), (13, 43), (14, 43));
+        var wall = game.Data.Structure("block_wall");
+        var spot = new Cell(10, 44);
+        var small = game.Put("tumbler", 12, 44);
+        Assert.Null(game.Construction.Check(wall, spot, Facing.South));
+        game.Units.Vanish(small);
+        game.Put("ambulance", 12, 44);
+        Assert.Equal(Refusal.BlocksWay, game.Construction.Check(wall, spot, Facing.South));
+    }
+
+    [Fact]
     public void 곧_시설이_들어설_자리는_지나가기만_하고_멈춰_서지_않는다()
     {
         var game = Ready();
@@ -132,6 +176,55 @@ public class ConstructionTests
         game.Put("tumbler", 12, 35);
         Assert.Null(game.Do(new JobCommand(SiteId.Of(tower), JobKind.Repair, [])));
         Assert.True(game.RunUntil(() => tower.Health >= tower.MaxHealth, 30.0));
+    }
+
+    [Fact]
+    public void 벽을_부수던_적도_벽을_세우기로만_한_자리는_두드리지_않는다()
+    {
+        var game = Stage.Empty().Rich();
+        var at = new Cell(12, 43);
+        var foe = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 11, 43))[0];
+        game.Wall((12, 43));
+        Assert.True(game.Demolition.CanClear(foe, at));
+        game.Dungeon.Remove(game.Dungeon.StructureAt(at)!);
+        Assert.Null(game.Do(new PlanCommand("block_wall", at, Facing.South, [])));
+        Assert.False(game.Demolition.CanClear(foe, at));
+    }
+
+    [Fact]
+    public void 고치는_동안에는_방어_건물의_남은_쿨타임이_줄지_않는다()
+    {
+        var game = Ready();
+        var cannon = game.Dungeon.Structures.First(s => s.Definition.Id == "marble_cannon");
+        var body = cannon.Turret!;
+        body.Health = body.Base.MaxHealth * 0.2;
+        body.Cooldowns[0] = 30.0;
+        game.Run(1.0);
+        Assert.Equal(29.0, body.Cooldowns[0], 6);
+        game.Put("tumbler", 29, 27);
+        Assert.Null(game.Do(new JobCommand(SiteId.Of(cannon), JobKind.Repair, [])));
+        Assert.True(game.RunUntil(() => cannon.IsHalted, 10.0));
+        double left = body.Cooldowns[0];
+        game.Run(1.0);
+        Assert.True(cannon.IsHalted);
+        Assert.Equal(left, body.Cooldowns[0]);
+    }
+
+    [Fact]
+    public void 작업자를_부를_때마다_쉬던_유닛이_하나씩_더_와서_넷까지_붙는다()
+    {
+        var game = Ready();
+        for (int x = 10; x < 15; x++)
+            game.Put("tumbler", x, 41);
+        var site = Plan(game, "clock_tower", 12, 43);
+        // 짓기로 하면 한 명이 저절로 간다.
+        for (int hands = 1; hands < Construction.MostHands; hands++)
+        {
+            Assert.Equal(hands, game.Units.BuildersOf(site).Count());
+            Assert.Null(game.Do(new AssistCommand([], SiteId.Of(site))));
+        }
+        Assert.Equal(Construction.MostHands, game.Units.BuildersOf(site).Count());
+        Assert.Equal(Refusal.FacilityFull, game.Do(new AssistCommand([], SiteId.Of(site))));
     }
 
     [Fact]
@@ -273,6 +366,28 @@ public class ConstructionTests
     }
 
     private static Game Ready() => Stage.Empty().Rich();
+
+    /// <summary>막으면 그 위의 (14, 44)를 드나들 수 없게 되는 칸이 있는 던전.</summary>
+    private static (Game Game, Cell Corner) DeadEnd()
+    {
+        var game = Ready();
+        game.Wall((14, 43), (13, 44));
+        return (game, new Cell(14, 45));
+    }
+
+    /// <summary>그 칸에 성벽을 다 세울 때까지 기다린다.</summary>
+    /// <param name="meanwhile">짓기로 한 뒤, 작업자가 닿기 전에 할 일</param>
+    private static void BuildWall(Game game, Cell cell, Unit worker, Action? meanwhile = null)
+    {
+        Assert.Null(game.Do(new PlanCommand("block_wall", cell, Facing.South, [worker.Id])));
+        meanwhile?.Invoke();
+        var wall = game.Dungeon.StructureAt(cell)!;
+        Assert.True(game.RunUntil(() => wall.IsBuilt, 60.0), string.Join(", ", game.Units.Where(u => !u.Definition.Structure).Select(u => $"{u.Name} {u.At}")));
+    }
+
+    /// <summary>모두 시작의 방 한쪽 끝까지 걸어갈 수 있는지 본다.</summary>
+    private static void AssertFree(Game game, params Unit[] units) =>
+        Assert.All(units, u => Assert.Null(game.Do(new MoveCommand([u.Id], new Cell(10, 44)))));
 
     private static Structure Plan(Game game, string id, int x, int y)
     {

@@ -32,6 +32,7 @@ public sealed class Briefing(
     IReadOnlyDictionary<string, double> understanding,
     IReadOnlyDictionary<string, double> danger,
     IReadOnlySet<string> investigated,
+    IReadOnlySet<string> tackled,
     ScoutPerks perks)
 {
     /// <summary>지형을 아는 칸.</summary>
@@ -46,13 +47,19 @@ public sealed class Briefing(
     /// <summary>이미 조사한 시설의 종류.</summary>
     public IReadOnlySet<string> Investigated { get; } = investigated;
 
+    /// <summary>누군가 풀어 본 함정의 종류.</summary>
+    public IReadOnlySet<string> Tackled { get; } = tackled;
+
     /// <summary>탐색에 거듭 성공해 익힌 것들.</summary>
     public ScoutPerks Perks { get; } = perks;
 
     /// <summary>그 방에서 보고된 몬스터.</summary>
     public IReadOnlyList<UnitDefinition> MonstersIn(Room room) => monsters.GetValueOrDefault(room.Index) ?? [];
 
-    public bool Knows(UnitDefinition unit, Insight insight) => understanding.GetValueOrDefault(unit.Id) >= (double)insight;
+    /// <summary>유닛이나 시설의 이해도(0~100).</summary>
+    public double UnderstandingOf(string subject) => understanding.GetValueOrDefault(subject);
+
+    public bool Knows(UnitDefinition unit, Insight insight) => UnderstandingOf(unit.Id) >= (double)insight;
 
     public double DangerOf(UnitDefinition unit) => Math.Max(3.0, unit.Danger + danger.GetValueOrDefault(unit.Id));
 }
@@ -75,6 +82,7 @@ public sealed class HumanArchive
     private readonly Dictionary<string, double> _understanding = [];
     private readonly Dictionary<string, double> _danger = [];
     private readonly HashSet<string> _investigated = [];
+    private readonly HashSet<string> _tackled = [];
     private readonly HashSet<string> _registered = [];
     private readonly HashSet<string> _named = [];
     private readonly Dictionary<string, int> _pages = [];
@@ -175,6 +183,7 @@ public sealed class HumanArchive
         new Dictionary<string, double>(_understanding),
         new Dictionary<string, double>(_danger),
         new HashSet<string>(_investigated),
+        new HashSet<string>(_tackled),
         MissionMath.PerksOf(Successes(MissionKind.Explore)));
 
     /// <summary>살아 나온 한 사람의 말을 받아 적는다.</summary>
@@ -202,9 +211,12 @@ public sealed class HumanArchive
             if (!_investigated.Add(experience.Subject))
                 return;
         }
+        if (experience.Kind is ExperienceKind.TrapDisarmed or ExperienceKind.TrapFumbled)
+            _tackled.Add(experience.Subject);
         if (experience.Kind is not ExperienceKind.HumanKilled)
             _registered.Add(experience.Subject);
-        if (experience.Kind is ExperienceKind.MonsterKilled or ExperienceKind.TowerBroken or ExperienceKind.TrapHit or ExperienceKind.Investigated)
+        if (experience.Kind is ExperienceKind.MonsterKilled or ExperienceKind.TowerBroken or ExperienceKind.Investigated
+            or ExperienceKind.TrapHit or ExperienceKind.TrapDisarmed or ExperienceKind.TrapBroken)
             _named.Add(experience.Subject);
         var key = (experience.Incident, experience.Kind, experience.Subject);
         if (!_reported.TryGetValue(key, out var reported))
@@ -212,7 +224,7 @@ public sealed class HumanArchive
         if (!reported.Witnesses.Add(experience.Witness))
             return;
         var (understanding, danger) = ExperienceMath.Combine(experience.Kind, reported.Witnesses);
-        double scale = experience.Kind == ExperienceKind.Investigated ? 1.0 : _learningScale;
+        double scale = experience.Kind is ExperienceKind.Investigated or ExperienceKind.TrapBroken ? 1.0 : _learningScale;
         Learn(experience.Subject, (understanding - reported.Understanding) * scale);
         _danger[experience.Subject] = _danger.GetValueOrDefault(experience.Subject) + danger - reported.Danger;
         reported.Understanding = understanding;

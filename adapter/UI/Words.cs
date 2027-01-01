@@ -41,6 +41,7 @@ internal static class Words
         Refusal.NotEnoughShards => "영혼 파편이 부족합니다.",
         Refusal.AlreadyExists => "최대 인원수에 도달했습니다.",
         Refusal.AlreadyWorking => "이미 걸려 있는 작업이 있습니다.",
+        Refusal.BeingMoved => "옮기는 중에는 할 수 없습니다.",
         Refusal.NotDamaged => "고칠 곳이 없습니다.",
         Refusal.LimitReached => "건설 수량을 모두 채웠습니다.",
         Refusal.NotOurRoom => "확보한 방이 아닙니다.",
@@ -111,6 +112,15 @@ internal static class Words
         _ => "리더를 잃은 충격",
     };
 
+    /// <summary>인류의 리더가 싸움에서 내리는 명령.</summary>
+    public static string Of(DirectiveKind kind) => kind switch
+    {
+        DirectiveKind.Focus => "집중 공격",
+        DirectiveKind.Strike => "강공격",
+        DirectiveKind.Suppress => "제압",
+        _ => "보호",
+    };
+
     /// <summary>유닛이 지금 무엇을 하고 있는지.</summary>
     public static string Of(Intent intent) => intent switch
     {
@@ -126,6 +136,7 @@ internal static class Words
         Intent.Search => "적 찾기",
         Intent.Listen => "소리 확인",
         Intent.Investigate => "조사",
+        Intent.Disarm => "함정 해제",
         Intent.Return => "복귀",
         Intent.Build => "현장 작업",
         Intent.Work => "시설 작업",
@@ -166,7 +177,17 @@ internal static class Words
         JobKind.Dismantle => "철거",
         JobKind.RebuildDoor => "문 재설치",
         JobKind.WidenDoor => "문 확장",
+        JobKind.TakeApart => "분해",
+        JobKind.Reinstall => "재설치",
         _ => "수복",
+    };
+
+    /// <summary>분해한 시설이 지금 어디 있는지. 분해해 둔 것이 아니면 null이다.</summary>
+    public static string? StateOf(Relocation move) => move.Pack switch
+    {
+        null => null,
+        { At: null } => "운반 중",
+        _ => "바닥에 놓임",
     };
 
     public static string Of(CoreState state) => state switch
@@ -216,6 +237,7 @@ internal static class Words
         ItemKind.Salvage => $"{item.From?.Name}의 조각",
         ItemKind.Relic => item.From?.Name ?? "유물",
         ItemKind.CoreShard => "코어 잔해",
+        ItemKind.Pack => $"분해한 {item.From?.Name}",
         _ => "부산물 장치",
     };
 }

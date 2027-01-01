@@ -82,7 +82,8 @@
   },
 
   // ── 인류 ──────────────────────────────────────────────────────
-  // leadership이 10 이상이면 리더를 잃었을 때 다음 리더가 될 수 있다(문서: 기본 통솔력 10).
+  // leadership이 10 이상이면 리더를 잃었을 때 다음 리더가 될 수 있다(문서: 기본 통솔력 10). 첫 리더들은 10~19다(문서: 파티 구성 v0.9).
+  // 그 안에서, 파티를 이끌고 오는 병종은 15 이상으로 두어 강공격·제압·보호까지 명령하게 하고 호송병은 10으로 두었다(임시).
   {
     "id": "fugitive", "name": "도망자", "side": "human", "role": "meleeFighter", "class": "warrior",
     "stats": { "health": 120, "attack": 10, "defense": 3, "magicDefense": 3, "moveSpeed": 0.5, "sense": 40 },
@@ -101,7 +102,7 @@
   },
   {
     "id": "shieldbearer", "name": "나무 방패잡이", "side": "human", "role": "meleeTank", "class": "warrior",
-    "stats": { "health": 150, "attack": 11, "defense": 12, "magicDefense": 12, "moveSpeed": 2.4, "sense": 40, "leadership": 12 },
+    "stats": { "health": 150, "attack": 11, "defense": 12, "magicDefense": 12, "moveSpeed": 2.4, "sense": 40, "leadership": 15 },
     "look": { "sheet": "paladin" }, "danger": 20,
     "skills": [ "shieldbearer_bash", "shieldbearer_cover" ],
     "traits": [ { "kind": "woodenShield", "name": "나무 방패", "description": "정면에서 오는 피해를 덜 받는다.", "value": 0.75 } ],
@@ -152,7 +153,7 @@
   },
   {
     "id": "little_lord", "name": "꼬마 영주", "side": "human", "role": "meleeFighter", "class": "warrior",
-    "stats": { "health": 100, "attack": 12, "defense": 5, "magicDefense": 5, "moveSpeed": 2.8, "sense": 40, "leadership": 10 },
+    "stats": { "health": 100, "attack": 12, "defense": 5, "magicDefense": 5, "moveSpeed": 2.8, "sense": 40, "leadership": 15 },
     "look": { "sheet": "little_lord", "scale": 0.86 }, "danger": 25,
     "skills": [ "lord_stab", "lord_finish", "lord_hurry" ],
     "traits": [ { "kind": "quickLearner", "name": "한창 배울 나이", "description": "전투와 생환에서 얻는 경험이 많다.", "value": 1.5 } ],
@@ -182,7 +183,7 @@
   },
   {
     "id": "scimitar_mercenary", "name": "곡도 용병", "side": "human", "role": "meleeFighter", "class": "warrior", "strong": true,
-    "stats": { "health": 120, "attack": 18, "defense": 6, "magicDefense": 6, "moveSpeed": 3.0, "sense": 40, "leadership": 11 },
+    "stats": { "health": 120, "attack": 18, "defense": 6, "magicDefense": 6, "moveSpeed": 3.0, "sense": 40, "leadership": 15 },
     "look": { "sheet": "ninja" }, "danger": 30,
     "skills": [ "scimitar_slash", "scimitar_rush" ],
     "traits": [ { "kind": "playDead", "name": "죽은 척", "description": "쓰러질 피해를 받으면 한 번 죽은 척했다가 다시 일어난다.", "value": 3 } ],

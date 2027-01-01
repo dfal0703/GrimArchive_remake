@@ -27,6 +27,8 @@ internal sealed class UnitPanel(Desk desk, Ui ui, PanelStack stack, PlacementToo
             stack.Gauge(unit.Mana, unit.Base.MaxMana, Slice.BarBlue);
         if (unit.IsHuman)
             stack.Line("정신력", Words.Of(unit.Mood), unit.Mood <= MoraleStage.Fear ? Palette.Danger : unit.Mood >= MoraleStage.Steady ? Palette.Good : Palette.Text);
+        if (unit.Mind is { } mind && mind.DirectivesAt(desk.Game.Time).ToList() is { Count: > 0 } directives)
+            stack.Line("리더의 명령", string.Join(", ", directives.Select(Words.Of)), Palette.Warning);
         if (unit.Lifetime is { } left)
             stack.Line("남은 시간", $"{left:0}초");
         Statuses(unit);

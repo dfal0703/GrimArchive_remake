@@ -103,7 +103,7 @@ public sealed class PlayScene : Scene
         _marks = new Marks(_desk, _ui.Theme);
         _herald = new Herald(_desk);
         _signs = new RoomSigns(_desk, _ui, _placement, FindView);
-        _selection = new SelectionPanel(_desk, _ui, _placement);
+        _selection = new SelectionPanel(_desk, _ui, _build, _placement);
         _hud = new Hud(_desk, _ui, _build, _placement);
         _raid = new RaidGauge(_desk, _ui);
         _menu = new PauseMenu(_ui, Host, () => Host.SwitchTo(new TitleScene(_context)));
@@ -119,7 +119,7 @@ public sealed class PlayScene : Scene
         var debug = new DebugWindow(_desk, _ui);
         _layers =
         [
-            _signs.Run, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, _selection.Run, trays.Build, trays.Placement,
+            _signs.Run, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, _selection.Run, trays.Build, trays.Move, trays.Placement,
             () => _hud.Menu(research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, _menu.Run,
         ];
         Save();
@@ -159,10 +159,10 @@ public sealed class PlayScene : Scene
     {
         if (_desk.Tool == ToolKind.Placement)
             _placement.Update(_map, _onDungeon);
-        bool isChoosing = _desk.Tool == ToolKind.Build && _build.Choice is not null;
+        bool isChoosing = _build.IsAiming;
         if (isChoosing)
             _build.Update(_map.Cell, _onDungeon);
-        // 지을 것을 고르는 중에는 누른 것이 곧 자리를 정하는 것이라, 유닛을 고르지 않는다.
+        // 지을 곳이나 옮길 곳을 고르는 중에는 누른 것이 곧 자리를 정하는 것이라, 유닛을 고르지 않는다.
         _map.Update(dt, _onDungeon && !isChoosing, commands: _desk.Tool != ToolKind.Placement);
     }
 
@@ -231,7 +231,7 @@ public sealed class PlayScene : Scene
 
     private void Turn()
     {
-        if (_desk.Tool == ToolKind.Build)
+        if (_desk.Tool is ToolKind.Build or ToolKind.Move)
             _build.Turn();
         else if (_desk.Tool == ToolKind.Placement)
             _placement.Turn();
@@ -248,7 +248,7 @@ public sealed class PlayScene : Scene
             _desk.Show(WindowKind.None);
         else if (_desk.Tool == ToolKind.Build && _build.Choice is not null)
             _build.Choose(null);
-        else if (_desk.Tool == ToolKind.Build)
+        else if (_desk.Tool is ToolKind.Build or ToolKind.Move)
             _desk.Take(ToolKind.Hand);
         else if (_desk.Tool == ToolKind.Placement)
             LeavePlacement();
@@ -330,13 +330,13 @@ public sealed class PlayScene : Scene
     /// <summary>유닛의 발밑에 겹쳐 그리는 것.</summary>
     private void DrawFloor()
     {
-        bool isBuilding = _desk.Tool == ToolKind.Build && _build.Choice is not null;
-        if (_onDungeon && !isBuilding && _desk.Tool != ToolKind.Placement)
+        bool isAiming = _build.IsAiming;
+        if (_onDungeon && !isAiming && _desk.Tool != ToolKind.Placement)
             Marks.DrawPointer(_map.Pointed, _map.Cell, Game.Dungeon.RoomAt(_map.Cell) is { } room && Game.Territory.IsKnown(room));
         _marks.DrawFloor();
         _map.DrawPings();
-        if (isBuilding)
-            _build.DrawFloor(_map.Cell, _onDungeon);
+        if (isAiming && _onDungeon)
+            _build.DrawFloor();
         if (_desk.Tool == ToolKind.Placement)
             _placement.DrawFloor(_map.Cell, _onDungeon);
     }

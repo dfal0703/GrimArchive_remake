@@ -48,7 +48,7 @@ public sealed class Senses
 
     /// <summary>지금 그 유닛에게 보이는 거리(칸). 탐색에 익숙한 인류는 싸우지 않을 때 더 멀리 본다.</summary>
     public static double SightOf(Unit unit) =>
-        SightRange(unit.Stats.Sense) + (unit is { Mind: { } mind, Target: null } ? mind.Briefing.Perks.Sight : 0.0);
+        (SightRange(unit.Stats.Sense) + (unit is { Mind: { } mind, Target: null } ? mind.Briefing.Perks.Sight : 0.0)) * unit.Alertness;
 
     /// <summary>무엇인지 알아볼 수 있는 거리(칸).</summary>
     public static double RecognitionRange(double sense) => 4.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);

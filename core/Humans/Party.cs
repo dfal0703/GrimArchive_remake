@@ -7,8 +7,10 @@ namespace Grim.Core.Humans;
 /// <param name="Quarry">정해진 종을 사냥하러 오면 그 종</param>
 /// <param name="Members">맨 앞이 리더다</param>
 /// <param name="SkipsHall">던전 입구에서 줄을 서지 않고, 때가 되면 계단 앞에 나타나 바로 내려온다</param>
+/// <param name="Concept">무리의 성격. 리더가 싸움에서 어떤 명령을 먼저 내리는지가 다르다</param>
 public sealed record PartyPlan(
-    string Name, MissionKind Mission, UnitDefinition? Quarry, IReadOnlyList<UnitDefinition> Members, bool HasLeader, bool SkipsHall = false);
+    string Name, MissionKind Mission, UnitDefinition? Quarry, IReadOnlyList<UnitDefinition> Members, bool HasLeader, bool SkipsHall = false,
+    ConceptDefinition? Concept = null);
 
 /// <summary>한 임무를 받아 함께 던전에 들어온 사람들.</summary>
 public sealed class Party
@@ -70,6 +72,9 @@ public sealed class Party
     /// <summary>조사를 마친 시설의 종류. 떠날 때 받은 기록에서 시작한다.</summary>
     internal HashSet<string> Investigated { get; } = [];
 
+    /// <summary>한 번이라도 풀어 본 함정의 종류. 떠날 때 받은 기록에서 시작한다.</summary>
+    internal HashSet<string> Tackled { get; } = [];
+
     /// <summary>이번에 만나, 기록에서 보았다고 이미 말한 종.</summary>
     internal HashSet<string> Remembered { get; } = [];
 
@@ -89,6 +94,9 @@ public sealed class Party
 
     /// <summary>다음 리더가 나설 수 있는 때. 리더를 잃지 않았거나 아직 아무도 모르면 null이다.</summary>
     internal double? SuccessionAt { get; set; }
+
+    /// <summary>리더가 싸움에서 다음 명령을 내릴 수 있는 때. 리더가 바뀌어도 남은 시간은 그대로 이어진다.</summary>
+    internal double NextDirective { get; set; }
 
     /// <summary>파티를 버리고 달아났지만 아직 아무도 그 사실을 모르는 리더.</summary>
     internal Unit? Deserter { get; set; }
@@ -173,6 +181,9 @@ public sealed class Squad
 
     /// <summary>지금 방에서 무엇을 할지 리더가 이미 외쳤는지.</summary>
     internal bool HasCalled { get; set; }
+
+    /// <summary>지금 치르는 싸움. 리더가 없거나 싸우지 않으면 null이다.</summary>
+    internal Battle? Battle { get; set; }
 
     /// <summary>이 무리에 들어온다.</summary>
     internal void Take(Unit unit)

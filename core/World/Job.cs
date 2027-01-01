@@ -11,6 +11,12 @@ public enum JobKind
 
     /// <summary>부서진 코어를 되살린다</summary>
     Restore,
+
+    /// <summary>다른 곳으로 옮기려고 분해한다</summary>
+    TakeApart,
+
+    /// <summary>옮겨 온 시설을 다시 세운다</summary>
+    Reinstall,
 }
 
 /// <summary>작업자가 찾아가서 하는 일이 걸리는 것. 시설과 문이다.</summary>

@@ -5,6 +5,8 @@
 // 가장 긴 침공 시간과 위험도에 따른 파티 수는 이 게임에 맞춰 돌려 보며 새로 정한 임시 값이다.
 //
 // 리더는 기본 통솔력이 10 이상인 유닛만 맡는다(파티 구성 v0.9).
+// directives는 리더가 싸움에서 강공격·제압·보호 가운데 먼저 내리는 차례, fears는 더 위험하게 여기는 적의 역할이다(리더명령 v0.17, 8장과 10장).
+// 영지 병력은 문서의 '군대'다. 꼬마 영주 일행과 점령 파티도 영지에서 오므로 그 차례를 따르게 했다(임시).
 // 흑마술 결사는 문서가 임무 비중과 병종을 검토 중으로 남겨 두어 아직 오지 않는다.
 // 영지 병력·도적·모험가·용병단의 병종 가운데 문서에 능력이 적힌 것이 1~5차의 병종뿐이라, 같은 집단의 병종을 그대로 쓴다.
 {
@@ -14,15 +16,16 @@
 
   "opening": [
     { "name": "도망자", "mission": "hide", "members": [ "fugitive" ], "hasLeader": false, "skipsHall": true },
-    { "name": "지방 호송대", "mission": "explore", "members": [ "escort", "escort" ] },
-    { "name": "초보 모험가 파티", "mission": "explore", "members": [ "shieldbearer", "novice_swordsman", "novice_swordsman", "novice_archer" ] },
-    { "name": "산적단", "mission": "salvage", "members": [ "axe_boss", "clubman", "hunting_bandit", "hunting_bandit", "herbalist" ] },
-    { "name": "꼬마 영주 일행", "mission": "hunt", "members": [ "little_lord", "squire", "healer_mercenary", "crossbow_mercenary", "scimitar_mercenary" ] }
+    { "name": "지방 호송대", "concept": "retinue", "mission": "explore", "members": [ "escort", "escort" ] },
+    { "name": "초보 모험가 파티", "concept": "adventurers", "mission": "explore", "members": [ "shieldbearer", "novice_swordsman", "novice_swordsman", "novice_archer" ] },
+    { "name": "산적단", "concept": "bandits", "mission": "salvage", "members": [ "axe_boss", "clubman", "hunting_bandit", "hunting_bandit", "herbalist" ] },
+    { "name": "꼬마 영주 일행", "concept": "retinue", "mission": "hunt", "members": [ "little_lord", "squire", "healer_mercenary", "crossbow_mercenary", "scimitar_mercenary" ] }
   ],
 
   "concepts": [
     {
       "id": "adventurers", "name": "모험가", "calmWeight": 5, "dangerWeight": 2,
+      "directives": [ "protect", "suppress", "strike" ], "fears": "rangedSupport",
       "sizes": { "2": 4, "3": 3, "4": 2 },
       "leaders": { "shieldbearer": 1 },
       "members": { "novice_swordsman": 4, "novice_archer": 3, "shieldbearer": 1, "squire": 1, "healer_mercenary": 1 },
@@ -30,6 +33,7 @@
     },
     {
       "id": "bandits", "name": "도적", "calmWeight": 4, "dangerWeight": 3,
+      "directives": [ "strike", "suppress", "protect" ], "fears": "rangedAttacker",
       "sizes": { "4": 3, "5": 3, "6": 2 },
       "leaders": { "axe_boss": 1 },
       "members": { "clubman": 3, "hunting_bandit": 4, "herbalist": 1, "axe_boss": 1 },
@@ -37,6 +41,7 @@
     },
     {
       "id": "mercenaries", "name": "용병단", "calmWeight": 1, "dangerWeight": 4,
+      "directives": [ "strike", "protect", "suppress" ],
       "sizes": { "4": 3, "5": 2, "6": 1 },
       "leaders": { "scimitar_mercenary": 1 },
       "members": { "scimitar_mercenary": 3, "crossbow_mercenary": 3, "healer_mercenary": 2, "clubman": 2 },
@@ -44,6 +49,7 @@
     },
     {
       "id": "retinue", "name": "영지 병력", "calmWeight": 1, "dangerWeight": 4,
+      "directives": [ "suppress", "protect", "strike" ],
       "sizes": { "4": 2, "5": 3, "6": 2 },
       "leaders": { "squire": 1 },
       "members": { "escort": 4, "shieldbearer": 2, "crossbow_mercenary": 1, "squire": 1 },
@@ -61,6 +67,6 @@
   "strongRatio": 0.5,
 
   // 코어 잔해를 던전 밖으로 가져간 뒤, 침공 두 번을 보내고 세 번째에 장치를 들고 온다(문서).
-  "occupiers": { "name": "점령 파티", "mission": "occupy", "members": [ "squire", "escort", "escort", "crossbow_mercenary", "healer_mercenary", "scimitar_mercenary" ] },
+  "occupiers": { "name": "점령 파티", "concept": "retinue", "mission": "occupy", "members": [ "squire", "escort", "escort", "crossbow_mercenary", "healer_mercenary", "scimitar_mercenary" ] },
   "occupyAfter": 3
 }

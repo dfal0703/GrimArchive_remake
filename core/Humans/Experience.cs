@@ -24,6 +24,15 @@ public enum ExperienceKind
     /// <summary>함정에 걸렸다</summary>
     TrapHit,
 
+    /// <summary>함정을 풀었다</summary>
+    TrapDisarmed,
+
+    /// <summary>함정을 풀다가 건드렸다. 배우는 것은 없어도, 풀어 본 종류로 남는다</summary>
+    TrapFumbled,
+
+    /// <summary>함정을 부쉈다</summary>
+    TrapBroken,
+
     /// <summary>방어 건물을 부쉈다</summary>
     TowerBroken,
 
@@ -67,6 +76,9 @@ public static class ExperienceMath
         (ExperienceKind.MonsterKilled, _) => (0.25, -0.125),
         (ExperienceKind.Afflicted or ExperienceKind.TrapHit, Witness.Direct) => (0.2, 0.4),
         (ExperienceKind.Afflicted or ExperienceKind.TrapHit, Witness.Seen) => (0.1, 0.2),
+        (ExperienceKind.TrapDisarmed, Witness.Direct) => (0.3, -1.0),
+        (ExperienceKind.TrapDisarmed, Witness.Seen) => (0.15, -0.5),
+        (ExperienceKind.TrapBroken, _) => (5.0, 0.0),
         (ExperienceKind.SummonSeen, Witness.Seen) => (0.1, 0.3),
         (ExperienceKind.TowerBroken, Witness.Direct) => (1.0, -1.0),
         (ExperienceKind.TowerBroken, Witness.Seen) => (0.5, -0.5),

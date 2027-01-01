@@ -30,6 +30,7 @@ public readonly record struct SiteId(bool IsDoor, int Id)
 [JsonDerivedType(typeof(PlanCommand), "plan")]
 [JsonDerivedType(typeof(JobCommand), "job")]
 [JsonDerivedType(typeof(CancelJobCommand), "cancelJob")]
+[JsonDerivedType(typeof(MoveStructureCommand), "moveStructure")]
 [JsonDerivedType(typeof(QueueUnitCommand), "queueUnit")]
 [JsonDerivedType(typeof(DequeueUnitCommand), "dequeueUnit")]
 [JsonDerivedType(typeof(SetPostCommand), "setPost")]
@@ -38,6 +39,7 @@ public readonly record struct SiteId(bool IsDoor, int Id)
 [JsonDerivedType(typeof(ActivateCoreCommand), "activateCore")]
 [JsonDerivedType(typeof(ResearchCommand), "research")]
 [JsonDerivedType(typeof(CancelResearchCommand), "cancelResearch")]
+[JsonDerivedType(typeof(ReorderResearchCommand), "reorderResearch")]
 [JsonDerivedType(typeof(DisruptCommand), "disrupt")]
 [JsonDerivedType(typeof(DebugCommand), "debug")]
 [JsonDerivedType(typeof(DebugStockCommand), "debugStock")]
@@ -73,7 +75,13 @@ public sealed record PlanCommand(string Structure, Cell At, Facing Facing, IRead
 /// <summary>이미 있는 문이나 시설을 고치거나 강화하거나 허물기로 한다.</summary>
 public sealed record JobCommand(SiteId Site, JobKind Kind, IReadOnlyList<int> Workers) : Command;
 
-public sealed record CancelJobCommand(SiteId Site) : Command;
+/// <summary>걸어 둔 작업을 그만둔다. 시설을 옮기는 중이면 옮기기만 그만둔다.</summary>
+/// <param name="Scrap">다 짓지 않은 시설을 옮기는 중이면, 건설까지 그만두고 값을 돌려받는다</param>
+public sealed record CancelJobCommand(SiteId Site, bool Scrap = false) : Command;
+
+/// <summary>시설을 같은 층의 다른 자리로 옮기거나, 제자리에서 돌린다. 옮기는 중이면 목적지를 바꾼다.</summary>
+/// <param name="Workers">옮길 유닛들. 비어 있고 맡은 유닛도 없으면 가까이에서 쉬는 유닛이 간다</param>
+public sealed record MoveStructureCommand(int Structure, Cell At, Facing Facing, IReadOnlyList<int> Workers) : Command;
 
 public sealed record QueueUnitCommand(int Structure, string Unit, int Count) : Command;
 
@@ -94,6 +102,10 @@ public sealed record ActivateCoreCommand : Command;
 public sealed record ResearchCommand(int Structure, string Research) : Command;
 
 public sealed record CancelResearchCommand(string Research) : Command;
+
+/// <summary>걸어 둔 연구를 같은 시설의 줄에서 다른 차례로 옮긴다.</summary>
+/// <param name="Index">옮겨 갈 차례. 0이면 지금 하는 연구보다 먼저 한다</param>
+public sealed record ReorderResearchCommand(string Research, int Index) : Command;
 
 /// <summary>연구해 둔 방법으로 다음 침공을 방해한다.</summary>
 public sealed record DisruptCommand(HumanInsight Way) : Command;

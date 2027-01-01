@@ -92,7 +92,7 @@ public sealed class Traps
                 continue;
             var key = (unit, trap);
             double sense = unit.Stats.Sense + (unit.Alert > 0.0 ? AlertSense : 0.0);
-            bool inSight = trap.Area.Cells().Any(c => _game.Senses.CanSee(unit, c, Senses.RecognitionRange(sense)));
+            bool inSight = trap.Area.Cells().Any(c => _game.Senses.CanSee(unit, c, Senses.RecognitionRange(sense) * unit.Alertness));
             bool judged = _notices.TryGetValue(key, out var before);
             if (!inSight)
             {
@@ -168,7 +168,7 @@ public sealed class Traps
     {
         foreach (var structure in _game.Dungeon.Structures)
         {
-            if (structure.Definition.IsTrap && structure.Rearm > 0.0 && (structure.Owner != Side.Dungeon || _game.Core.LetsFacilitiesRun))
+            if (structure.Definition.IsTrap && structure.Rearm > 0.0 && !structure.IsHalted && (structure.Owner != Side.Dungeon || _game.Core.LetsFacilitiesRun))
                 structure.Rearm = Math.Max(0.0, structure.Rearm - dt);
         }
         for (int i = 0; i < _fuses.Count; i++)
@@ -183,9 +183,17 @@ public sealed class Traps
         }
     }
 
+    /// <summary>풀다가 건드렸다. 움직일 수 있는 함정이면 그 사람이 걸린다.</summary>
+    internal void Fumble(Structure trap, Unit unit)
+    {
+        if (IsReady(trap))
+            Spring(trap, unit);
+    }
+
     private void Spring(Structure trap, Unit victim)
     {
         var work = trap.Definition.Trap!;
+        _game.Disarming.OnSprung(trap);
         trap.Rearm = work.Rearm;
         _game.Emit(new TrapSprung(trap));
         _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
@@ -193,14 +201,14 @@ public sealed class Traps
         switch (work.Kind)
         {
             case TrapKind.Bind:
-                foreach (var unit in EnemiesOn(trap, trap.Area.Cells()))
+                foreach (var unit in EnemiesOn(trap, trap.Area.Cells()).Union([victim]))
                     Hit(trap, unit, () => _game.Wounds.Afflict(unit, new StatusEffect(StatusKind.Caught, work.Seconds), unit));
                 break;
             case TrapKind.Punch:
                 Hit(trap, victim, () => _game.Footwork.Shove(victim, trap.Facing, work.Push));
                 break;
             case TrapKind.Blast:
-                Explode(trap, []);
+                Explode(trap, [], victim);
                 break;
         }
     }
@@ -221,9 +229,10 @@ public sealed class Traps
     /// <summary>
     /// 놓인 칸과 위아래·양옆 칸을 친다. 위아래나 양옆으로 맞닿은 같은 함정은 조금 뒤에 이어서 터진다.
     /// </summary>
-    private void Explode(Structure trap, HashSet<Unit> caught)
+    /// <param name="victim">건드린 유닛. 비스듬히 맞닿아 풀던 사람도 맞는다</param>
+    private void Explode(Structure trap, HashSet<Unit> caught, Unit? victim = null)
     {
-        if (!trap.IsBuilt || _game.Dungeon.StructureAt(trap.Area.Corner) != trap)
+        if (!trap.IsBuilt || trap.IsPlan || _game.Dungeon.StructureAt(trap.Area.Corner) != trap)
             return;
         var cells = Cross(trap.Area).ToList();
         foreach (var other in _game.Dungeon.Structures)
@@ -231,7 +240,7 @@ public sealed class Traps
             if (other != trap && other.Definition == trap.Definition && other.Owner == trap.Owner && cells.Any(other.Area.Contains) && IsReady(other))
                 _fuses.Add(new Fuse(other, _game.Time + FuseSeconds, caught));
         }
-        var struck = EnemiesOn(trap, cells).Where(caught.Add).ToList();
+        var struck = EnemiesOn(trap, cells).Union(victim is null ? [] : [victim]).Where(caught.Add).ToList();
         _game.Facilities.Spend(trap);
         foreach (var unit in struck)
         {

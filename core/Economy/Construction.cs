@@ -3,7 +3,7 @@ using Grim.Core.World;
 
 namespace Grim.Core.Economy;
 
-/// <summary>짓고, 고치고, 강화하고, 허무는 현장 작업.</summary>
+/// <summary>짓고, 고치고, 강화하고, 허무는 현장 작업. 옮기려고 분해하고 다시 세우는 일도 여기서 나아간다.</summary>
 public sealed class Construction
 {
     /// <summary>한 현장에서 함께 일할 수 있는 수.</summary>
@@ -34,6 +34,17 @@ public sealed class Construction
             return Refusal.NotAvailable;
         if (definition.NeedsCore && !_game.Core.WasActivated)
             return Refusal.NeedsCore;
+        if (CheckPlace(definition, at, facing) is { } refusal)
+            return refusal;
+        if (LimitOf(definition) is { } limit && CountOf(definition) >= limit)
+            return Refusal.LimitReached;
+        return _game.Treasury.Check(new Cost(definition.Cost));
+    }
+
+    /// <summary>그 자리에 설 수 없는 까닭. 설 수 있으면 null이다.</summary>
+    /// <param name="moving">거기로 옮기려는 시설. 지금 있는 자리는 비는 것으로 친다</param>
+    internal Refusal? CheckPlace(StructureDefinition definition, Cell at, Facing facing, Structure? moving = null)
+    {
         var area = AreaOf(definition, at, facing);
         if (_game.Dungeon.RoomAt(at) is not { } room || !room.Area.Contains(area) || !room.IsCleared)
             return Refusal.NotOurRoom;
@@ -41,19 +52,18 @@ public sealed class Construction
             return Refusal.CoreRoomOnly;
         foreach (var cell in area.Cells())
         {
-            if (_game.Dungeon.StructureAt(cell) is not null || _game.Dungeon.ItemAt(cell) is not null)
+            if ((_game.Dungeon.StructureAt(cell) ?? moving) != moving || _game.Dungeon.IsReserved(cell, moving)
+                || _game.Dungeon.ItemsAt(cell).Any(i => moving is null || i.Packed != moving))
                 return Refusal.NoSpace;
         }
         if (!definition.IsWalkable)
         {
             if (room.Gates.Any(g => g.Overlaps(area)))
                 return Refusal.BlocksDoor;
-            if (!_game.Passage.KeepsOpen(room, area, needsAccess: definition.Kind != StructureKind.Wall))
+            if (!_game.Passage.KeepsOpen(room, area, needsAccess: definition.Kind != StructureKind.Wall, moving))
                 return Refusal.BlocksWay;
         }
-        if (LimitOf(definition) is { } limit && CountOf(definition) >= limit)
-            return Refusal.LimitReached;
-        return _game.Treasury.Check(new Cost(definition.Cost));
+        return null;
     }
 
     internal Structure Plan(StructureDefinition definition, Cell at, Facing facing)
@@ -99,7 +109,7 @@ public sealed class Construction
 
     private (Refusal? Refusal, Job? Job) JobFor(Structure structure, JobKind kind)
     {
-        if (structure is not { Owner: Side.Dungeon, IsBuilt: true })
+        if (structure is not { Owner: Side.Dungeon, IsBuilt: true, Move: null })
             return (Refusal.NotAvailable, null);
         if (structure.Definition.Kind == StructureKind.Core)
             return kind == JobKind.Restore ? _game.Core.RestoreJob() : (Refusal.NotAvailable, null);
@@ -160,8 +170,17 @@ public sealed class Construction
     }
 
     /// <summary>걸어 둔 작업을 그만둔다. 시작하기 전이면 잡아 둔 자원이 풀리고, 시작한 뒤면 낸 자원을 돌려받는다.</summary>
-    internal Refusal? Cancel(IWorkSite site)
+    /// <param name="scrap">짓던 시설을 옮기는 중이면, 옮기기만이 아니라 건설까지 그만둔다</param>
+    internal Refusal? Cancel(IWorkSite site, bool scrap = false)
     {
+        if (site is Structure { Move: { } move } moving)
+        {
+            if (!scrap)
+                return _game.Hauling.Cancel(moving);
+            if (move.Building is null)
+                return Refusal.NotAvailable;
+            _game.Hauling.Discard(moving);
+        }
         if (site.Job is not { } job)
             return Refusal.NotAvailable;
         if (job.Started)
@@ -195,26 +214,45 @@ public sealed class Construction
         var crew = _game.Units.Where(u => IsWorkingAt(u, site)).ToList();
         if (crew.Count == 0)
             return;
-        if (!job.Started)
-        {
-            if (site is Structure { IsBuilt: false, Definition.IsWalkable: false } plan && !ClearGround(plan))
-                return;
-            _game.Treasury.PayHeld(job.Cost);
-            job.Started = true;
-            if (job.Kind == JobKind.Restore)
-                _game.Core.BeginRestore();
-            if (site is Structure { IsBuilt: false } started)
-                started.Health = started.MaxHealth * Tuning.UnfinishedHealth;
-            if (site is Door { IsStanding: true } door && job.Kind != JobKind.RebuildDoor)
-                door.IsOpen = true;
-            _game.Dungeon.NoteChange();
-        }
+        if (!job.Started && !TryStart(site, job, crew))
+            return;
         double speed = Workplace.TeamSpeed(crew.Select(WorkSpeed)) * (1.0 + _game.Laboratory.Bonus(OperationKind.BuildSpeed));
         job.Done += dt * speed;
         foreach (var worker in crew)
             worker.Face(site.Area.Center);
         if (job.Done >= job.Work)
             Finish(site, job);
+    }
+
+    /// <summary>현장이 준비되었으면 값을 내고 실제로 시작한다.</summary>
+    private bool TryStart(IWorkSite site, Job job, List<Unit> crew)
+    {
+        if (site is Structure { Move: not null } moving && !_game.Hauling.IsReady(moving, crew))
+            return false;
+        if (site is Structure { IsPlan: true, Definition.IsWalkable: false } plan && !(ClearGround(plan) && ClearInside(plan)))
+            return false;
+        _game.Treasury.PayHeld(job.Cost);
+        job.Started = true;
+        // 방어 건물이 멈추면 쏘려던 것도 그만둔다.
+        if (site is Structure { Turret: { } body })
+            _game.Fighting.Cancel(body);
+        switch (site)
+        {
+            case Structure structure when job.Kind == JobKind.Build:
+                structure.Health = structure.MaxHealth * Tuning.UnfinishedHealth;
+                break;
+            case Structure structure when job.Kind == JobKind.Reinstall:
+                _game.Hauling.Raise(structure);
+                break;
+            case Structure when job.Kind == JobKind.Restore:
+                _game.Core.BeginRestore();
+                break;
+            case Door { IsStanding: true } door when job.Kind != JobKind.RebuildDoor:
+                door.IsOpen = true;
+                break;
+        }
+        _game.Dungeon.NoteChange();
+        return true;
     }
 
     private void Finish(IWorkSite site, Job job)
@@ -238,7 +276,9 @@ public sealed class Construction
                 break;
         }
         _game.Dungeon.NoteChange();
-        ReleaseCrew(site);
+        // 옮기는 시설은 다음 단계가 이어지므로, 맡은 이들이 그대로 남는다.
+        if (site.Job is null)
+            ReleaseCrew(site);
     }
 
     private void Finish(Structure structure, Job job)
@@ -268,6 +308,12 @@ public sealed class Construction
             case JobKind.Restore:
                 _game.Core.FinishRestore();
                 break;
+            case JobKind.TakeApart:
+                _game.Hauling.Pack(structure);
+                break;
+            case JobKind.Reinstall:
+                _game.Hauling.Settle(structure);
+                break;
             case JobKind.Dismantle:
                 _game.Treasury.Refund(new Cost(Math.Floor(structure.Definition.Cost * Tuning.DismantleRefund)));
                 _game.Facilities.Dismantle(structure);
@@ -282,15 +328,40 @@ public sealed class Construction
         foreach (var unit in _game.Dungeon.UnitsIn(plan.Area.Cells()))
         {
             clear = false;
-            if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null
-                || _game.Dungeon.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
-                continue;
-            _game.Movement.Go(unit, PathGoal.Exactly(aside));
-            // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
-            if (unit.Home is { } home && unit.BodyAt(home.Cell).Overlaps(plan.Area))
-                unit.Home = home with { Cell = aside };
+            if (unit.Side == Side.Dungeon && !unit.Walk.IsMoving && unit.Cast is null && AsideFrom(unit, plan) is { } aside)
+                StepAside(unit, aside, plan);
         }
         return clear;
+    }
+
+    /// <summary>다 지으면 안쪽에 갇힐 유닛들을 먼저 나오게 한다. 하던 일이 있으면 마칠 때까지 기다린다. 다 나왔으면 참이다.</summary>
+    private bool ClearInside(Structure plan)
+    {
+        bool clear = true;
+        foreach (var unit in _game.Units)
+        {
+            // 지금도 나올 길이 없으면 이 시설과 상관없이 전부터 갇혀 있던 것이다.
+            if (unit is not { Side: Side.Dungeon, IsPresent: true, Definition.Structure: false }
+                || !plan.Room.Area.Contains(unit.Body) || _game.Passage.HasWayOut(unit.Body, plan.Room)
+                || AsideFrom(unit, plan) is not { } aside)
+                continue;
+            clear = false;
+            if (!unit.Walk.IsMoving && unit.Cast is null && unit.Target is null
+                && (unit.Order is null || (unit.Order as BuildOrder)?.Site == plan || (unit.Order as WorkOrder)?.Structure == plan))
+                StepAside(unit, aside, plan);
+        }
+        return clear;
+    }
+
+    /// <summary>다 지은 뒤에도 방을 드나들 수 있는, 지금 걸어서 닿는 가장 가까운 빈자리.</summary>
+    private Cell? AsideFrom(Unit unit, Structure plan) => _game.Routes.NearestOpen(unit, unit.At, plan.Room, hasWayOut: true);
+
+    private void StepAside(Unit unit, Cell aside, Structure plan)
+    {
+        _game.Movement.Go(unit, PathGoal.Exactly(aside));
+        // 지키던 자리가 지을 자리거나 그 안쪽이면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
+        if (unit.Home is { } home && _game.Dungeon.RoomAt(home.Cell) == plan.Room && !_game.Passage.HasWayOut(unit.BodyAt(home.Cell), plan.Room))
+            unit.Home = home with { Cell = aside };
     }
 
     private static double WorkSpeed(Unit unit) => 1.0 + (unit.Definition.Trait(TraitKind.SkilledBuilder)?.Value ?? 0.0);
@@ -300,7 +371,7 @@ public sealed class Construction
         && unit.Body.GapTo(site.Area) == 1;
 
     /// <summary>일을 마친 작업자들은 이어서 할 가까운 일을 찾고, 없으면 돌아간다.</summary>
-    private void ReleaseCrew(IWorkSite site)
+    internal void ReleaseCrew(IWorkSite site)
     {
         foreach (var unit in _game.Units.BuildersOf(site))
         {
@@ -311,7 +382,8 @@ public sealed class Construction
         }
     }
 
-    private IWorkSite? NextSite(Unit unit) => _game.Dungeon.Structures.Cast<IWorkSite>().Concat(_game.Dungeon.Doors)
+    /// <summary>일손이 없는 가까운 현장. 옮기던 시설은 맡은 이가 모두 떠났더라도 아무나 저절로 맡지 않는다.</summary>
+    private IWorkSite? NextSite(Unit unit) => _game.Dungeon.Structures.Where(s => s.Move is null).Cast<IWorkSite>().Concat(_game.Dungeon.Doors)
         .Where(s => s.Job is not null && _game.Units.BuildersOf(s).All(u => u == unit))
         .OrderBy(s => s.Area.GapTo(unit.Body))
         .FirstOrDefault(s => _game.Routes.Plan(unit, PathGoal.Within(s.Area, 1)) is not null);

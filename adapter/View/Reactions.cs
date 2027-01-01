@@ -91,9 +91,10 @@ internal sealed class Reactions(
                 OnSiteStruck(struck);
                 break;
             case StructureBuilt built:
-                effects.Ring(built.Structure.Area.Center, built.Structure.Area.Width * 0.9f, Tints.Plan, 0.5f);
-                effects.Smoke(built.Structure.Area.Center, 8, Canvas.Rgb(0xe8e0d8));
-                Hear(GameSounds.Built, built.Structure.Area.Center);
+                OnRaised(built.Structure);
+                break;
+            case StructureMoved moved:
+                OnRaised(moved.Structure);
                 break;
             case StructureLost lost:
                 foreach (var cell in lost.Structure.Area.Cells())
@@ -108,6 +109,13 @@ internal sealed class Reactions(
                 break;
             case TrapSprung sprung:
                 OnTrap(sprung);
+                break;
+            case TrapDisarmed disarmed when game.Territory.IsLit(disarmed.Trap.Room):
+                effects.Text(disarmed.Trap.Area.Center - new Vector2(0f, 0.8f), "해제 성공", Canvas.Rgb(0x8fe07a));
+                break;
+            case TrapFumbled fumbled when game.Territory.IsLit(fumbled.Trap.Room):
+                // 바로 이어 함정이 움직이며 띄우는 글과 겹치지 않게 조금 위에 둔다.
+                effects.Text(fumbled.Trap.Area.Center - new Vector2(0f, 1.3f), "해제 실패", Canvas.Rgb(0xff8a7a));
                 break;
             case ResourceGained gained:
                 OnGained(gained);
@@ -334,6 +342,14 @@ internal sealed class Reactions(
         effects.Spark(at, at - (hitter?.Position ?? at), Canvas.Rgb(0xffd8a0), 0.7f);
         effects.Debris(at, struck.Site is Door ? Canvas.Rgb(0x8a6238) : Canvas.Rgb(0xb09a8a), 3);
         Hear(struck.Site is Door ? GameSounds.DoorKnock : GameSounds.Chop, at, 0.8f);
+    }
+
+    /// <summary>시설을 다 세웠다. 새로 지었든 옮겨 왔든 같다.</summary>
+    private void OnRaised(Structure structure)
+    {
+        effects.Ring(structure.Area.Center, structure.Area.Width * 0.9f, Tints.Plan, 0.5f);
+        effects.Smoke(structure.Area.Center, 8, Canvas.Rgb(0xe8e0d8));
+        Hear(GameSounds.Built, structure.Area.Center);
     }
 
     private void OnTrap(TrapSprung sprung)

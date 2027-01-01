@@ -70,6 +70,11 @@ public enum SpeechTopic
     GoHome,
     Rest,
     SetForth,
+    FocusFire,
+    StrikeHard,
+    Suppress,
+    Protect,
+    ProtectMe,
 
     // 본인의 변화
     Panicked,
@@ -83,6 +88,7 @@ public enum SpeechTopic
     EnemySpotted,
     TrapSpotted,
     TrapRemembered,
+    TrapTaken,
     WayRemembered,
     KindRemembered,
     Investigate,
@@ -103,9 +109,21 @@ public sealed record SiteStruck(IWorkSite Site, Unit Attacker) : GameEvent;
 
 public sealed record StructureBuilt(Structure Structure) : GameEvent;
 
+/// <summary>시설을 새 자리에 다 옮겨 세웠다.</summary>
+public sealed record StructureMoved(Structure Structure) : GameEvent;
+
+/// <summary>나르던 길이 끊겨 시설을 내려놓고 옮기기를 그만두었다.</summary>
+public sealed record MoveAbandoned(Structure Structure, Refusal Why) : GameEvent;
+
 public sealed record StructureLost(Structure Structure, bool Dismantled) : GameEvent;
 
 public sealed record TrapSprung(Structure Trap) : GameEvent;
+
+/// <summary>인류가 함정을 풀어 없앴다.</summary>
+public sealed record TrapDisarmed(Structure Trap, Unit By) : GameEvent;
+
+/// <summary>인류가 함정을 풀다가 건드렸다. 함정이 쉬는 중이었으면 움직이지는 않는다.</summary>
+public sealed record TrapFumbled(Structure Trap, Unit By) : GameEvent;
 
 public sealed record RoomCleared(Room Room) : GameEvent;
 

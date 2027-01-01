@@ -31,6 +31,25 @@ public sealed record TakeRelicChore(Structure Relic) : Chore
     public double Done { get; set; }
 }
 
+/// <summary>알아본 함정을 푼다.</summary>
+public sealed record DisarmChore(Structure Trap) : Chore
+{
+    public double Done { get; set; }
+}
+
+/// <summary>함정 앞에서 풀 사람의 답을 듣고, 그 사람이 올 때까지 기다린다.</summary>
+public sealed record AwaitChore(Structure Trap) : Chore
+{
+    /// <summary>언제까지 기다리는지.</summary>
+    internal double Until { get; set; }
+
+    /// <summary>풀러 오기로 한 사람.</summary>
+    internal Unit? Worker { get; set; }
+
+    /// <summary>함정을 찾았다는 말을 들은 사람들. 찾은 사람도 든다. 오기로 하고 늦은 사람은 빠진다.</summary>
+    internal List<Unit> Heard { get; init; } = [];
+}
+
 /// <summary>한 사람의 기억. 스스로 본 것과 동료에게 들은 것만 안다.</summary>
 public sealed class HumanMind
 {
@@ -83,6 +102,9 @@ public sealed class HumanMind
     /// <summary>지금 혼자 하는 일.</summary>
     public Chore? Chore { get; internal set; }
 
+    /// <summary>길을 막아서 먼저 치우기로 한 함정을 두고 하는 일. 마치면 하던 일로 돌아간다.</summary>
+    internal Chore? Barrier { get; set; }
+
     /// <summary>다가서거나 닿지 못해 이번 방에서는 그만둔 것들.</summary>
     internal HashSet<object> GivenUp { get; } = [];
 
@@ -115,6 +137,30 @@ public sealed class HumanMind
 
     /// <summary>던전 밖으로 나가는 길인지.</summary>
     internal bool IsHomebound => IsAlone || Squad.Stage is SquadStage.Leave or SquadStage.Withdraw;
+
+    /// <summary>함께 치라고 명령받은 적. 그만 따르기로 했으면 null이다.</summary>
+    internal FocusOrder? Focus { get; set; }
+
+    /// <summary>마지막으로 받은 강공격, 제압, 보호 명령.</summary>
+    internal Directive? Directive { get; set; }
+
+    /// <summary>지금 따르는 강공격, 제압, 보호 명령. 시간이 지났거나, 명령한 리더를 잃었거나, 물러나는 중이면 null이다.</summary>
+    public Directive? DirectiveAt(double time) =>
+        Directive is { } directive && time < directive.Until && IsUnder(directive.By) ? directive : null;
+
+    /// <summary>지금 따르는 명령 모두.</summary>
+    public IEnumerable<DirectiveKind> DirectivesAt(double time)
+    {
+        if (FocusOn(Squad) is not null)
+            yield return DirectiveKind.Focus;
+        if (DirectiveAt(time) is { } directive)
+            yield return directive.Kind;
+    }
+
+    /// <summary>그 무리의 리더가 함께 치라고 해서 지금 따르고 있는 적.</summary>
+    internal Unit? FocusOn(Squad squad) => Focus is { } focus && focus.By == squad && IsUnder(squad) ? focus.Target : null;
+
+    private bool IsUnder(Squad squad) => Squad == squad && squad.Stage != SquadStage.Withdraw;
 
     /// <summary>문을 지나갈 차례가 된 때. 차례가 오지 않았으면 null이다.</summary>
     internal double? EnterAt { get; set; }

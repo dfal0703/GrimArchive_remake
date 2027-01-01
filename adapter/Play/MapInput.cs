@@ -136,6 +136,9 @@ internal sealed class MapInput(Desk desk)
             case Door door:
                 selection.Pick(door);
                 break;
+            case Item { Packed: { } packed }:
+                selection.Pick(packed);
+                break;
             case Item item:
                 selection.Pick(item);
                 break;
@@ -192,6 +195,7 @@ internal sealed class MapInput(Desk desk)
             Unit { Side: not Side.Dungeon } enemy => new AttackCommand(units, enemy.Id),
             Door { IsStanding: true, Owner: not Side.Dungeon } door => new BreakCommand(units, door.Id),
             Item { Kind: ItemKind.Corpse or ItemKind.Salvage or ItemKind.CoreShard } item => new CollectCommand(units, item.Id),
+            Item { Packed: { Job: not null } packed } => new AssistCommand(units, SiteId.Of(packed)),
             IWorkSite { Job: not null } site => new AssistCommand(units, SiteId.Of(site)),
             Structure { Owner: Side.Dungeon, Workplace: not null } place => new WorkCommand(units, place.Id),
             Structure { Owner: Side.Dungeon, IsBuilt: true, Definition.IsBuildable: true } hurt when hurt.Health < hurt.MaxHealth =>

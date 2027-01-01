@@ -96,8 +96,12 @@ public sealed class Fighting
 
     private static void StepRecovery(Unit unit, double dt)
     {
-        for (int i = 0; i < unit.Cooldowns.Length; i++)
-            unit.Cooldowns[i] = Math.Max(0.0, unit.Cooldowns[i] - dt);
+        // 고치거나 옮기느라 멈춘 방어 건물의 쿨타임은 다시 가동할 때까지 그대로 남는다.
+        if (unit.Tower is not { IsHalted: true })
+        {
+            for (int i = 0; i < unit.Cooldowns.Length; i++)
+                unit.Cooldowns[i] = Math.Max(0.0, unit.Cooldowns[i] - dt);
+        }
         unit.Recovery = Math.Max(0.0, unit.Recovery - dt);
         if (unit.Shield > 0.0 && (unit.ShieldSeconds -= dt) <= 0.0)
             unit.Shield = 0.0;

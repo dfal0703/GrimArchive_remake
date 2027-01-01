@@ -33,6 +33,9 @@ internal sealed class Wounds(Game game)
         target.LastFought = game.Time;
         target.LastHurt = game.Time;
         target.LastAttacker = attacker ?? target.LastAttacker;
+        // 독 같은 것이 조금씩 갉아먹는 피해에는 때린 사람이 없다.
+        if (attacker is not null)
+            game.Goods.DropPack(target);
         if (damage >= target.Base.MaxHealth * 0.1)
             game.Senses.Noise(target.Eye, NoiseKind.Cry, target);
         if (damage >= target.Health && target.Shells > 1)

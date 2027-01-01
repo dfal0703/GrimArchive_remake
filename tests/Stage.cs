@@ -15,10 +15,12 @@ internal static class Stage
     /// <summary>모든 방을 확보하고 문도 모두 새로 세운, 아무도 없는 던전. 따로 정하지 않으면 침공도 오지 않는다.</summary>
     /// <param name="interval">침공이 오는 간격(초)</param>
     /// <param name="longest">앞선 침공이 끝나지 않아도 다음을 세기 시작하는 때(초). 따로 정하지 않으면 기다리지 않는다</param>
-    public static Game Empty(ulong seed = 1, double interval = 1e9, double longest = 0.1)
+    /// <param name="data">유닛의 값을 바꾼 데이터. 따로 정하지 않으면 게임의 것이다</param>
+    public static Game Empty(ulong seed = 1, double interval = 1e9, double longest = 0.1, GameData? data = null)
     {
-        var plan = Data.Invasions with { FirstDelay = interval, Interval = interval, Longest = longest };
-        var game = new Game(Data with { Invasions = plan }, seed);
+        data ??= Data;
+        var plan = data.Invasions with { FirstDelay = interval, Interval = interval, Longest = longest };
+        var game = new Game(data with { Invasions = plan }, seed);
         foreach (var unit in game.Units.Where(u => !u.Definition.Structure).ToList())
             game.Units.Vanish(unit);
         foreach (var structure in game.Dungeon.Structures)
@@ -57,9 +59,14 @@ internal static class Stage
     public static List<Unit> Send(this Game game, MissionKind mission, params (string Unit, int X, int Y)[] members) =>
         game.Send(mission, hasLeader: true, members);
 
-    public static List<Unit> Send(this Game game, MissionKind mission, bool hasLeader, params (string Unit, int X, int Y)[] members)
+    public static List<Unit> Send(this Game game, MissionKind mission, bool hasLeader, params (string Unit, int X, int Y)[] members) =>
+        game.Send(mission, hasLeader, null, members);
+
+    /// <param name="concept">무리의 성격. 정하지 않으면 리더가 강공격, 제압, 보호를 명령하지 않는다</param>
+    public static List<Unit> Send(this Game game, MissionKind mission, bool hasLeader, string? concept, params (string Unit, int X, int Y)[] members)
     {
-        var plan = new PartyPlan("시험 파티", mission, null, [.. members.Select(m => game.Data.Unit(m.Unit))], hasLeader);
+        var plan = new PartyPlan("시험 파티", mission, null, [.. members.Select(m => game.Data.Unit(m.Unit))], hasLeader,
+            Concept: game.Data.Invasions.Concepts.FirstOrDefault(c => c.Id == concept));
         var party = game.Expeditions.Send(plan, wave: 1, line: 0);
         while (party.Coming.Count > 0)
             game.Step();
@@ -84,6 +91,13 @@ internal static class Stage
     {
         foreach (var (x, y) in cells)
             game.Dungeon.Put(game.Corpse(), new Cell(x, y));
+    }
+
+    /// <summary>그 칸들에 우리 성벽을 세운다.</summary>
+    public static void Wall(this Game game, params (int X, int Y)[] cells)
+    {
+        foreach (var (x, y) in cells)
+            game.Facilities.Create(game.Data.Structure("block_wall"), At(x, y), Facing.South, game.Dungeon.RoomAt(new Cell(x, y))!, Side.Dungeon);
     }
 
     /// <summary>시간을 흘려보내며 일어난 일을 모은다.</summary>

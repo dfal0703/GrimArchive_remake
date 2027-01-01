@@ -159,6 +159,9 @@ public sealed class Unit
     /// <summary>경직이나 기절처럼 아무것도 할 수 없는 상태인지.</summary>
     public bool IsHelpless => Has(StatusKind.Stagger) || Has(StatusKind.Stun) || Has(StatusKind.Caught) || Has(StatusKind.PlayDead);
 
+    /// <summary>한동안 꼼짝 못 하는 상태인지. 잠깐 멎는 경직은 치지 않는다.</summary>
+    internal bool IsDisabled => Has(StatusKind.Stun) || Has(StatusKind.Caught);
+
     public bool CanMove => !IsHelpless && Cast is null && Recovery <= 0.0 && Inside is null
         && !Has(StatusKind.Root) && !Has(StatusKind.Lock) && Stats.MoveSpeed > 0.0;
 
@@ -287,7 +290,8 @@ public sealed class Unit
 
     /// <summary>그 물건을 가지러 가는 중인지.</summary>
     internal bool IsFetching(Item item) =>
-        (Order is CollectOrder collect && collect.Item == item) || (Mind?.Chore is PickUpChore pick && pick.Item == item);
+        (Order is CollectOrder collect && collect.Item == item)
+        || (Order is BuildOrder { Site: Structure { Move.Pack: { } pack } } && pack == item) || (Mind?.Chore is PickUpChore pick && pick.Item == item);
 
     /// <summary>배치모드에서 정한 지킬 자리. 일을 마치면 이리로 돌아온다.</summary>
     public Post? Post { get; internal set; }
@@ -343,6 +347,9 @@ public sealed class Unit
     public HumanMind? Mind { get; internal set; }
 
     public bool IsHuman => Side == Side.Human;
+
+    /// <summary>보고 알아보는 거리와 반응의 배율. 한자리에서 무언가를 조사하거나 함정을 푸는 동안에는 거기에 정신이 팔려 절반이다.</summary>
+    internal double Alertness => Intent is Intent.Investigate or Intent.Disarm && !Walk.IsMoving ? 0.5 : 1.0;
 
     public override string ToString() => $"{Name}#{Id}";
 }

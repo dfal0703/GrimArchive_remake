@@ -82,6 +82,8 @@ public sealed class Dungeon
 
     public IReadOnlyList<Room> Rooms => _rooms;
     public IReadOnlyList<Door> Doors => _doors;
+
+    /// <summary>던전에 있는 시설과 함정. 짓기로 한 것과, 옮기려고 분해해 둔 것도 들어 있다.</summary>
     public IReadOnlyList<Structure> Structures => _structures;
 
     /// <summary>바닥에 놓인 물건.</summary>
@@ -203,9 +205,7 @@ public sealed class Dungeon
     public bool IsFree(CellRect body, Unit? self = null) => !IsBlocked(body) && Occupant(body, self) is null;
 
     /// <summary>방 안에서 그 칸에 가장 가까운, 몸이 들어갈 빈자리.</summary>
-    /// <param name="avoid">비워 두어야 하는 자리</param>
-    internal Cell? NearestFree(Cell near, CellSize size, Room room, CellRect? avoid = null) =>
-        room.Nearest(near, size, body => avoid?.Overlaps(body) != true && IsFree(body));
+    internal Cell? NearestFree(Cell near, CellSize size, Room room) => room.Nearest(near, size, body => IsFree(body));
 
     /// <summary>두 칸 사이가 트였는지. 어느 쪽에서 보아도 같은 답이 나온다.</summary>
     public bool HasSight(Cell a, Cell b)
@@ -301,6 +301,18 @@ public sealed class Dungeon
 
     internal Structure? FindStructure(int id) => _structures.Find(s => s.Id == id);
 
+    /// <summary>옮기기로 한 시설이 설 자리로 잡아 둔 칸인지. 그 시설을 분해하고 나면 짓기로 한 자리와 같게 다룬다.</summary>
+    /// <param name="except">이 시설이 잡아 둔 것은 치지 않는다</param>
+    public bool IsReserved(Cell cell, Structure? except = null)
+    {
+        foreach (var structure in _structures)
+        {
+            if (structure != except && structure.Move is { Stage: MoveStage.TakingApart, Target: { } target } && target.Area.Contains(cell))
+                return true;
+        }
+        return false;
+    }
+
     internal void Add(Structure structure)
     {
         _structures.Add(structure);
@@ -309,13 +321,31 @@ public sealed class Dungeon
         Version++;
     }
 
+    /// <summary>시설을 그 자리로 옮겨 놓는다.</summary>
+    internal void Place(Structure structure, Spot spot)
+    {
+        Lift(structure);
+        (structure.Area, structure.Facing, structure.Room) = spot;
+        foreach (var cell in structure.Area.Cells())
+            _structure[Index(cell)] = structure;
+    }
+
+    /// <summary>시설이 차지하던 칸을 비운다. 시설은 목록에 그대로 남는다.</summary>
+    internal void Lift(Structure structure)
+    {
+        foreach (var cell in structure.Area.Cells())
+        {
+            if (_structure[Index(cell)] == structure)
+                _structure[Index(cell)] = null;
+        }
+        Version++;
+    }
+
     internal void Remove(Structure structure)
     {
         _structures.Remove(structure);
         structure.IsGone = true;
-        foreach (var cell in structure.Area.Cells())
-            _structure[Index(cell)] = null;
-        Version++;
+        Lift(structure);
     }
 
     /// <summary>물건을 칸에 놓는다. 이미 다른 물건이 있으면 그 위에 쌓인다.</summary>

@@ -86,12 +86,12 @@ internal sealed class Facilities(Game game)
         place.Workplace!.Crew.Add(unit);
     }
 
-    /// <summary>일하던 시설에서 나온다. 나올 자리가 없어 안에 남았으면 거짓이다.</summary>
+    /// <summary>일하던 시설에서, 방 밖까지 걸어 나갈 수 있는 자리로 나온다. 그런 자리가 없어 안에 남았으면 거짓이다.</summary>
     internal bool Leave(Unit unit)
     {
         if (unit.Inside is not { } place)
             return true;
-        if (game.Dungeon.NearestFree(unit.At, unit.Definition.Size, place.Room) is not { } cell)
+        if (game.Passage.NearestWithWayOut(unit.At, unit.Definition.Size, place.Room) is not { } cell)
             return false;
         place.Workplace?.Crew.Remove(unit);
         unit.Inside = null;

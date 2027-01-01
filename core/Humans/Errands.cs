@@ -15,7 +15,12 @@ internal sealed class Errands(Game game)
     /// <summary>하던 일을 잇거나 새 일을 고른다. 할 일이 없으면 거짓이다.</summary>
     internal bool Work(Unit unit, HumanMind mind, double dt)
     {
-        if (DealWithCore(unit, mind, dt) || (mind.Chore is not null && DoChore(unit, mind, dt)))
+        if (DealWithCore(unit, mind, dt))
+            return true;
+        // 함정이 눈에 띄면 그것부터 처리한다. 이미 손댄 일은 마치고 한다.
+        if (mind.Chore is null or LookChore or BreakChore or InvestigateChore { Done: 0.0 } && game.Disarming.Notice(unit, mind) is { } response)
+            mind.Chore = response;
+        if (mind.Chore is not null && DoChore(unit, mind, dt))
             return true;
         mind.Chore = ChooseChore(unit, mind);
         return mind.Chore is not null;
@@ -52,6 +57,8 @@ internal sealed class Errands(Game game)
         InvestigateChore investigate => DoInvestigate(unit, mind, investigate, dt),
         TakeRelicChore take => DoTakeRelic(unit, mind, take, dt),
         BreakChore smash => DoBreak(unit, mind, smash, dt),
+        DisarmChore disarm => game.Disarming.Disarm(unit, mind, disarm, dt),
+        AwaitChore wait => game.Disarming.Await(unit, mind, wait),
         _ => false,
     };
 
@@ -79,7 +86,7 @@ internal sealed class Errands(Game game)
     }
 
     /// <summary>맞닿을 때까지 다가간다. 다 왔으면 참, 갈 수 없으면 null이다.</summary>
-    private bool? Reach(Unit unit, HumanMind mind, CellRect area, object what)
+    internal bool? Reach(Unit unit, HumanMind mind, CellRect area, object what)
     {
         if (!unit.Walk.IsStepping && game.Dungeon.Reaches(unit.Body, area, 1))
         {
@@ -187,7 +194,7 @@ internal sealed class Errands(Game game)
     private bool DoBreak(Unit unit, HumanMind mind, BreakChore smash, double dt)
     {
         var target = smash.Structure;
-        if (target.IsGone || RoomLeft(unit) < 1.0)
+        if (target.IsGone || !target.IsSolid || RoomLeft(unit) < 1.0)
             return false;
         unit.Intent = Intent.Demolish;
         game.Demolition.Assault(unit, target, mind.Squad.Room, 1.0, dt);
@@ -221,6 +228,8 @@ internal sealed class Errands(Game game)
     {
         ItemKind.CoreShard => mission != MissionKind.Occupy,
         ItemKind.Device => mission == MissionKind.Occupy,
+        // 분해해 둔 시설을 챙기면 무엇을 얻는지는 문서가 아직 정하지 않았다.
+        ItemKind.Pack => false,
         _ => mission == MissionKind.Salvage,
     };
 

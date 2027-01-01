@@ -147,6 +147,53 @@ public class EconomyTests
     }
 
     [Fact]
+    public void 시설에서_나올_때는_가까워도_막힌_구석이_아니라_나갈_수_있는_자리로_나온다()
+    {
+        var game = Stage.Empty();
+        var carousel = game.Dungeon.Structures.First(s => s.Definition.Id == "carousel");
+        // 왼쪽 벽 아래의 (9, 36)으로 들어간 뒤, 그 칸이 시설과 벽에 둘러싸인다.
+        var worker = game.Put("tumbler", 9, 36);
+        Assert.Null(game.Do(new WorkCommand([worker.Id], carousel.Id)));
+        Assert.True(game.RunUntil(() => worker.Inside == carousel, 5.0));
+        Assert.Equal(new Cell(9, 36), worker.At);
+        game.Wall((10, 36), (10, 37));
+        Assert.Null(game.Do(new StopCommand([worker.Id])));
+        Assert.Null(worker.Inside);
+        Assert.NotEqual(new Cell(9, 36), worker.At);
+        Assert.Null(game.Do(new MoveCommand([worker.Id], new Cell(13, 37))));
+    }
+
+    [Fact]
+    public void 나갈_수_있는_자리가_없으면_시설_안에서_기다리고_시설이_허물려도_나온다()
+    {
+        var game = Stage.Empty();
+        var carousel = game.Dungeon.Structures.First(s => s.Definition.Id == "carousel");
+        var worker = game.Put("tumbler", 9, 36);
+        Assert.Null(game.Do(new WorkCommand([worker.Id], carousel.Id)));
+        Assert.True(game.RunUntil(() => worker.Inside == carousel, 5.0));
+        game.Wall((10, 36), (10, 37));
+        // 막힌 구석 하나만 빼고 방을 메운다.
+        foreach (var cell in game.Room("workyard").Area.Cells().Where(c => c != new Cell(9, 36) && game.Dungeon.IsFree(c.ToRect())))
+            game.Put("tumbler", cell.X, cell.Y).Freeze();
+        game.Facilities.Dismantle(carousel);
+        Assert.Equal(carousel, worker.Inside);
+        Assert.True(game.RunUntil(() => worker.Inside is null, 1.0));
+        Assert.True(worker.IsPresent);
+    }
+
+    [Fact]
+    public void 만든_유닛도_막힌_구석으로는_나오지_않는다()
+    {
+        var game = Stage.Empty();
+        var tower = game.Facilities.Create(game.Data.Structure("clock_tower"), Stage.At(13, 42, 2, 2), Facing.South, game.Room("start"), Side.Dungeon);
+        // 시계탑 바로 앞의 두 칸을 벽으로 둘러싼다.
+        game.Wall((13, 44), (13, 45));
+        Assert.Null(game.Do(new QueueUnitCommand(tower.Id, "tumbler", 1)));
+        Assert.True(game.RunUntil(() => Mine(game).Any(), 6.0));
+        Assert.Null(game.Do(new MoveCommand([Mine(game).Single().Id], new Cell(10, 44))));
+    }
+
+    [Fact]
     public void 부서져_가는_시설은_절반까지_느려진다()
     {
         var game = Stage.Empty();

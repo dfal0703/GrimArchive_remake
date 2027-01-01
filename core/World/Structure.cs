@@ -25,9 +25,12 @@ public sealed class Structure : IWorkSite
     public int Id { get; }
     public StructureDefinition Definition { get; }
     public string Name => Definition.Name;
-    public CellRect Area { get; }
-    public Facing Facing { get; }
-    public Room Room { get; }
+
+    /// <summary>차지한 칸. 분해해서 나르는 동안에는 새로 설 칸이다.</summary>
+    public CellRect Area { get; internal set; }
+
+    public Facing Facing { get; internal set; }
+    public Room Room { get; internal set; }
     public Side Owner { get; internal set; }
 
     /// <summary>남은 체력. 방어 건물이면 싸우는 몸의 체력이다.</summary>
@@ -58,8 +61,17 @@ public sealed class Structure : IWorkSite
     public bool IsUpgraded { get; internal set; }
     public Job? Job { get; set; }
 
-    /// <summary>계획만 세워 두고 아직 짓기 시작하지 않았는지. 이때는 길을 막지 않는다.</summary>
-    public bool IsPlan => !IsBuilt && Job is not { Started: true };
+    /// <summary>옮기기로 했거나 옮기는 중이면 그 사정.</summary>
+    public Relocation? Move { get; internal set; }
+
+    /// <summary>자리만 정해 두고 아직 세우기 시작하지 않았는지. 이때는 길을 막지 않는다. 분해해서 나르는 중인 시설도 그렇다.</summary>
+    public bool IsPlan => Move is { } move ? move.Stage == MoveStage.Packed : !IsBuilt && Job is not { Started: true };
+
+    /// <summary>분해해 두기만 하고 새로 설 자리를 정하지 않았는지. 이때는 어느 칸에도 없다.</summary>
+    public bool IsAway => Move is { Stage: MoveStage.Packed, Target: null };
+
+    /// <summary>실제로 분해하기 시작해, 새 자리에 다 서기까지의 사이인지. 가동을 멈추고 예약도 고칠 수 없다.</summary>
+    public bool IsBeingMoved => Move is { } move && (move.Stage != MoveStage.TakingApart || Job is { Started: true });
 
     /// <summary>방어 건물이 싸울 때의 몸.</summary>
     public Unit? Turret { get; internal set; }
@@ -86,7 +98,7 @@ public sealed class Structure : IWorkSite
     public double Efficiency => MaxHealth <= 0.0 ? 1.0 : 0.5 + 0.5 * Health / MaxHealth;
 
     /// <summary>수리나 철거처럼 가동을 멈추는 작업이 실제로 진행되고 있는지.</summary>
-    public bool IsHalted => Job is { Started: true };
+    public bool IsHalted => Job is { Started: true } || IsBeingMoved;
 
     /// <summary>짓고 있거나 다 지어져, 자리를 차지하고 있는지.</summary>
     public bool IsSolid => !IsPlan;

@@ -99,6 +99,19 @@ public class TrapTests
         Assert.Equal(1.0, Step(game, new Cell(12, 43)).HealthRatio);
     }
 
+    [Fact]
+    public void 걷다가_함정에_죽은_몸은_다음_걸음을_떼지_않아_길을_막지_않는다()
+    {
+        var game = Stage.Empty();
+        Set(game, "trap_box", 12, 43);
+        var human = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0].Freeze();
+        human.Health = 1.0;
+        Assert.True(game.Movement.Go(human, PathGoal.Exactly(new Cell(14, 43)), new WalkRules(Blind: true)));
+        Assert.True(game.RunUntil(() => !human.IsAlive, 10.0));
+        Assert.Null(game.Dungeon.UnitAt(new Cell(12, 43)));
+        Assert.Null(game.Dungeon.UnitAt(new Cell(13, 43)));
+    }
+
     private static void Set(Game game, string trap, int x, int y, Facing facing = Facing.South)
     {
         var definition = game.Data.Structure(trap);

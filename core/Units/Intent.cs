@@ -21,6 +21,9 @@ public enum Intent
 
     /// <summary>처음 보는 것을 살펴본다</summary>
     Investigate,
+
+    /// <summary>알아본 함정을 푼다</summary>
+    Disarm,
     Return,
     Build,
     Work,

@@ -58,7 +58,16 @@ internal sealed class Marks(Desk desk, Theme theme)
             Canvas.Ring(to, 0.3f, 0.05f, color.WithAlpha(0.8f));
         }
         if (desk.Selection.Structure is { } structure)
-            Canvas.Frame(DungeonView.Box(structure.Area).Inset(-0.06f), 0.07f, Tints.Picked);
+        {
+            // 분해해서 바닥에 두었으면 그것이 놓인 칸을, 새 자리를 정했으면 그 자리도 함께 보여 준다.
+            var pack = structure.Move?.Pack?.At;
+            if (pack is { } lying)
+                Canvas.Frame(DungeonView.Box(lying.ToRect()), 0.06f, Tints.Picked);
+            if (!structure.IsAway)
+                Canvas.Frame(DungeonView.Box(structure.Area).Inset(-0.06f), 0.07f, Tints.Picked);
+            if ((pack?.ToRect() ?? (structure.IsPlan ? (CellRect?)null : structure.Area)) is { } from && structure.Move?.Target is { } target && target.Area != from)
+                PlacementTool.DrawWay(from.Center, target.Area.Center, Tints.Errand.WithAlpha(0.7f));
+        }
         if (desk.Selection.Door is { } door)
             Canvas.Frame(DungeonView.Box(door.Area).Inset(-0.06f), 0.07f, Tints.Picked);
         if (desk.Selection.Item?.At is { } place)
@@ -121,6 +130,8 @@ internal sealed class Marks(Desk desk, Theme theme)
     private void DrawUnit(Figure figure, bool isMarked, bool isNamed)
     {
         var unit = figure.Unit;
+        if (unit.IsAlive && Game.Expeditions.IsMarked(unit))
+            DrawCrosshair(desk.Camera.ToCanvas(unit.Position));
         bool isBusy = unit.Target is not null || Game.Time - unit.LastHurt < ShowAfterHurt;
         bool isHurt = unit.HealthRatio < 0.995 || unit.Shield > 0.0;
         if (!isMarked && !isHurt && !isBusy && unit.Statuses.Count == 0)
@@ -145,6 +156,16 @@ internal sealed class Marks(Desk desk, Theme theme)
         // 여럿을 골랐을 때 이름까지 띄우면 서로 겹쳐 읽히지 않는다.
         if (isNamed && unit.Statuses.Count == 0)
             Canvas.OutlinedText(unit.Name, new Vector2(at.X, bar.Y - 25f * Zoom), 21f * Zoom, Canvas.Mix(Tints.Of(unit.Side), Color.White, 0.55f), Color.Black, TextAlign.Center);
+    }
+
+    /// <summary>인류의 리더가 함께 치라고 가리킨 유닛의 과녁.</summary>
+    private void DrawCrosshair(Vector2 at)
+    {
+        float radius = 24f * Zoom;
+        Canvas.Ring(at, radius, 6f * Zoom, Color.Black.WithAlpha(0.5f));
+        Canvas.Ring(at, radius, 3f * Zoom, Palette.Danger);
+        foreach (var way in new[] { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY })
+            Canvas.Line(at + way * radius * 0.65f, at + way * radius * 1.35f, 3f * Zoom, Palette.Danger);
     }
 
     private static void DrawBar(Rectangle bar, float ratio, Color color, float lagging = 0f)
@@ -176,12 +197,19 @@ internal sealed class Marks(Desk desk, Theme theme)
         {
             DrawWork(structure, bottom + new Vector2(0f, -15f * Zoom), width);
         }
+        if (Game.Disarming.ProgressOn(structure) is { } progress)
+        {
+            var bar = new Rectangle(MathF.Round(top.X - width / 2f), MathF.Round(top.Y - 6f * Zoom), width, MathF.Round(9f * Zoom));
+            DrawBar(bar, (float)progress, Palette.Warning);
+            Canvas.OutlinedText($"해제 {Words.Percent(progress)}", new Vector2(top.X, bar.Y - 22f * Zoom), 18f * Zoom, Palette.Warning, Color.Black, TextAlign.Center);
+        }
         // 방어 건물은 유닛의 체력 막대가 대신한다.
-        bool isHurt = structure.IsBuilt && structure.Health < structure.MaxHealth - 0.5;
-        if (structure.Turret is null && structure.IsBuilt && (isHurt || isMarked) && !structure.Definition.IsTrap)
+        double most = Game.Hauling.MostHealthOf(structure);
+        bool isHurt = structure.IsBuilt && structure.Health < most - 0.5;
+        if (structure.Turret is null && structure.IsBuilt && structure.IsSolid && (isHurt || isMarked) && !structure.Definition.IsTrap)
         {
             var bar = new Rectangle(MathF.Round(top.X - width / 2f), MathF.Round(top.Y - 6f * Zoom), width, MathF.Round(7f * Zoom));
-            DrawBar(bar, (float)(structure.Health / structure.MaxHealth), HealthOf(structure.Owner));
+            DrawBar(bar, (float)(structure.Health / most), HealthOf(structure.Owner));
         }
     }
 
@@ -201,7 +229,7 @@ internal sealed class Marks(Desk desk, Theme theme)
         int hands = Game.Units.BuildersOf(site).Count();
         var bar = new Rectangle(MathF.Round(at.X - width / 2f), MathF.Round(at.Y), width, MathF.Round(9f * Zoom));
         DrawBar(bar, (float)job.Progress, Tints.Plan);
-        string text = job.Started ? $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}" : hands > 0 ? $"{Words.Of(job.Kind)} 준비" : "작업자 대기";
+        string text = site is Structure { Move: { } move } && Words.StateOf(move) is { } pack ? pack : job.Started ? $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}" : hands > 0 ? $"{Words.Of(job.Kind)} 준비" : "작업자 대기";
         Canvas.OutlinedText(text, new Vector2(at.X, bar.Y - 22f * Zoom), 18f * Zoom, hands > 0 ? Canvas.Rgb(0xcdeeff) : Palette.Warning, Color.Black, TextAlign.Center);
     }
 

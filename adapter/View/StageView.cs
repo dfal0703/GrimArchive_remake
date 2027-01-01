@@ -106,7 +106,7 @@ internal sealed class StageView : IDisposable
         _dust = 0.4f;
         foreach (var structure in _game.Dungeon.Structures)
         {
-            if (!_structures.IsVisible(structure) || !structure.IsBuilt || structure.Definition.IsTrap)
+            if (!_structures.IsVisible(structure) || !structure.IsBuilt || structure.Definition.IsTrap || structure.Move is { Stage: not MoveStage.TakingApart })
                 continue;
             var box = _structures.BoxOf(structure.Definition, structure.Area);
             var top = new Vector2(box.X + box.Width * 0.5f, box.Y + box.Height * 0.25f);
