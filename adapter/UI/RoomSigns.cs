@@ -11,8 +11,8 @@ using Raylib_cs;
 namespace Grim.Adapter.UI;
 
 /// <summary>방마다 아래쪽 벽에 거는 이름표. 누구의 방인지, 정원이 얼마나 찼는지, 적이 몇인지를 늘 보여 준다.</summary>
-/// <param name="findBottom">화면 아래쪽에 늘어선 것들의 위 끝. 이름표는 그 위에 머문다</param>
-internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<float> findBottom)
+/// <param name="findView">늘 떠 있는 것들에 가리지 않는 화면의 안쪽. 이름표는 되도록 이 안에 머문다</param>
+internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<Rectangle> findView)
 {
     private const float Height = 44f;
 
@@ -103,7 +103,7 @@ internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<
         bool isPlacing = IsPlacing(room);
         float width = MathF.Round(Math.Max(Write(room, default, draws: false), isPlacing ? PlacementWidth * Scale : 0f));
         float height = MathF.Round((isPlacing ? Height + PlacementHeight : Height) * Scale);
-        float lowest = findBottom() - 6f - height;
+        float lowest = findView().Height - 6f - height;
         float bottom = area.Y + area.Height;
         // 띠에 바로 붙여, 벽을 나눠 쓰는 두 방 가운데 누구의 것인지 알게 한다.
         if (bottom <= lowest)
@@ -121,8 +121,12 @@ internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<
         return inside >= area.X && inside + width <= area.X + area.Width ? new Rectangle(MathF.Round(inside), lowest, width, height) : null;
     }
 
-    /// <summary>화면 안에서, 오른쪽의 미니맵과 패널에 가리지 않는 가장 가까운 자리.</summary>
-    private static float IntoView(float x, float width) => Math.Clamp(x, Margin, MiniMap.Area.X - Margin - width);
+    /// <summary>층 단추와 미니맵과 패널에 가리지 않는 가장 가까운 자리.</summary>
+    private float IntoView(float x, float width)
+    {
+        var view = findView();
+        return Math.Clamp(x, view.X + Margin, view.X + view.Width - Margin - width);
+    }
 
     private Rectangle InCanvas(CellRect area) =>
         new(desk.Camera.ToCanvas(new Vector2(area.X, area.Y)), area.Width * desk.Camera.Scale, area.Height * desk.Camera.Scale);

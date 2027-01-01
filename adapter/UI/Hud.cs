@@ -15,6 +15,9 @@ internal sealed class Hud(Desk desk, Ui ui, BuildTool build, PlacementTool place
     /// <summary>아래쪽 메뉴의 위 끝. 카드 줄이 이 위에 놓인다.</summary>
     public const float MenuTop = Canvas.Height - Margin - 54f;
 
+    /// <summary>왼쪽에 늘어선 층 단추의 폭.</summary>
+    public const float FloorsWidth = 148f;
+
     private double _shownEnergy = desk.Game.Treasury.Available.Energy;
     private double _shownShards = desk.Game.Treasury.Available.Shards;
 
@@ -62,16 +65,15 @@ internal sealed class Hud(Desk desk, Ui ui, BuildTool build, PlacementTool place
     /// <summary>화면 왼쪽 가운데에 세로로 늘어선 층 단추. 누르면 곧바로 그 층이 보인다.</summary>
     public void Floors()
     {
-        const float Width = 132f;
         const float Height = 46f;
         const float Gap = 6f;
         var floors = Game.Dungeon.Floors;
         float tall = floors.Count * (Height + Gap) - Gap + 16f;
-        var area = new Rectangle(Margin, (Canvas.Height - tall) / 2f, Width + 16f, tall);
+        var area = new Rectangle(Margin, (Canvas.Height - tall) / 2f, FloorsWidth, tall);
         ui.Panel("floors", area, Slice.Panel);
         for (int i = 0; i < floors.Count; i++)
         {
-            var button = new Rectangle(area.X + 8f, area.Y + 8f + i * (Height + Gap), Width, Height);
+            var button = new Rectangle(area.X + 8f, area.Y + 8f + i * (Height + Gap), FloorsWidth - 16f, Height);
             if (ui.Button(button, floors[i].Name, active: floors[i] == desk.Rig.Floor, size: 23f))
                 desk.Rig.Show(floors[i]);
         }

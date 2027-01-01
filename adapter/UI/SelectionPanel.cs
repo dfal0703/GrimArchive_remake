@@ -15,6 +15,8 @@ internal sealed class SelectionPanel
     private const float Width = 392f;
     private const float Top = 84f + MiniMap.Size + 34f;
 
+    public const float Left = Canvas.Width - Hud.Margin - Width;
+
     private readonly Desk _desk;
     private readonly Ui _ui;
     private readonly PanelStack _stack;
@@ -34,12 +36,14 @@ internal sealed class SelectionPanel
 
     private Game Game => _desk.Game;
 
+    public bool IsShown => !_desk.Selection.IsEmpty && _desk.Tool != ToolKind.Placement;
+
     public void Run()
     {
-        if (_desk.Selection.IsEmpty || _desk.Tool == ToolKind.Placement)
+        if (!IsShown)
             return;
         // 틀은 내용보다 먼저 그리므로, 내용이 얼마나 긴지 미리 놓아 본다.
-        var area = new Rectangle(Canvas.Width - Hud.Margin - Width, Top, Width, 0f);
+        var area = new Rectangle(Left, Top, Width, 0f);
         _ui.Measure(() => Fill(area));
         _ui.Panel("selection", area with { Height = _stack.Height }, Slice.Panel);
         Fill(area);
