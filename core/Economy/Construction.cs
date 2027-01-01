@@ -197,7 +197,7 @@ public sealed class Construction
             return;
         if (!job.Started)
         {
-            if (site is Structure { IsBuilt: false, Definition.IsWalkable: false } plan && !ClearGround(plan))
+            if (site is Structure { IsBuilt: false, Definition.IsWalkable: false } plan && !(ClearGround(plan) && ClearInside(plan)))
                 return;
             _game.Treasury.PayHeld(job.Cost);
             job.Started = true;
@@ -282,15 +282,40 @@ public sealed class Construction
         foreach (var unit in _game.Dungeon.UnitsIn(plan.Area.Cells()))
         {
             clear = false;
-            if (unit.Side != Side.Dungeon || unit.Walk.IsMoving || unit.Cast is not null
-                || _game.Dungeon.NearestFree(unit.At, unit.Definition.Size, plan.Room, avoid: plan.Area) is not { } aside)
-                continue;
-            _game.Movement.Go(unit, PathGoal.Exactly(aside));
-            // 지키던 자리가 지을 자리면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
-            if (unit.Home is { } home && unit.BodyAt(home.Cell).Overlaps(plan.Area))
-                unit.Home = home with { Cell = aside };
+            if (unit.Side == Side.Dungeon && !unit.Walk.IsMoving && unit.Cast is null && AsideFrom(unit, plan) is { } aside)
+                StepAside(unit, aside, plan);
         }
         return clear;
+    }
+
+    /// <summary>다 지으면 안쪽에 갇힐 유닛들을 먼저 나오게 한다. 하던 일이 있으면 마칠 때까지 기다린다. 다 나왔으면 참이다.</summary>
+    private bool ClearInside(Structure plan)
+    {
+        bool clear = true;
+        foreach (var unit in _game.Units)
+        {
+            // 지금도 나올 길이 없으면 이 시설과 상관없이 전부터 갇혀 있던 것이다.
+            if (unit is not { Side: Side.Dungeon, IsPresent: true, Definition.Structure: false }
+                || !plan.Room.Area.Contains(unit.Body) || _game.Passage.HasWayOut(unit.Body, plan.Room)
+                || AsideFrom(unit, plan) is not { } aside)
+                continue;
+            clear = false;
+            if (!unit.Walk.IsMoving && unit.Cast is null && unit.Target is null
+                && (unit.Order is null || (unit.Order is BuildOrder order && order.Site == plan)))
+                StepAside(unit, aside, plan);
+        }
+        return clear;
+    }
+
+    /// <summary>다 지은 뒤에도 방을 드나들 수 있는, 지금 걸어서 닿는 가장 가까운 빈자리.</summary>
+    private Cell? AsideFrom(Unit unit, Structure plan) => _game.Routes.NearestOpen(unit, unit.At, plan.Room, hasWayOut: true);
+
+    private void StepAside(Unit unit, Cell aside, Structure plan)
+    {
+        _game.Movement.Go(unit, PathGoal.Exactly(aside));
+        // 지키던 자리가 지을 자리거나 그 안쪽이면, 비켜선 곳을 새로 지킨다. 그러지 않으면 되돌아와 다시 막는다.
+        if (unit.Home is { } home && _game.Dungeon.RoomAt(home.Cell) == plan.Room && !_game.Passage.HasWayOut(unit.BodyAt(home.Cell), plan.Room))
+            unit.Home = home with { Cell = aside };
     }
 
     private static double WorkSpeed(Unit unit) => 1.0 + (unit.Definition.Trait(TraitKind.SkilledBuilder)?.Value ?? 0.0);

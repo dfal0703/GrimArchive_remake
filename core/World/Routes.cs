@@ -102,11 +102,12 @@ internal sealed class Routes(Game game)
     }
 
     /// <summary>그 방에서 닿을 수 있는 빈자리 가운데 <paramref name="near"/>에 가장 가까운 칸.</summary>
-    internal Cell? NearestOpen(Unit unit, Cell near, Room room)
+    /// <param name="hasWayOut">짓기로 한 것을 다 지은 뒤에도 방을 드나들 수 있는 자리여야 하는지</param>
+    internal Cell? NearestOpen(Unit unit, Cell near, Room room, bool hasWayOut = false)
     {
         Shun(unit, null);
         return _pathfinder.Nearest(unit.BodyAt(unit.Footing), near, new UnitPath(game, unit, default),
-            body => room.Area.Contains(body) && game.Dungeon.IsFree(body, unit));
+            body => room.Area.Contains(body) && game.Dungeon.IsFree(body, unit) && (!hasWayOut || game.Passage.HasWayOut(body, room)));
     }
 
     /// <summary>조건에 맞는 자리 가운데 가장 가까운 곳까지 가는 길. 지금 비어 있는 같은 방의 칸만 밟는다. 없으면 null이다.</summary>
@@ -127,17 +128,20 @@ internal sealed class Routes(Game game)
         return length;
     }
 
-    /// <summary>던전의 유닛은 곧 시설이 들어설 자리에 멈춰 서지 않는다. 지나가기만 한다.</summary>
-    private static bool CanRest(Dungeon dungeon, Unit unit, CellRect body)
+    /// <summary>
+    /// 던전의 유닛은 곧 시설이 들어설 자리에 멈춰 서지 않는다. 지나가기만 한다. 지으러 온 유닛은 다 지은 뒤에 나갈 수 없게 될 자리에도 서지 않는다.
+    /// </summary>
+    private static bool CanRest(Game game, Unit unit, CellRect body)
     {
         if (unit.Side != Side.Dungeon)
             return true;
         foreach (var cell in body.Cells())
         {
-            if (dungeon.StructureAt(cell) is { IsPlan: true, Definition.IsWalkable: false })
+            if (game.Dungeon.StructureAt(cell) is { IsPlan: true, Definition.IsWalkable: false })
                 return false;
         }
-        return true;
+        return unit is not { Order: BuildOrder { Site: Structure { IsPlan: true } plan }, Target: null }
+            || !plan.Room.Area.Contains(body) || game.Passage.HasWayOut(body, plan.Room);
     }
 
     /// <summary>한 유닛이 지날 수 있는 칸을 정하는 규칙.</summary>
@@ -195,7 +199,7 @@ internal sealed class Routes(Game game)
 
         public bool IsSolid(Cell cell) => IsClosed(cell);
 
-        public bool CanStop(CellRect body) => CanRest(_dungeon, unit, body);
+        public bool CanStop(CellRect body) => CanRest(game, unit, body);
 
         /// <summary>지나는 쪽에서 볼 때 문의 왼쪽 줄인지.</summary>
         private bool IsOnWrongSide(Door door, Cell cell)
@@ -218,6 +222,6 @@ internal sealed class Routes(Game game)
 
         public bool IsSolid(Cell cell) => game.Dungeon.IsSolid(cell);
 
-        public bool CanStop(CellRect body) => CanRest(game.Dungeon, unit, body);
+        public bool CanStop(CellRect body) => CanRest(game, unit, body);
     }
 }

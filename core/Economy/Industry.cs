@@ -175,12 +175,12 @@ public sealed class Industry
             unit.Home = new Post(cell, structure.Facing);
     }
 
-    /// <summary>만든 유닛이 나올 자리. 시설의 앞쪽에서 가까운 빈 칸이다.</summary>
+    /// <summary>만든 유닛이 나올 자리. 방 밖까지 걸어 나갈 수 있는, 시설의 앞쪽에서 가까운 빈 칸이다.</summary>
     private Cell? Outlet(Structure structure, UnitDefinition unit)
     {
         var front = structure.Area.Center + structure.Facing.Step().ToVector() * (Math.Max(structure.Area.Width, structure.Area.Height) / 2f + 0.5f);
         var cell = Cell.At(front);
-        return _game.Dungeon.NearestFree(cell, unit.Size, structure.Room);
+        return _game.Passage.NearestWithWayOut(cell, unit.Size, structure.Room);
     }
 
     private void StepRefinery(Structure structure, Refinery refinery, double dt)
