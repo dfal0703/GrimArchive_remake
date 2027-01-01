@@ -67,6 +67,20 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
         return note.Add("R로 돌리고, Shift를 누른 채 이어서 지을 수 있습니다.", Palette.Off, 18f);
     }
 
+    // 이동
+
+    /// <summary>옮길 곳을 고르는 동안의 안내. 놓을 수 없는 자리면 까닭을 적는다.</summary>
+    public void Move()
+    {
+        if (build.Moving is not { } structure)
+            return;
+        const float Width = 760f, Height = 56f;
+        var area = new Rectangle((Canvas.Width - Width) / 2f, Hud.MenuTop - Height - 16f, Width, Height);
+        ui.Panel("move", area, Slice.Panel);
+        ui.Label(area, build.Why is { } why ? Words.Of(why) : $"{Korean.With(structure.Name, "을", "를")} 옮길 자리를 누르세요. R로 돌리고 Esc로 그만둡니다.",
+            22f, build.Why is null ? Palette.Text : Palette.Danger, TextAlign.Center);
+    }
+
     // 방어 배치
 
     public void Placement()

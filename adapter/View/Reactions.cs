@@ -91,9 +91,10 @@ internal sealed class Reactions(
                 OnSiteStruck(struck);
                 break;
             case StructureBuilt built:
-                effects.Ring(built.Structure.Area.Center, built.Structure.Area.Width * 0.9f, Tints.Plan, 0.5f);
-                effects.Smoke(built.Structure.Area.Center, 8, Canvas.Rgb(0xe8e0d8));
-                Hear(GameSounds.Built, built.Structure.Area.Center);
+                OnRaised(built.Structure);
+                break;
+            case StructureMoved moved:
+                OnRaised(moved.Structure);
                 break;
             case StructureLost lost:
                 foreach (var cell in lost.Structure.Area.Cells())
@@ -334,6 +335,14 @@ internal sealed class Reactions(
         effects.Spark(at, at - (hitter?.Position ?? at), Canvas.Rgb(0xffd8a0), 0.7f);
         effects.Debris(at, struck.Site is Door ? Canvas.Rgb(0x8a6238) : Canvas.Rgb(0xb09a8a), 3);
         Hear(struck.Site is Door ? GameSounds.DoorKnock : GameSounds.Chop, at, 0.8f);
+    }
+
+    /// <summary>시설을 다 세웠다. 새로 지었든 옮겨 왔든 같다.</summary>
+    private void OnRaised(Structure structure)
+    {
+        effects.Ring(structure.Area.Center, structure.Area.Width * 0.9f, Tints.Plan, 0.5f);
+        effects.Smoke(structure.Area.Center, 8, Canvas.Rgb(0xe8e0d8));
+        Hear(GameSounds.Built, structure.Area.Center);
     }
 
     private void OnTrap(TrapSprung sprung)

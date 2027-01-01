@@ -1,4 +1,5 @@
 using System.Numerics;
+using Grim.Core.Data;
 using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
@@ -31,6 +32,9 @@ internal static class ItemLook
             case ItemKind.Device:
                 DrawDevice(at, time, scale);
                 break;
+            case ItemKind.Pack:
+                DrawPack(item, at, sprites, scale);
+                break;
         }
     }
 
@@ -58,6 +62,24 @@ internal static class ItemLook
         float height = 0.72f * scale;
         Canvas.Ellipse(at + new Vector2(0f, 0.3f * scale), 0.34f * scale, 0.12f * scale, Color.Black.WithAlpha(0.35f));
         image.DrawTurned(at, new Vector2(height * image.Width / image.Height, height), 16f + item.Id % 3 * 9f, Canvas.Rgb(0xa8988c));
+    }
+
+    /// <summary>분해한 시설. 부서진 조각과 헷갈리지 않게, 그 시설의 그림을 똑바로 세워 나무 판에 얹고 끈으로 묶는다.</summary>
+    private static void DrawPack(Item item, Vector2 at, SpriteBank sprites, float scale)
+    {
+        if (item.From is not { } definition)
+            return;
+        float half = 0.42f * scale;
+        float floor = at.Y + 0.4f * scale;
+        Canvas.Ellipse(new Vector2(at.X, floor), half * 1.1f, 0.12f * scale, Color.Black.WithAlpha(0.35f));
+        if (definition.Kind == StructureKind.Tower)
+            sprites.Sheet(StructureLook.PathOf(definition)).Draw("idle", new Vector2(at.X, floor - 0.06f * scale), 0.95f * scale);
+        else
+            sprites.Image(StructureLook.PathOf(definition)).DrawFitted(new Rectangle(at.X - half * 0.9f, floor - 0.8f * scale, half * 1.8f, 0.74f * scale));
+        Canvas.Rect(at.X - half, floor - 0.1f * scale, half * 2f, 0.13f * scale, Canvas.Rgb(0x3a2416));
+        Canvas.Rect(at.X - half * 0.95f, floor - 0.085f * scale, half * 1.9f, 0.08f * scale, Canvas.Rgb(0xa8743c));
+        foreach (float side in (ReadOnlySpan<float>)[-0.45f, 0.45f])
+            Canvas.Rect(at.X + half * side - 0.02f * scale, floor - 0.66f * scale, 0.045f * scale, 0.6f * scale, Canvas.Rgb(0xe0c48a));
     }
 
     /// <summary>코어에서 떨어져 나온 잔해. 아직 빛이 남아 있다.</summary>

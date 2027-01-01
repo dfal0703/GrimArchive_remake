@@ -24,13 +24,13 @@ internal sealed class SelectionPanel
     private readonly StructurePanel _structures;
     private readonly SitePanel _sites;
 
-    public SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
+    public SelectionPanel(Desk desk, Ui ui, BuildTool build, PlacementTool placement)
     {
         _desk = desk;
         _ui = ui;
         _stack = new PanelStack(ui);
         _units = new UnitPanel(desk, ui, _stack, placement);
-        _sites = new SitePanel(desk, ui, _stack);
+        _sites = new SitePanel(desk, ui, _stack, build);
         _structures = new StructurePanel(desk, ui, _stack, _sites);
     }
 

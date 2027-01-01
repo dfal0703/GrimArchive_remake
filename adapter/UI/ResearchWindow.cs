@@ -146,6 +146,7 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
     /// <summary>연구가 나아가지 못하는 까닭. 잘 되고 있으면 null이다.</summary>
     private string? Holdup(Structure studio) =>
         !Game.Core.LetsFacilitiesRun ? "코어 수복 대기"
+        : studio.IsBeingMoved ? "옮기는 중"
         : studio.Workplace!.Workers.Count == 0 ? "작업자 대기"
         : studio.Job is not null ? "작업 중"
         : null;

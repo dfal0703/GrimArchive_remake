@@ -31,7 +31,7 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
         if (definition.Kind is not (StructureKind.Stairs or StructureKind.Relic) && structure.IsBuilt && !definition.IsTrap)
         {
             double health = structure.Turret?.Health ?? structure.Health;
-            double most = structure.Turret?.Base.MaxHealth ?? structure.MaxHealth;
+            double most = structure.Turret?.Base.MaxHealth ?? Game.Hauling.MostHealthOf(structure);
             stack.Gauge(health, most, Slice.BarRed);
         }
         stack.Text(definition.Description);
@@ -42,6 +42,8 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
 
     private string StateOf(Structure structure)
     {
+        if (structure.Move is { } move && Words.StateOf(move) is { } pack)
+            return pack;
         if (structure.Job is { } job)
             return job.Started ? $"{Words.Of(job.Kind)} 중" : $"{Words.Of(job.Kind)} 예정";
         if (structure.Definition.Kind == StructureKind.Core)
@@ -60,7 +62,7 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
     /// <summary>우리 시설을 돌리는 일.</summary>
     private void Run(Structure structure)
     {
-        if (structure.Efficiency < 0.995 && (structure.Line ?? structure.Workplace ?? (object?)structure.Refinery) is not null)
+        if (!structure.IsBeingMoved && structure.Efficiency < 0.995 && (structure.Line ?? structure.Workplace ?? (object?)structure.Refinery) is not null)
             stack.Line("가동 효율", Words.Percent(structure.Efficiency), Palette.Warning);
         if (structure.Line is { } line)
             Produce(structure, line);
@@ -89,7 +91,7 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
             var unit = units[i];
             var box = new Rectangle(grid.X + i % 4 * (Card + 9f), grid.Y + i / 4 * (Card + 8f), Card, Card);
             var cost = Game.Industry.CostOf(unit);
-            bool isAble = Game.Treasury.CanAfford(cost);
+            bool isAble = !structure.IsBeingMoved && Game.Treasury.CanAfford(cost);
             if (ui.Press(box, isAble, note: () => Describe(unit, cost)))
                 // Shift를 누른 채면 다섯 기를 한꺼번에 예약한다.
                 desk.Do(new QueueUnitCommand(structure.Id, unit.Id, desk.Host.Input.Shift ? 5 : 1), GameSounds.Select);

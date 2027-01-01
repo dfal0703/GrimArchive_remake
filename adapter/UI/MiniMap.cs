@@ -57,7 +57,7 @@ internal sealed class MiniMap(Desk desk, Ui ui)
         foreach (var structure in Game.Dungeon.Structures)
         {
             // 지형인 벽과 이정표만 그린다. 다른 시설과 함정은 넣지 않는다.
-            if (structure.Definition.Kind == StructureKind.Wall && IsShown(structure.Room) && structure.IsBuilt)
+            if (structure.Definition.Kind == StructureKind.Wall && IsShown(structure.Room) && structure is { IsBuilt: true, IsSolid: true })
                 Canvas.Rect(Box(structure.Area), Canvas.Rgb(territory.IsLit(structure.Room) ? 0x8a8098u : 0x4c4656u));
         }
         foreach (var door in Game.Dungeon.Doors)

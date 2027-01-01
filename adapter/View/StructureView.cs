@@ -19,9 +19,9 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
     /// <summary>바닥에 붙어 있어 유닛의 발밑에 깔리는 것인지.</summary>
     public static bool IsFlat(Structure structure) => structure.Definition.Kind is StructureKind.Trap or StructureKind.Stairs;
 
-    /// <summary>플레이어의 화면에 보이는지. 알아채지 못한 야생의 함정은 보이지 않는다.</summary>
+    /// <summary>플레이어의 화면에 보이는지. 알아채지 못한 야생의 함정은 보이지 않고, 분해해서 바닥에 둔 시설은 물건으로만 보인다.</summary>
     public bool IsVisible(Structure structure) =>
-        game.Territory.IsKnown(structure.Room) && (!structure.Definition.IsTrap || game.Traps.IsFound(structure));
+        !structure.IsAway && game.Territory.IsKnown(structure.Room) && (!structure.Definition.IsTrap || game.Traps.IsFound(structure));
 
     /// <summary>그림이 놓이는 네모. 아래 끝이 차지한 칸의 아래 끝에 닿고, 높은 시설은 위로 솟는다.</summary>
     public Rectangle BoxOf(StructureDefinition definition, CellRect area)
@@ -55,7 +55,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         if (definition.Kind == StructureKind.Wall)
         {
             var (source, target) = WallLook.PartAt(area.Corner, cell =>
-                game.Dungeon.StructureAt(cell) is { Definition.Kind: StructureKind.Wall } wall && (isPlan || wall.IsBuilt));
+                game.Dungeon.StructureAt(cell) is { Definition.Kind: StructureKind.Wall } wall && (isPlan || wall is { IsBuilt: true, IsSolid: true }));
             return (sprites.Image(StructureLook.PartsOf(definition)), source, target);
         }
         var image = sprites.Image(StructureLook.PathOf(definition));
@@ -64,16 +64,22 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
 
     public void Draw(Structure structure, float time, bool faded, float alpha = 1f)
     {
+        var definition = structure.Definition;
+        if (structure.Move is { Stage: MoveStage.TakingApart, Target: { } target })
+            DrawPlan(definition, target.Area, Tints.Plan, 0.35f);
         // 다 지은 망루는 싸우는 몸이 그림을 대신한다.
         if (structure.Turret is not null)
             return;
-        var definition = structure.Definition;
-        if (!structure.IsBuilt)
+        if (structure.Move is { Stage: MoveStage.TakingApart } && structure.Job is { Started: true })
         {
-            float progress = structure.Job is { Started: true } job ? (float)job.Progress : 0f;
+            DrawRising(definition, structure.Area, Standing(structure));
+            return;
+        }
+        if (!structure.IsBuilt || structure.Move is { Stage: not MoveStage.TakingApart })
+        {
             DrawPlan(definition, structure.Area, Tints.Plan, structure.IsPlan ? 0.5f : 0.35f);
             if (!structure.IsPlan)
-                DrawRising(definition, structure.Area, progress);
+                DrawRising(definition, structure.Area, Standing(structure));
             return;
         }
         var (image, source, box) = PictureAt(definition, structure.Area, false);
@@ -97,6 +103,18 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
                 image.Draw(source, box, color);
                 break;
         }
+    }
+
+    /// <summary>공사하는 시설이 얼마나 서 있는지(0~1). 짓던 시설을 옮기면 지은 만큼만 내려가고 올라온다.</summary>
+    private static float Standing(Structure structure)
+    {
+        double now = structure.Job is { Started: true } job ? job.Progress : 0.0;
+        return (float)(structure.Move switch
+        {
+            null => now,
+            { Stage: MoveStage.TakingApart } move => (1.0 - now) * (move.Building?.Progress ?? 1.0),
+            var move => now * (move.Building?.Progress ?? 1.0),
+        });
     }
 
     /// <summary>위쪽의 태엽 열쇠만 세로축으로 돌린다. 옆에서 보면 폭이 줄었다 늘어난다.</summary>
@@ -129,7 +147,7 @@ internal sealed class StructureView(Game game, SpriteBank sprites)
         image.DrawShape(source, box, color.WithAlpha(alpha * 0.45f));
     }
 
-    /// <summary>공사 중인 시설은 아래에서부터 올라온다.</summary>
+    /// <summary>공사 중인 시설은 아래에서부터 올라오고, 분해하는 시설은 위에서부터 내려간다.</summary>
     private void DrawRising(StructureDefinition definition, CellRect area, float progress)
     {
         if (definition.Kind == StructureKind.Tower)
