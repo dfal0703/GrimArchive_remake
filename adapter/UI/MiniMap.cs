@@ -49,8 +49,10 @@ internal sealed class MiniMap(Desk desk, Ui ui)
             bool isLit = territory.IsLit(room);
             // 던전 입구의 늘 어두운 바깥은 넣지 않는다.
             var box = Box(room.IsHall ? Floor.Area : room.Area);
-            Canvas.Rect(box, Canvas.Mix(Tints.FloorOf(room.Definition.Id).A, Color.Black, isLit ? 0.15f : 0.62f));
-            Canvas.Frame(box, 1.5f, isLit ? Canvas.Rgb(0x9a90a8) : Canvas.Rgb(0x4c4656));
+            // 바닥의 색보다 누구의 방인지가 먼저 보이게 한다.
+            var owner = RoomBorders.ColorOf(Game, room, ui.Time);
+            Canvas.Rect(box, Canvas.Mix(Canvas.Mix(Tints.FloorOf(room.Definition.Id).A, owner, 0.35f), Color.Black, isLit ? 0.3f : 0.68f));
+            Canvas.Frame(box, 2.5f, Canvas.Mix(owner, Color.Black, isLit ? 0f : 0.45f));
         }
         foreach (var structure in Game.Dungeon.Structures)
         {
