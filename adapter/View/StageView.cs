@@ -15,6 +15,7 @@ internal sealed class StageView : IDisposable
     private readonly CameraRig _rig;
     private readonly SpriteBank _sprites;
     private readonly DungeonView _dungeon;
+    private readonly RoomBorders _borders;
     private readonly LightView _light;
     private readonly StructureView _structures;
     private readonly Effects _effects;
@@ -35,6 +36,7 @@ internal sealed class StageView : IDisposable
         _rig = rig;
         _sprites = sprites;
         _dungeon = new DungeonView(game, sprites);
+        _borders = new RoomBorders(game);
         _light = new LightView(game);
         _structures = new StructureView(game, sprites);
         _effects = new Effects(sprites);
@@ -65,6 +67,8 @@ internal sealed class StageView : IDisposable
         {
             if (happened is Spawned spawned)
                 _figures[spawned.Unit] = new Figure(spawned.Unit, _sprites, appears: true);
+            if (happened is RoomCleared cleared)
+                _borders.Take(cleared.Room);
             _isFaded |= happened is IllusionLifted;
         }
         foreach (var figure in _figures.Values)
@@ -82,6 +86,7 @@ internal sealed class StageView : IDisposable
     {
         _time += gameDt;
         _dungeon.Update(dt);
+        _borders.Update(dt);
         _light.Update(dt);
         _effects.Update(gameDt);
         _speech.Update(gameDt);
@@ -146,12 +151,14 @@ internal sealed class StageView : IDisposable
         LightMap.End();
     }
 
+    /// <param name="signs">벽에 걸린 이름표들이 차지한 자리(칸)</param>
     /// <param name="floor">유닛의 발밑, 바닥 바로 위에 더 그릴 것</param>
-    public void Draw(Selection selection, object? pointed, Action floor)
+    public void Draw(Selection selection, object? pointed, IReadOnlyList<Rectangle> signs, Action floor)
     {
         Camera.Begin();
         var visible = Camera.Visible;
-        _dungeon.DrawGround(visible);
+        _dungeon.DrawGround(visible, signs);
+        _borders.Draw(visible);
         foreach (var structure in _game.Dungeon.Structures)
         {
             if (StructureView.IsFlat(structure) && _structures.IsVisible(structure))

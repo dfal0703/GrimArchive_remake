@@ -18,7 +18,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
     private const float TrayHeight = CardHeight + 32f;
 
     /// <summary>카드 줄의 위 끝.</summary>
-    private const float Top = Hud.MenuTop - TrayHeight - 16f;
+    public const float Top = Hud.MenuTop - TrayHeight - 16f;
 
     private Game Game => desk.Game;
 

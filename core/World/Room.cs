@@ -47,6 +47,9 @@ public sealed class Room
     /// <summary>적을 모두 몰아내고 확보했는지. 아군이 떠나도 풀리지 않는다.</summary>
     public bool IsCleared { get; internal set; }
 
+    /// <summary>방의 주인. 적을 몰아내기 전에는 야생의 것이고, 던전 입구는 인류의 것이다.</summary>
+    public Side Owner => IsHall ? Side.Human : IsCleared ? Side.Dungeon : Side.Wild;
+
     /// <summary>방 안에서 그 칸에 가장 가까운, 조건에 맞는 자리.</summary>
     internal Cell? Nearest(Cell near, CellSize size, Func<CellRect, bool> fits)
     {

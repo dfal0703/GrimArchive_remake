@@ -42,6 +42,8 @@ public sealed class PlayScene : Scene
     private PlacementTool _placement = null!;
     private Marks _marks = null!;
     private Herald _herald = null!;
+    private RoomSigns _signs = null!;
+    private SelectionPanel _selection = null!;
     private Hud _hud = null!;
     private RaidGauge _raid = null!;
     private PauseMenu _menu = null!;
@@ -100,6 +102,8 @@ public sealed class PlayScene : Scene
         _placement = new PlacementTool(_desk);
         _marks = new Marks(_desk, _ui.Theme);
         _herald = new Herald(_desk);
+        _signs = new RoomSigns(_desk, _ui, _placement, FindView);
+        _selection = new SelectionPanel(_desk, _ui, _placement);
         _hud = new Hud(_desk, _ui, _build, _placement);
         _raid = new RaidGauge(_desk, _ui);
         _menu = new PauseMenu(_ui, Host, () => Host.SwitchTo(new TitleScene(_context)));
@@ -107,7 +111,6 @@ public sealed class PlayScene : Scene
         if (!_isResumed && _pilot is null)
             _lesson = new Lesson(_desk, _ui);
         var miniMap = new MiniMap(_desk, _ui);
-        var selection = new SelectionPanel(_desk, _ui, _placement);
         var trays = new Trays(_desk, _ui, _build, _placement);
         var research = new ResearchWindow(_desk, _ui);
         var codex = new CodexWindow(_desk, _ui);
@@ -116,7 +119,7 @@ public sealed class PlayScene : Scene
         var debug = new DebugWindow(_desk, _ui);
         _layers =
         [
-            RoomLabels, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
+            _signs.Run, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, _selection.Run, trays.Build, trays.Placement,
             () => _hud.Menu(research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, _menu.Run,
         ];
         Save();
@@ -264,10 +267,13 @@ public sealed class PlayScene : Scene
 
     // 창과 표시
 
-    private void RoomLabels()
+    /// <summary>양옆과 아래쪽에 늘 떠 있는 것들에 가리지 않는 화면의 안쪽.</summary>
+    private Rectangle FindView()
     {
-        if (_desk.Tool == ToolKind.Placement)
-            _placement.RoomLabels(_ui);
+        const float Left = Hud.Margin + Hud.FloorsWidth;
+        float right = _selection.IsShown ? SelectionPanel.Left : MiniMap.Area.X;
+        float bottom = _desk.Tool != ToolKind.Hand ? Trays.Top : _lesson is { IsShown: true } ? Lesson.Top : Hud.MenuTop - 8f;
+        return new Rectangle(Left, 0f, right - Left, bottom);
     }
 
     private void Pace()
@@ -309,7 +315,8 @@ public sealed class PlayScene : Scene
 
     public override void Draw()
     {
-        _stage.Draw(_desk.Selection, _map.Pointed, DrawFloor);
+        _stage.Draw(_desk.Selection, _map.Pointed, _signs.OnWalls, DrawFloor);
+        _signs.Draw();
         _marks.DrawAbove(_map.Pointed);
         _stage.DrawSpeech();
         _marks.DrawBox(_map.Box);

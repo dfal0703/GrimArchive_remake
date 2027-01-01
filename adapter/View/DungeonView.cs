@@ -116,7 +116,8 @@ internal sealed class DungeonView
 
     // 그리기
 
-    public void DrawGround(Rectangle visible)
+    /// <param name="signs">벽에 걸린 이름표들이 차지한 자리(칸). 그 뒤에 놓일 횃불은 빛만 남기고 그리지 않는다</param>
+    public void DrawGround(Rectangle visible, IReadOnlyList<Rectangle> signs)
     {
         foreach (var room in Dungeon.Rooms)
         {
@@ -139,7 +140,10 @@ internal sealed class DungeonView
         foreach (var room in Dungeon.Rooms)
             DrawWallShadow(room);
         foreach (var torch in _torches)
-            _torch.Draw(new Rectangle(0f, 0f, 32f, 32f), new Rectangle(torch.At.X - 0.5f, torch.At.Y - 0.3f, 1f, 1f));
+        {
+            if (!signs.Any(s => Raylib.CheckCollisionCircleRec(torch.At, 0.2f, s)))
+                _torch.Draw(new Rectangle(0f, 0f, 32f, 32f), new Rectangle(torch.At.X - 0.5f, torch.At.Y - 0.3f, 1f, 1f));
+        }
     }
 
     private void DrawFloor(Room room)

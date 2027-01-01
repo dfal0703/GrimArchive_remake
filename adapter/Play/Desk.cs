@@ -5,6 +5,7 @@ using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Units;
+using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
 
@@ -38,6 +39,7 @@ internal enum WindowKind
 internal sealed class Desk(GameContext context, Session session, GameHost host, StageView stage, CameraRig rig)
 {
     private const float ComplaintSeconds = 2.4f;
+    private const float FullSeconds = 0.7f;
 
     private (string Text, Vector2 At, float Age)? _complaint;
 
@@ -57,6 +59,9 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
 
     public bool IsPaused { get; set; }
 
+    /// <summary>정원이 차서 방금 유닛을 더 받지 못한 방과, 그러고 흐른 비율(0~1).</summary>
+    public (Room Room, float Age)? FullRoom { get; private set; }
+
     /// <summary>1, 2, 3배</summary>
     public int Speed { get; private set; } = 1;
 
@@ -66,6 +71,8 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
         if (session.Do(command) is { } refusal)
         {
             Complain(Words.Of(refusal));
+            if (refusal == Refusal.RoomFull && command is MoveCommand move && Game.Dungeon.RoomAt(move.To) is { } room)
+                FullRoom = (room, 0f);
             return false;
         }
         host.Sounds.Play(sound, 0.7f);
@@ -128,6 +135,8 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
         Notices.Update(dt);
         if (_complaint is { } complaint)
             _complaint = complaint.Age + dt < ComplaintSeconds ? complaint with { Age = complaint.Age + dt } : null;
+        if (FullRoom is { } full)
+            FullRoom = full.Age + dt / FullSeconds < 1f ? full with { Age = full.Age + dt / FullSeconds } : null;
     }
 
     public void DrawComplaint(Theme theme)
