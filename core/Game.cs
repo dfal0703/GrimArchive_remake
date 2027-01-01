@@ -62,6 +62,7 @@ public sealed class Game
         Treasury = new Treasury(new Cost(data.Tuning.Economy.Energy, data.Tuning.Economy.Shards));
         Industry = new Industry(this);
         Construction = new Construction(this);
+        Hauling = new Hauling(this);
         Laboratory = new Laboratory(this);
         Population = new Population(this);
         Territory = new Territory(this);
@@ -114,6 +115,7 @@ public sealed class Game
     public Treasury Treasury { get; }
     public Industry Industry { get; }
     public Construction Construction { get; }
+    public Hauling Hauling { get; }
     public Laboratory Laboratory { get; }
     public Population Population { get; }
     public Territory Territory { get; }
@@ -290,7 +292,7 @@ public sealed class Game
         }
     }
 
-    /// <summary>유닛이 모두 사라졌고 새로 만들 길도 없으면 진다.</summary>
+    /// <summary>유닛이 모두 사라졌고 새로 만들 길도 없으면 진다. 분해해 둔 생산 시설은 다시 세울 유닛이 없으면 돌지 못한다.</summary>
     private void Judge()
     {
         if (Units.Any(u => u.Side == Side.Dungeon && !u.Definition.Structure) || CanStillProduce())
@@ -299,7 +301,7 @@ public sealed class Game
     }
 
     private bool CanStillProduce() => Core.LetsFacilitiesRun && Dungeon.Structures.Any(s =>
-        s is { Owner: Side.Dungeon, IsBuilt: true, Line: { } line }
+        s is { Owner: Side.Dungeon, IsBuilt: true, Line: { } line, Move: null or { Stage: MoveStage.TakingApart } }
         && (line.Current is not null || line.Orders.Count > 0 || Industry.UnlockedUnits.Any(u => Treasury.CanAfford(Industry.CostOf(u)))));
 
     internal void Lose(Outcome outcome)

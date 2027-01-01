@@ -25,7 +25,7 @@
 
   "monsters": {
     "alertSeconds": 10,            // 문서: 시야 03
-    "pickUpSeconds": 1,            // 원본
+    "pickUpSeconds": 1,            // 원본. 분해한 시설을 집는 시간은 문서: 건설 2-6의 임시값이고, 마침 같다
     "burdenScale": 0.6             // 문서: 자원경제, 짐을 지면 능력치 −40%
   },
 
@@ -45,6 +45,7 @@
     "dismantleSeconds": 5, "dismantleRefund": 0.5,                       // 원본
     "doorHealth": 300, "doorSeconds": 5, "doorCost": 100,                // 원본
     "widenSeconds": 12, "widenCost": 100, "widenHealth": 1.5,            // 원본
+    "takeApartSeconds": 5, "reinstallSeconds": 5,                        // 문서: 건설 2-6의 임시값
     "unfinishedHealth": 0.1,                                             // 원본
     "strikePower": 20,                                                   // 원본
     "doorHealthReturn": 10, "doorHealthDelay": 5,                        // 원본

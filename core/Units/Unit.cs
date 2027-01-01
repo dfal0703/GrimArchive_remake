@@ -287,7 +287,8 @@ public sealed class Unit
 
     /// <summary>그 물건을 가지러 가는 중인지.</summary>
     internal bool IsFetching(Item item) =>
-        (Order is CollectOrder collect && collect.Item == item) || (Mind?.Chore is PickUpChore pick && pick.Item == item);
+        (Order is CollectOrder collect && collect.Item == item)
+        || (Order is BuildOrder { Site: Structure { Move.Pack: { } pack } } && pack == item) || (Mind?.Chore is PickUpChore pick && pick.Item == item);
 
     /// <summary>배치모드에서 정한 지킬 자리. 일을 마치면 이리로 돌아온다.</summary>
     public Post? Post { get; internal set; }

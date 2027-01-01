@@ -103,6 +103,12 @@ public sealed record SiteStruck(IWorkSite Site, Unit Attacker) : GameEvent;
 
 public sealed record StructureBuilt(Structure Structure) : GameEvent;
 
+/// <summary>시설을 새 자리에 다 옮겨 세웠다.</summary>
+public sealed record StructureMoved(Structure Structure) : GameEvent;
+
+/// <summary>나르던 길이 끊겨 시설을 내려놓고 옮기기를 그만두었다.</summary>
+public sealed record MoveAbandoned(Structure Structure, Refusal Why) : GameEvent;
+
 public sealed record StructureLost(Structure Structure, bool Dismantled) : GameEvent;
 
 public sealed record TrapSprung(Structure Trap) : GameEvent;

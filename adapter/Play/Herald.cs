@@ -42,6 +42,12 @@ internal sealed class Herald(Desk desk)
             case StructureBuilt built:
                 Say($"완공: {built.Structure.Name}", Palette.Good, built.Structure.Area.Center);
                 break;
+            case StructureMoved moved:
+                Say($"이동 완료: {moved.Structure.Name}", Palette.Good, moved.Structure.Area.Center);
+                break;
+            case MoveAbandoned { Structure: { } structure } abandoned:
+                Say($"{Korean.With(structure.Name, "을", "를")} 나르다 내려놓았습니다. {Words.Of(abandoned.Why)}", Palette.Warning, structure.Move?.Pack?.At?.Center);
+                break;
             case DoorBuilt built:
                 Say("문을 다시 세웠습니다", Palette.Good, built.Door.Area.Center);
                 break;

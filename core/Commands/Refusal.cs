@@ -27,6 +27,9 @@ public enum Refusal
     /// <summary>이미 다른 일이 걸려 있다</summary>
     AlreadyWorking,
 
+    /// <summary>시설을 옮기는 중이다</summary>
+    BeingMoved,
+
     NotDamaged,
 
     /// <summary>지을 수 있는 수를 다 채웠다</summary>

@@ -24,13 +24,13 @@ internal sealed class SelectionPanel
     private readonly StructurePanel _structures;
     private readonly SitePanel _sites;
 
-    public SelectionPanel(Desk desk, Ui ui, PlacementTool placement)
+    public SelectionPanel(Desk desk, Ui ui, BuildTool build, PlacementTool placement)
     {
         _desk = desk;
         _ui = ui;
         _stack = new PanelStack(ui);
         _units = new UnitPanel(desk, ui, _stack, placement);
-        _sites = new SitePanel(desk, ui, _stack);
+        _sites = new SitePanel(desk, ui, _stack, build);
         _structures = new StructurePanel(desk, ui, _stack, _sites);
     }
 
@@ -45,7 +45,9 @@ internal sealed class SelectionPanel
         // 틀은 내용보다 먼저 그리므로, 내용이 얼마나 긴지 미리 놓아 본다.
         var area = new Rectangle(Left, Top, Width, 0f);
         _ui.Measure(() => Fill(area));
-        _ui.Panel("selection", area with { Height = _stack.Height }, Slice.Panel);
+        // 내용이 길면 화면 아래로 넘치지 않게 그만큼 위로 올린다.
+        area = area with { Y = Math.Min(Top, Canvas.Height - Hud.Margin - _stack.Height), Height = _stack.Height };
+        _ui.Panel("selection", area, Slice.Panel);
         Fill(area);
     }
 

@@ -22,6 +22,9 @@ internal enum ToolKind
 
     /// <summary>방어 위치를 정한다</summary>
     Placement,
+
+    /// <summary>시설을 옮길 곳을 고른다</summary>
+    Move,
 }
 
 /// <summary>던전을 덮는 큰 창.</summary>

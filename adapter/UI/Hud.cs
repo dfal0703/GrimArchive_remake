@@ -161,7 +161,7 @@ internal sealed class Hud(Desk desk, Ui ui, BuildTool build, PlacementTool place
             desk.Show(WindowKind.Codex);
         if (Item("인류", desk.Window == WindowKind.Humans, "H", "인류가 무엇을 알고 있는지 엿봅니다. 연구가 필요합니다."))
             desk.Show(WindowKind.Humans);
-        int works = Game.Dungeon.Structures.Count(s => s.Job is not null) + Game.Dungeon.Doors.Count(d => d.Job is not null);
+        int works = Game.Dungeon.Structures.Count(s => s.Job is not null || s.IsAway) + Game.Dungeon.Doors.Count(d => d.Job is not null);
         if (Item("작업 현황", desk.Window == WindowKind.Works, "F", "걸려 있는 건설과 수리를 모아 봅니다.", count: works))
             desk.Show(WindowKind.Works);
         if (Item("디버그", desk.Window == WindowKind.Debug, "F1", "점령 파티를 부르고, 1층과 자원을 바로 바꿉니다."))

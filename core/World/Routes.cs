@@ -73,6 +73,11 @@ internal sealed class Routes(Game game)
     /// <summary>다가갈 길이 있는지. 이미 그리로 가는 중이면 다시 찾지 않는다.</summary>
     internal bool CanReach(Unit unit, PathGoal goal, WalkRules rules) => IsOnWay(unit, goal, rules) || Plan(unit, goal, rules) is not null;
 
+    /// <summary>그 목표로 가는 길이 아예 끊긴 까닭. 적이 잠시 길목을 메운 것은 끊긴 것으로 치지 않는다. 길이 있으면 null이다.</summary>
+    internal Refusal? WhyCut(Unit unit, PathGoal goal) => Plan(unit, goal, new WalkRules(PastEnemies: true)) is not null ? null
+        : Plan(unit, goal, new WalkRules(OpenDoors: true, PastEnemies: true)) is not null ? Refusal.DoorShut
+        : Refusal.NoWay;
+
     /// <summary>이미 그리로 가는 중이고, 그 뒤로 벽이나 문이 바뀌지 않았는지.</summary>
     internal bool IsOnWay(Unit unit, PathGoal goal, WalkRules rules) =>
         unit.Walk is { Path.Count: > 0 } walk && walk.Goal == goal && walk.Rules == rules && walk.Version == game.Dungeon.Version;

@@ -35,7 +35,7 @@ public sealed record Tuning(
     public sealed record SightTuning(double MemorySeconds, double NoiseSeconds, int MonsterHearing);
 
     /// <param name="AlertSeconds">싸움이 끝난 뒤 둘러보며 경계하는 시간(초)</param>
-    /// <param name="PickUpSeconds">시체를 집는 데 걸리는 시간(초)</param>
+    /// <param name="PickUpSeconds">시체나 분해한 시설을 집는 데 걸리는 시간(초)</param>
     /// <param name="BurdenScale">짐을 진 채 싸울 때 능력치 배율</param>
     public sealed record MonsterTuning(double AlertSeconds, double PickUpSeconds, double BurdenScale);
 
@@ -52,7 +52,9 @@ public sealed record Tuning(
     /// <param name="DismantleRefund">허물면 돌려받는 건설비의 비율</param>
     /// <param name="WidenHealth">넓힌 문의 체력 배율</param>
     /// <param name="UpgradeHealth">강화한 시설의 체력 배율</param>
-    /// <param name="UnfinishedHealth">짓는 중인 시설의 체력 비율</param>
+    /// <param name="TakeApartSeconds">옮기려는 시설을 한 명이 분해하는 시간(초)</param>
+    /// <param name="ReinstallSeconds">옮겨 온 시설을 한 명이 다시 세우는 시간(초)</param>
+    /// <param name="UnfinishedHealth">짓는 중이거나 다시 세우는 중인 시설의 체력 비율</param>
     /// <param name="StrikePower">한 명이 문이나 시설을 부수는 빠르기(체력/초)</param>
     /// <param name="DoorHealthReturn">부수던 손이 멈춘 문이 스스로 낫는 빠르기(체력/초)</param>
     /// <param name="DoorHealthDelay">그때까지 기다리는 시간(초)</param>
@@ -63,6 +65,7 @@ public sealed record Tuning(
         double DismantleSeconds, double DismantleRefund,
         double DoorHealth, double DoorSeconds, int DoorCost,
         double WidenSeconds, int WidenCost, double WidenHealth,
+        double TakeApartSeconds, double ReinstallSeconds,
         double UnfinishedHealth, double StrikePower, double DoorHealthReturn, double DoorHealthDelay, double CorpseSeconds);
 
     /// <param name="RestoreSeconds">부서진 코어를 되살리는 시간(초)</param>

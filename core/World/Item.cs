@@ -18,6 +18,9 @@ public enum ItemKind
 
     /// <summary>파괴된 코어에 결합해 던전의 제어를 빼앗는 인류의 장치. 던전 밖에서 들고 온다</summary>
     Device,
+
+    /// <summary>옮기려고 분해한 시설</summary>
+    Pack,
 }
 
 /// <summary>바닥에 놓이거나 누군가 든 물건. 바닥에 있으면 그 칸을 막고, 한 칸에 여럿이 겹쳐 쌓일 수 있다.</summary>
@@ -46,6 +49,9 @@ public sealed class Item
 
     /// <summary>조각이 나온 시설.</summary>
     public StructureDefinition? From { get; init; }
+
+    /// <summary>분해해 둔 시설.</summary>
+    public Structure? Packed { get; init; }
 
     /// <summary>시체 한 구 가운데 이 물건이 차지하는 비율. 정제할 때 이만큼만 얻는다.</summary>
     public double Share { get; init; } = 1.0;

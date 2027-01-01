@@ -3,7 +3,7 @@ using Grim.Core.Units;
 
 namespace Grim.Core.World;
 
-/// <summary>바닥에 떨어지고 누군가 들고 다니는 물건들. 시체와 시설의 조각, 유물, 코어의 잔해다.</summary>
+/// <summary>바닥에 떨어지고 누군가 들고 다니는 물건들. 시체와 시설의 조각, 옮기려고 분해한 시설, 유물, 코어의 잔해다.</summary>
 internal sealed class Goods(Game game)
 {
     /// <summary>유물이 처음 놓여 있던 자리.</summary>
@@ -20,7 +20,7 @@ internal sealed class Goods(Game game)
 
     /// <summary>물건은 한 칸을 막으므로, 문이나 계단 앞이 아니고 방 안의 길이 끊기지 않는 칸에만 놓는다.</summary>
     private bool CanPutItem(Cell cell, Room room) =>
-        game.Dungeon.IsBare(cell) && game.Dungeon.UnitAt(cell) is null
+        game.Dungeon.IsBare(cell) && !game.Dungeon.IsReserved(cell) && game.Dungeon.UnitAt(cell) is null
         && !room.Gates.Any(g => g.Contains(cell)) && game.Passage.KeepsOpen(room, cell.ToRect());
 
     /// <summary>
@@ -36,14 +36,18 @@ internal sealed class Goods(Game game)
 
     /// <summary>
     /// 물건을 그 칸 가까이에 놓는다. 물건이 방의 일정 몫을 차지했으면 가장 가까운 더미 위에 겹쳐 쌓아, 방이 메워지지 않게 한다.
+    /// 분해한 시설은 잃어버리면 안 되므로, 마땅한 자리가 없으면 다른 것과 겹치더라도 바로 그 자리에 놓는다.
     /// </summary>
     /// <returns>놓을 자리가 없었으면 거짓</returns>
     internal bool Drop(Item item, Cell near, Room room)
     {
         var size = new CellSize(1, 1);
-        bool isCrowded = game.Dungeon.HeapsIn(room) >= room.Area.Size.Area * game.Tuning.Economy.HeapShare;
+        bool isCrowded = item.Kind != ItemKind.Pack && game.Dungeon.HeapsIn(room) >= room.Area.Size.Area * game.Tuning.Economy.HeapShare;
         var cell = isCrowded ? room.Nearest(near, size, body => game.Dungeon.ItemAt(body.Corner) is not null) : null;
-        if ((cell ?? room.Nearest(near, size, body => CanPutItem(body.Corner, room))) is not { } spot)
+        cell ??= room.Nearest(near, size, body => CanPutItem(body.Corner, room));
+        if (item.Kind == ItemKind.Pack)
+            cell ??= room.Nearest(near, size, body => !game.Dungeon.IsSolid(body.Corner));
+        if (cell is not { } spot)
             return false;
         game.Dungeon.Put(item, spot);
         return true;
@@ -63,6 +67,13 @@ internal sealed class Goods(Game game)
             unit.Load.RemoveAt(i);
         }
         game.Units.Refresh(unit);
+    }
+
+    /// <summary>바로 맞아서, 들고 있던 시설을 떨어뜨린다. 시체와 달리 싸우러 나서지 않더라도 놓친다.</summary>
+    internal void DropPack(Unit unit)
+    {
+        if (unit.Load.Any(i => i.Kind == ItemKind.Pack))
+            PutDownLoad(unit);
     }
 
     internal void PickUp(Unit unit, Item item)
