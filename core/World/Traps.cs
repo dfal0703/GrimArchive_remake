@@ -58,7 +58,7 @@ public sealed class Traps
     /// <summary>그 유닛이 거기 함정이 있다는 것을 아는지. 던전의 유닛들은 아는 것을 함께 나눈다.</summary>
     public bool Knows(Unit unit, Structure trap) => unit.Side switch
     {
-        Side.Human => unit.Mind!.KnowsTrapAt(trap.Area.Corner),
+        Side.Human => unit.Mind!.Traps.Has(trap.Area.Corner),
         Side.Dungeon => IsFound(trap),
         _ => true,
     };
@@ -66,16 +66,19 @@ public sealed class Traps
     /// <summary>던전이 아는 함정인지. 플레이어의 화면에도 이때만 보인다.</summary>
     public bool IsFound(Structure trap) => trap.Owner == Side.Dungeon || _found.Contains(trap);
 
-    /// <summary>그 자리에 알고 피할 함정이 있는지. 함정은 주인의 적에게만 움직인다.</summary>
-    public bool IsKnownAt(Unit unit, CellRect body)
+    /// <summary>그 칸에 놓인, 그 유닛이 밟으면 움직일 함정. 함정은 주인의 적에게만 움직인다.</summary>
+    private Structure? ThreatAt(Unit unit, Cell cell) =>
+        _game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side ? trap : null;
+
+    /// <summary>그 칸에 알고 피할 함정이 있는지.</summary>
+    internal bool IsKnownAt(Unit unit, Cell cell) => ThreatAt(unit, cell) is { } trap && Knows(unit, trap);
+
+    internal bool IsKnownAt(Unit unit, CellRect body)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (_game.Dungeon.StructureAt(new Cell(x, y)) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && Knows(unit, trap))
-                    return true;
-            }
+            if (IsKnownAt(unit, cell))
+                return true;
         }
         return false;
     }
@@ -110,7 +113,7 @@ public sealed class Traps
     }
 
     /// <summary>정신이 맑을수록 잘 알아챈다.</summary>
-    private static double Attention(Unit unit) => !unit.IsHuman ? 0.0 : Morale.StageOf(unit.Morale) switch
+    private static double Attention(Unit unit) => !unit.IsHuman ? 0.0 : unit.Mood switch
     {
         MoraleStage.Thrilled => 10.0,
         MoraleStage.Calm => 5.0,
@@ -141,7 +144,7 @@ public sealed class Traps
     private void Note(HumanMind mind, Structure trap)
     {
         foreach (var cell in trap.Area.Cells())
-            mind.NoteTrap(cell, trap.Definition.Id, _game.Time);
+            mind.Traps.Note(cell, trap.Definition.Id, _game.Time);
     }
 
     /// <summary>한 걸음 내디뎠다. 밟은 칸에 함정이 있으면 움직인다.</summary>
@@ -149,7 +152,7 @@ public sealed class Traps
     {
         foreach (var cell in unit.Body.Cells())
         {
-            if (_game.Dungeon.StructureAt(cell) is { Definition.IsTrap: true } trap && trap.Owner != unit.Side && IsReady(trap))
+            if (ThreatAt(unit, cell) is { } trap && IsReady(trap))
             {
                 Spring(trap, unit);
                 return;
@@ -175,7 +178,7 @@ public sealed class Traps
                 continue;
             _fuses.RemoveAt(i--);
             _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
-            _game.Emit(new TrapSprung(trap, null));
+            _game.Emit(new TrapSprung(trap));
             Explode(trap, caught);
         }
     }
@@ -184,17 +187,17 @@ public sealed class Traps
     {
         var work = trap.Definition.Trap!;
         trap.Rearm = work.Rearm;
-        _game.Emit(new TrapSprung(trap, victim));
+        _game.Emit(new TrapSprung(trap));
         _game.Senses.Noise(trap.Area.Corner, NoiseKind.Trap, null);
         Reveal(trap, victim);
         switch (work.Kind)
         {
             case TrapKind.Bind:
                 foreach (var unit in EnemiesOn(trap, trap.Area.Cells()))
-                    Hit(trap, unit, () => _game.Fighting.Afflict(unit, new StatusEffect(StatusKind.Caught, work.Seconds), unit));
+                    Hit(trap, unit, () => _game.Wounds.Afflict(unit, new StatusEffect(StatusKind.Caught, work.Seconds), unit));
                 break;
             case TrapKind.Punch:
-                Hit(trap, victim, () => _game.Fighting.Shove(victim, trap.Facing, work.Push));
+                Hit(trap, victim, () => _game.Footwork.Shove(victim, trap.Facing, work.Push));
                 break;
             case TrapKind.Blast:
                 Explode(trap, []);
@@ -203,14 +206,14 @@ public sealed class Traps
     }
 
     private List<Unit> EnemiesOn(Structure trap, IEnumerable<Cell> cells) =>
-        [.. cells.Select(_game.Dungeon.UnitAt).OfType<Unit>().Distinct().Where(u => u.Side != trap.Owner)];
+        [.. _game.Dungeon.UnitsIn(cells).Where(u => u.Side != trap.Owner)];
 
     private void Hit(Structure trap, Unit unit, Action? then)
     {
         var work = trap.Definition.Trap!;
         if (unit.IsHuman)
-            _game.Witness(ExperienceKind.TrapHit, trap.Definition.Id, unit, unit.At);
-        if (work.Damage > 0.0 && _game.Fighting.HurtBy(unit, work.Damage))
+            _game.Scouting.Record(ExperienceKind.TrapHit, trap.Definition.Id, unit, unit.At);
+        if (work.Damage > 0.0 && _game.Wounds.HurtBy(unit, work.Damage))
             return;
         then?.Invoke();
     }
@@ -229,7 +232,7 @@ public sealed class Traps
                 _fuses.Add(new Fuse(other, _game.Time + FuseSeconds, caught));
         }
         var struck = EnemiesOn(trap, cells).Where(caught.Add).ToList();
-        _game.Forget(trap);
+        _game.Facilities.Spend(trap);
         foreach (var unit in struck)
         {
             Reveal(trap, unit);

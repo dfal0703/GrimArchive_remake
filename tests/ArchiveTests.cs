@@ -27,7 +27,7 @@ public class ArchiveTests
             unit.Mind!.Note(new Experience(unit.Id, ExperienceKind.MonsterKilled, "tumbler", Witness.Direct));
         }
         game.Run(0.5);
-        game.Fighting.HurtBy(party[0], 1e9);
+        game.Wounds.HurtBy(party[0], 1e9);
         Assert.Equal(0.0, game.Archive.UnderstandingOf("tumbler"));
         game.Expeditions.Leave(party[1]);
         Assert.Equal(1.0, game.Archive.UnderstandingOf("tumbler"), 6);
@@ -54,7 +54,7 @@ public class ArchiveTests
         var party = game.Send(MissionKind.Explore, ("squire", 10, 43), ("novice_swordsman", 12, 43));
         double before = game.Archive.DungeonDanger;
         foreach (var unit in party)
-            game.Fighting.HurtBy(unit, 1e9);
+            game.Wounds.HurtBy(unit, 1e9);
         game.Run(1.0);
         Assert.Equal(30.0, game.Archive.WipeDanger);
         Assert.Equal(before + 30.0, game.Archive.DungeonDanger, 6);
@@ -138,7 +138,7 @@ public class ArchiveTests
         foreach (var unit in party)
             unit.Freeze();
         for (int i = 0; i < 5; i++)
-            game.Fighting.Hurt(game.Put(i < 4 ? "tumbler" : "nutcracker", 13, 42, Side.Wild).Freeze(), 1e9, party[0]);
+            game.Wounds.Hurt(game.Put(i < 4 ? "tumbler" : "nutcracker", 13, 42, Side.Wild).Freeze(), 1e9, party[0]);
         Assert.True(party[0].Mind!.Party.IsGoalMet);
         game.Expeditions.Leave(party[0]);
         Assert.Equal(1, game.Archive.Successes(MissionKind.Hunt));

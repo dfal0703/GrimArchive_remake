@@ -57,9 +57,9 @@ public class MonsterTests
         var mine = game.Put("tumbler", 12, 37);
         var outside = game.Send(MissionKind.Explore, ("escort", 12, 42))[0].Freeze();
         var inside = game.Put("signalman", 13, 37, Side.Wild).Freeze();
-        game.Fighting.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
-        game.Vanish(inside);
-        bool hid = game.RunUntil(() => mine.Intent.Kind == IntentKind.TakeCover, 2.0);
+        game.Wounds.Hurt(mine, 5.0, isHurtFromOutside ? outside : inside);
+        game.Units.Vanish(inside);
+        bool hid = game.RunUntil(() => mine.Intent == Intent.TakeCover, 2.0);
         Assert.Contains(outside, mine.Awareness.Enemies.Keys);
         Assert.Equal(isHurtFromOutside, hid);
     }
@@ -70,17 +70,45 @@ public class MonsterTests
         var game = new Game(Stage.Data, 1);
         var room = game.Room("mending");
         foreach (var wild in game.Units.Where(u => u.Room == room).ToList())
-            game.Fighting.HurtBy(wild, 1e9);
+            game.Wounds.HurtBy(wild, 1e9);
         game.Run(0.5);
         // 아직 아무도 들어가지 않았다.
         Assert.False(room.IsCleared);
+        Assert.Equal(Side.Wild, room.Owner);
         game.Put("tumbler", 18, 35).Freeze();
         var events = game.Run(0.5);
         Assert.Contains(events, e => e is RoomCleared c && c.Room == room);
+        Assert.Equal(Side.Dungeon, room.Owner);
         Assert.All(game.Dungeon.Structures.Where(s => s.Room == room), s => Assert.Equal(Side.Dungeon, s.Owner));
         Assert.True(game.Industry.IsUnlocked(game.Data.Unit("nutcracker")));
         Assert.True(game.Industry.IsUnlocked(game.Data.Unit("ballerina")));
         Assert.True(game.Industry.IsUnlocked(game.Data.Structure("workshop")));
+    }
+
+    [Fact]
+    public void 처음에는_시작의_방만_던전의_것이고_던전_입구는_인류의_것이다()
+    {
+        var dungeon = new Game(Stage.Data, 1).Dungeon;
+        Assert.Equal(Side.Human, dungeon.Hall.Owner);
+        Assert.Equal(Side.Dungeon, dungeon.Room("start").Owner);
+        Assert.All(dungeon.Rooms.Skip(2), r => Assert.Equal(Side.Wild, r.Owner));
+    }
+
+    [Fact]
+    public void 방의_적은_보이는_동안만_세고_망루는_세지_않는다()
+    {
+        var game = new Game(Stage.Data, 1);
+        var room = game.Room("treasure");
+        Assert.Contains(game.Units, u => u.Room == room && u.Definition.Structure);
+        Assert.Equal(0, game.Territory.CountFoes(room));
+        // 문으로 이어진 옆방에 아군이 들어서면 안이 보인다.
+        var scout = game.Put("tumbler", 30, 28).Freeze();
+        game.Run(0.5);
+        Assert.Equal(5, game.Territory.CountFoes(room));
+        game.Units.Vanish(scout);
+        game.Run(0.5);
+        Assert.True(game.Territory.IsKnown(room));
+        Assert.Equal(0, game.Territory.CountFoes(room));
     }
 
     [Fact]
@@ -141,7 +169,7 @@ public class MonsterTests
         }
         Assert.True(game.TakeEvents().OfType<Spawned>().Count(e => e.Unit.Summoner == king) >= 4);
 
-        game.Fighting.HurtBy(king, 1e9);
+        game.Wounds.HurtBy(king, 1e9);
         Assert.DoesNotContain(game.Units, u => u.IsAlive && u.Summoner == king);
     }
 
@@ -149,7 +177,7 @@ public class MonsterTests
     public void 왕을_쓰러뜨리면_환각이_풀리고_왕을_만들_수_있게_된다()
     {
         var game = new Game(Stage.Data, 1);
-        game.Fighting.HurtBy(game.Units.Single(u => u.Definition.Boss), 1e9);
+        game.Wounds.HurtBy(game.Units.Single(u => u.Definition.Boss), 1e9);
         Assert.Contains(game.TakeEvents(), e => e is IllusionLifted);
         Assert.True(game.Industry.IsUnlocked(game.Data.Unit("toy_king")));
     }
@@ -160,7 +188,7 @@ public class MonsterTests
         var game = Stage.Empty();
         var worker = game.Put("tumbler", 18, 36);
         var corpse = new Item(game.NextId(), ItemKind.Corpse, 3.0) { Of = game.Data.Unit("escort"), Side = Side.Human };
-        game.Drop(corpse, new Cell(24, 36), game.Room("mending"));
+        game.Goods.Drop(corpse, new Cell(24, 36), game.Room("mending"));
         game.Do(new CollectCommand([worker.Id], corpse.Id));
         Assert.True(game.RunUntil(() => worker.Load.Count == 1, 20.0));
         var intruder = game.Send(MissionKind.Hide, hasLeader: false, ("fugitive", 21, 34))[0].Freeze();

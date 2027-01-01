@@ -136,7 +136,7 @@ public class CodexTests
         var scout = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0].Freeze();
         scout.Mind!.NoteMonster(game.Room("start"), monster, game.Time);
         scout.Mind.Note(new Experience(1, ExperienceKind.MonsterKilled, "tumbler", Witness.Direct));
-        game.Fighting.HurtBy(scout, 1e9);
+        game.Wounds.HurtBy(scout, 1e9);
         game.Run(1.0);
         Assert.False(game.Archive.IsRegistered("tumbler"));
         Assert.False(game.Archive.IsNamed("tumbler"));
@@ -164,7 +164,7 @@ public class CodexTests
         var tower = Assert.IsType<Unit>(game.Dungeon.Structures.First(s => s.Turret is not null).Turret);
         var scout = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0].Freeze();
         scout.Mind!.NoteMonster(tower.Room, tower, game.Time);
-        game.Fighting.Hurt(tower, 1e9, scout);
+        game.Wounds.Hurt(tower, 1e9, scout);
         scout.Mind.Note(new Experience(1, ExperienceKind.TowerBroken, tower.Definition.Id, Witness.Direct));
         game.Expeditions.Leave(scout);
         string[] names = ["marble_tower", "marble_cannon"];
@@ -182,9 +182,9 @@ public class CodexTests
         var scouts = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43), ("squire", 12, 43), ("squire", 13, 43));
         foreach (var scout in scouts)
             scout.Freeze();
-        scouts[0].Mind!.NoteBuilding(corner, "carousel", 10.0);
-        scouts[1].Mind!.NoteBuilding(corner, null, 20.0);
-        scouts[2].Mind!.NoteBuilding(corner, "carousel", 15.0);
+        scouts[0].Mind!.Buildings.Note(corner, "carousel", 10.0);
+        scouts[1].Mind!.Buildings.Note(corner, null, 20.0);
+        scouts[2].Mind!.Buildings.Note(corner, "carousel", 15.0);
         game.Expeditions.Leave(scouts[0]);
         Assert.Contains(KeyValuePair.Create(corner, "carousel"), game.Archive.Buildings);
         game.Expeditions.Leave(scouts[1]);
@@ -203,10 +203,10 @@ public class CodexTests
         var site = game.Dungeon.StructureAt(new Cell(11, 41))!;
         Assert.True(game.RunUntil(() => site.IsBuilt, 60.0));
         foreach (var unit in game.Units.Where(u => !u.Definition.Structure).ToList())
-            game.Vanish(unit);
+            game.Units.Vanish(unit);
         Visit();
         Assert.Contains(KeyValuePair.Create(site.Area.Corner, "carousel"), game.Archive.Buildings);
-        game.Dismantle(site);
+        game.Facilities.Dismantle(site);
         Visit();
         Assert.DoesNotContain(game.Archive.Buildings, b => b.Key == site.Area.Corner);
 
@@ -234,13 +234,13 @@ public class CodexTests
     {
         var game = Stage.Empty();
         var (ours, squire) = Face(game);
-        var toy = game.Spawn(game.Data.Unit("tumbler"), Side.Dungeon, new Cell(12, 44), Facing.South, summoner: ours).Freeze();
-        var tower = game.Dungeon.Structures.First(s => s.Turret is not null);
+        var toy = game.Units.Spawn(game.Data.Unit("tumbler"), Side.Dungeon, new Cell(12, 44), Facing.South, summoner: ours).Freeze();
+        var tower = game.Dungeon.Structures.First(s => s.Turret is not null).Turret!;
         var chronicle = new Chronicle();
         chronicle.Observe(
         [
-            new Died(ours, squire), new Died(toy, squire), new Died(tower.Turret!, squire), new Died(squire, ours),
-            new Vanished(squire, squire.Position), new Vanished(toy, toy.Position), new UnitProduced(ours, tower),
+            new Died(ours, squire), new Died(toy, squire), new Died(tower, squire), new Died(squire, ours),
+            new Vanished(squire, squire.Position), new Vanished(toy, toy.Position), new UnitProduced(ours),
         ]);
         Assert.Equal((1, 1, 1, 1), (chronicle.Slain, chronicle.Escaped, chronicle.Produced, chronicle.Lost));
     }

@@ -19,7 +19,6 @@ internal static class StructureLook
     public static float WidthOf(StructureDefinition structure) => structure.Kind switch
     {
         StructureKind.Trap => 0.96f,
-        StructureKind.Stairs => 1f,
         StructureKind.Core => 1.12f,
         StructureKind.Relic => 1.12f,
         _ => 1.04f,

@@ -55,6 +55,16 @@ internal sealed class Ui(GameHost host)
             note.Note.Draw(Theme, note.Anchor);
     }
 
+    /// <summary>그리지도 누르지도 않고 자리만 놓아 본다. 내용의 길이에 맞춰 틀을 그리는 패널이 먼저 부른다.</summary>
+    public void Measure(Action layout)
+    {
+        var (wasDrawing, panel) = (IsDrawing, _panel);
+        // 마우스가 있을 수 없는 이름의 패널이라 아무것도 눌리지 않는다.
+        (IsDrawing, _panel) = (false, "measure");
+        layout();
+        (IsDrawing, _panel) = (wasDrawing, panel);
+    }
+
     // 층과 포인터
 
     /// <summary>여기부터 그리는 것이 들어갈 패널. 이 네모 위의 마우스는 아래 층에 닿지 않는다.</summary>
@@ -63,6 +73,13 @@ internal sealed class Ui(GameHost host)
         _panel = name;
         if (!IsDrawing && _owner is null && Contains(area, Mouse))
             _owner = name;
+    }
+
+    /// <summary>틀까지 갖춘 패널.</summary>
+    public void Panel(string name, Rectangle area, Slice frame)
+    {
+        Panel(name, area);
+        Frame(frame, area);
     }
 
     /// <summary>화면 전체를 덮어 아래 층을 막는다.</summary>
@@ -118,6 +135,13 @@ internal sealed class Ui(GameHost host)
             _note = (note(), area);
     }
 
+    /// <summary>패널이 아닌 것을 가리키는 동안 설명을 띄운다. 누르는 것은 그대로 아래의 던전에 닿는다.</summary>
+    public void Glance(Rectangle area, Func<Note> note)
+    {
+        if (IsDrawing && IsOnDungeon && Contains(area, Mouse))
+            _note = (note(), area);
+    }
+
     // 틀
 
     public void Frame(Slice slice, Rectangle area, Color? color = null)
@@ -144,10 +168,7 @@ internal sealed class Ui(GameHost host)
         bool clicked = Clicked(area);
         if (IsDrawing)
         {
-            var center = new Vector2(area.X + area.Width / 2f, area.Y + area.Height / 2f);
-            var color = IsOver(area) ? Palette.Text : Palette.Dim;
-            Canvas.Line(center + new Vector2(-8f, -8f), center + new Vector2(8f, 8f), 4f, color);
-            Canvas.Line(center + new Vector2(8f, -8f), center + new Vector2(-8f, 8f), 4f, color);
+            Icons.Cross(area.Center, 8f, 4f, IsOver(area) ? Palette.Text : Palette.Dim);
         }
         if (clicked)
             host.Sounds.Play(GameSounds.Close);
@@ -172,7 +193,7 @@ internal sealed class Ui(GameHost host)
         {
             Theme.Draw(!enabled ? Slice.ButtonOff : active ? Slice.ButtonActive : over && host.Input.Left.Held ? Slice.ButtonPressed : over ? Slice.ButtonHover : Slice.Button, area);
             if (active && over)
-                Canvas.Rect(new Rectangle(area.X + 4f, area.Y + 4f, area.Width - 8f, area.Height - 8f), Color.White.WithAlpha(0.06f));
+                Canvas.Rect(area.Inset(4f), Color.White.WithAlpha(0.06f));
         }
         if (note is not null)
             Hint(area, note);
@@ -228,9 +249,9 @@ internal sealed class Ui(GameHost host)
 
     // 목록
 
-    /// <summary>길어서 넘치는 내용을 휠로 내려 본다. EndScroll로 닫는다. 내용을 그리기 시작할 세로 자리를 돌려준다.</summary>
+    /// <summary>길어서 넘치는 내용을 휠로 내려 본다. EndScroll로 닫는다. 내용이 놓일 네모를 돌려준다.</summary>
     /// <param name="content">내용 전체의 높이</param>
-    public float BeginScroll(Rectangle area, Scroll scroll, float content)
+    public Rectangle BeginScroll(Rectangle area, Scroll scroll, float content)
     {
         float hidden = Math.Max(0f, content - area.Height);
         if (!IsDrawing && IsOver(area))
@@ -248,7 +269,8 @@ internal sealed class Ui(GameHost host)
             Canvas.BeginClip(area);
         }
         _clip = area;
-        return area.Y - scroll.Offset;
+        // 넘치면 손잡이가 놓일 만큼 좁아진다.
+        return new Rectangle(area.X, area.Y - scroll.Offset, area.Width - (hidden > 0f ? 14f : 0f), content);
     }
 
     public void EndScroll()

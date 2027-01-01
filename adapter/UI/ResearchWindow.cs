@@ -3,7 +3,6 @@ using Grim.Adapter.Play;
 using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
-using Grim.Core.Units;
 using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
@@ -13,9 +12,6 @@ namespace Grim.Adapter.UI;
 /// <summary>연구 창. 네 갈래의 연구를 한눈에 펼치고, 아래에 연구시설의 사정을 보여 준다.</summary>
 internal sealed class ResearchWindow(Desk desk, Ui ui)
 {
-    /// <summary>던전을 덮는 창들이 함께 쓰는 자리.</summary>
-    public static readonly Rectangle Area = new(310f, 152f, 1300f, 832f);
-
     private const float CardHeight = 80f;
     private const float CardGap = 8f;
 
@@ -33,26 +29,21 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Research)
+        if (Windows.Open(desk, ui, WindowKind.Research, Windows.Wide, "연구", Slice.HeaderBlue) is not { } inner)
         {
             // 화면에 보인 것은 창을 닫을 때부터 새 소식이 아니다.
             _noticed.UnionWith(_shown);
             _shown.Clear();
             return;
         }
-        ui.Panel("research", Area);
-        var inner = ui.Window(Area, "연구", Slice.HeaderBlue);
-        if (ui.CloseButton(Area))
-            desk.Show(WindowKind.None);
-
         var categories = Enum.GetValues<ResearchCategory>();
-        float width = (inner.Width - 14f * (categories.Length - 1)) / categories.Length;
+        var trees = inner with { Height = inner.Height - 150f };
         for (int i = 0; i < categories.Length; i++)
-            Column(categories[i], new Rectangle(inner.X + (width + 14f) * i, inner.Y, width, inner.Height - 150f));
+            Tree(categories[i], trees.Column(i, categories.Length, 14f));
         Studios(new Rectangle(inner.X, inner.Y + inner.Height - 136f, inner.Width, 136f));
     }
 
-    private void Column(ResearchCategory category, Rectangle area)
+    private void Tree(ResearchCategory category, Rectangle area)
     {
         ui.Frame(Slice.Inset, area);
         ui.Label(new Rectangle(area.X, area.Y + 8f, area.Width, 30f), Words.Of(category), 24f, Palette.BronzeLight, TextAlign.Center, bold: true);
@@ -209,9 +200,8 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
             ui.Label(area, Game.Core.WasActivated ? "코어가 있는 방에 팝업 설계실을 지으면 연구할 수 있습니다." : "코어를 완전히 활성화하면 연구시설을 지을 수 있습니다.", 23f, Palette.Dim, TextAlign.Center);
             return;
         }
-        float width = (area.Width - 30f) / 2f;
         for (int i = 0; i < Math.Min(2, studios.Count); i++)
-            Studio(studios[i], i + 1, new Rectangle(area.X + 10f + (width + 10f) * i, area.Y + 10f, width, area.Height - 20f));
+            Studio(studios[i], i + 1, area.Inset(10f).Column(i, 2, 10f));
     }
 
     private void Studio(Structure studio, int number, Rectangle area)
@@ -226,21 +216,10 @@ internal sealed class ResearchWindow(Desk desk, Ui ui)
         ui.Label(new Rectangle(x, area.Y + 12f, 116f, 26f), $"연구시설 {number}", 21f, Palette.BronzeLight, bold: true);
         ui.Label(new Rectangle(x + 120f, area.Y + 12f, width - 120f, 26f), holdup ?? research!.Name, 21f, holdup is null ? Palette.Text : Palette.Warning);
         ui.Bar(new Rectangle(x, area.Y + 44f, width, 18f), research is null ? 0f : (float)Game.Laboratory.Progress(research), Slice.BarBlue);
-        int coming = Game.Units.Count(u => u.Order is WorkOrder order && order.Structure == studio);
+        int coming = Game.Units.WorkersOf(studio).Count();
         ui.Label(new Rectangle(x, area.Y + 72f, 160f, 30f), $"작업자 {workplace.Workers.Count}/{workplace.Capacity}", 20f, Palette.Dim);
         if (ui.Button(new Rectangle(area.X + area.Width - 190f, area.Y + 70f, 176f, 34f), "작업자 보내기", research is not null && coming < workplace.Capacity, size: 20f,
             note: () => new Note("작업자 보내기").Add("쉬고 있는 가장 가까운 유닛이 들어갑니다.")))
-            SendWorker(studio);
-    }
-
-    private void SendWorker(Structure studio)
-    {
-        var hand = Game.Units
-            .Where(u => u.IsCommandable && u.IsPresent && u.Order is null && u.Target is null)
-            .MinBy(u => Vector2.Distance(u.Position, studio.Area.Center));
-        if (hand is null)
-            desk.Complain(Words.Of(Refusal.NoWorker));
-        else
-            desk.Do(new WorkCommand([hand.Id], studio.Id));
+            desk.SendNearest(studio.Area.Center, units => new WorkCommand(units, studio.Id));
     }
 }

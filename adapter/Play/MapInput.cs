@@ -82,7 +82,7 @@ internal sealed class MapInput(Desk desk)
         if (UnitAt(at) is { } unit)
             return unit;
         if (desk.Game.Dungeon.RoomAt(Cell) is not { } room)
-            return desk.Game.Dungeon.DoorAt(Cell) is { } door && (desk.Game.Territory.IsKnown(door.A) || desk.Game.Territory.IsKnown(door.B)) ? door : null;
+            return desk.Game.Dungeon.DoorAt(Cell) is { } door && desk.Game.Territory.IsKnown(door) ? door : null;
         if (!desk.Game.Territory.IsKnown(room))
             return null;
         if (desk.Game.Dungeon.ItemsAt(Cell).LastOrDefault() is { } item)
@@ -125,7 +125,7 @@ internal sealed class MapInput(Desk desk)
                 bool isAgain = _lastPicked == unit && desk.Host.Elapsed - _lastPickedAt < DoubleClickSeconds;
                 // 두 번 누르면 화면 안의 같은 종류를 모두 고른다.
                 selection.Pick(isAgain && unit.IsCommandable
-                    ? desk.Game.Units.Where(u => u.IsCommandable && u.IsPresent && u.Definition == unit.Definition && Raylib.CheckCollisionPointRec(u.Position, desk.Camera.Visible))
+                    ? desk.CommandableIn(desk.Camera.Visible).Where(u => u.Definition == unit.Definition)
                     : [unit]);
                 _lastPicked = unit;
                 _lastPickedAt = desk.Host.Elapsed;
@@ -149,7 +149,7 @@ internal sealed class MapInput(Desk desk)
 
     private void PickInside(Rectangle box)
     {
-        var inside = desk.Game.Units.Where(u => u.IsCommandable && u.IsPresent && Raylib.CheckCollisionPointRec(u.Position, box)).ToList();
+        var inside = desk.CommandableIn(box).ToList();
         if (inside.Count == 0)
             return;
         desk.Selection.Pick(Input.Shift ? desk.Selection.Units.Union(inside).ToList() : inside);
@@ -174,15 +174,15 @@ internal sealed class MapInput(Desk desk)
         var color = command switch
         {
             AttackCommand or BreakCommand => Canvas.Rgb(0xff6a5a),
-            MoveCommand => Canvas.Rgb(0x8fe0ff),
-            _ => Canvas.Rgb(0xffd27a),
+            MoveCommand => Tints.Goal,
+            _ => Tints.Errand,
         };
         if (desk.Do(command))
             _pings.Add((Cell.Center, color, 0f));
     }
 
     /// <summary>고른 유닛들이 가리킨 것에 할 수 있는 일. 그냥 걸어가면 되는 곳이면 null이다.</summary>
-    public Command? Aim(object? target)
+    private Command? Aim(object? target)
     {
         int[] units = desk.Selection.Commandable;
         if (units.Length == 0)

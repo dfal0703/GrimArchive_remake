@@ -36,17 +36,19 @@ public sealed class Laboratory
             return Refusal.NotAvailable;
         if (research.Requires?.Any(id => !_finished.Contains(id)) == true)
             return Refusal.NeedsResearch;
-        if (research.Excludes is { } other && (_finished.Contains(other) || _paid.Contains(other)))
+        if (HasChosenOther(research))
             return Refusal.ChoseOther;
-        var cost = CostOf(research);
-        if (!_game.Treasury.CanAfford(cost))
-            return cost.Energy > _game.Treasury.Available.Energy ? Refusal.NotEnoughEnergy : Refusal.NotEnoughShards;
-        return null;
+        return _game.Treasury.Check(CostOf(research));
     }
 
+    /// <summary>함께 할 수 없는 반대쪽 특화를 이미 시작했거나 마쳤는지.</summary>
+    private bool HasChosenOther(ResearchDefinition research) =>
+        research.Excludes is { } other && (_finished.Contains(other) || _paid.Contains(other));
+
     /// <summary>앞으로 낼 자원. 이미 낸 연구를 이어 하면 더 들지 않는다.</summary>
-    public Cost CostOf(ResearchDefinition research) =>
-        _paid.Contains(research.Id) ? Cost.Free : new Cost(research.Energy, research.Shards);
+    public Cost CostOf(ResearchDefinition research) => _paid.Contains(research.Id) ? Cost.Free : PriceOf(research);
+
+    private static Cost PriceOf(ResearchDefinition research) => new(research.Energy, research.Shards);
 
     internal Refusal? Enqueue(Structure structure, ResearchDefinition research)
     {
@@ -66,9 +68,9 @@ public sealed class Laboratory
             return Refusal.NotAvailable;
         structure.Queue.Remove(research);
         if (_paid.Remove(research.Id))
-            _game.Treasury.Refund(new Cost(research.Energy, research.Shards));
+            _game.Treasury.Refund(PriceOf(research));
         else
-            _game.Treasury.Free(new Cost(research.Energy, research.Shards));
+            _game.Treasury.Free(PriceOf(research));
         return null;
     }
 
@@ -78,7 +80,7 @@ public sealed class Laboratory
         foreach (var research in structure.Queue)
         {
             if (!_paid.Contains(research.Id))
-                _game.Treasury.Free(new Cost(research.Energy, research.Shards));
+                _game.Treasury.Free(PriceOf(research));
         }
         structure.Queue.Clear();
     }
@@ -93,16 +95,13 @@ public sealed class Laboratory
                 || workplace.Crew.Count == 0 || structure.Queue.Count == 0)
                 continue;
             var research = structure.Queue[0];
-            if (research.Excludes is { } other && (_finished.Contains(other) || _paid.Contains(other)))
+            if (HasChosenOther(research))
             {
                 Cancel(research);
                 continue;
             }
-            if (!_paid.Contains(research.Id))
-            {
-                _game.Treasury.PayHeld(new Cost(research.Energy, research.Shards));
-                _paid.Add(research.Id);
-            }
+            if (_paid.Add(research.Id))
+                _game.Treasury.PayHeld(PriceOf(research));
             double done = _done.GetValueOrDefault(research.Id)
                 + dt * Workplace.TeamSpeed(workplace.Crew.Select(_ => 1.0)) * structure.Efficiency * _game.Industry.Boost(structure);
             _done[research.Id] = done;
@@ -126,7 +125,7 @@ public sealed class Laboratory
                 if (unit.Side != Side.Dungeon)
                     continue;
                 double before = unit.Base.MaxHealth;
-                _game.Refresh(unit);
+                _game.Units.Refresh(unit);
                 // 최대 체력이 오르면 지금 체력도 같은 만큼 오른다.
                 if (unit.IsAlive)
                     unit.Health += Math.Max(0.0, unit.Base.MaxHealth - before);

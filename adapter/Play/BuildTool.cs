@@ -1,3 +1,4 @@
+using Grim.Adapter.View;
 using Grim.Core.Commands;
 using Grim.Core.Data;
 using Grim.Core.Economy;
@@ -13,6 +14,12 @@ internal sealed class BuildTool(Desk desk)
 
     /// <summary>지으려고 고른 것. 아직 고르지 않았으면 null이다.</summary>
     public StructureDefinition? Choice { get; private set; }
+
+    public void Toggle()
+    {
+        Choose(null);
+        desk.Take(desk.Tool == ToolKind.Build ? ToolKind.Hand : ToolKind.Build);
+    }
 
     public void Choose(StructureDefinition? definition)
     {
@@ -50,7 +57,7 @@ internal sealed class BuildTool(Desk desk)
             return;
         var area = AreaAt(choice, pointer);
         bool isAble = desk.Game.Construction.Check(choice, area.Corner, _facing) is null;
-        var color = Canvas.Rgb(isAble ? 0x7fd4ffu : 0xff5a4au);
+        var color = isAble ? Tints.Plan : Canvas.Rgb(0xff5a4a);
         desk.Stage.Structures.DrawPlan(choice, area, color, 0.7f);
         if (choice.NeedsFront)
             DrawFront(area, color);

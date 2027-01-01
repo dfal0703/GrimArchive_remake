@@ -17,7 +17,13 @@ public sealed class Treasury(Cost initial)
     /// <summary>지금까지 벌어들인 양. 돌려받은 것은 세지 않는다.</summary>
     public Cost Earned { get; private set; }
 
-    public bool CanAfford(Cost cost) => Available.Energy >= cost.Energy - 1e-6 && Available.Shards >= cost.Shards - 1e-6;
+    public bool CanAfford(Cost cost) => Check(cost) is null;
+
+    /// <summary>그만큼 쓸 수 없으면 무엇이 모자란지. 쓸 수 있으면 null이다.</summary>
+    public Refusal? Check(Cost cost) =>
+        Available.Energy < cost.Energy - 1e-6 ? Refusal.NotEnoughEnergy
+        : Available.Shards < cost.Shards - 1e-6 ? Refusal.NotEnoughShards
+        : null;
 
     internal void Hold(Cost cost) => Held = new(Held.Energy + cost.Energy, Held.Shards + cost.Shards);
 
@@ -29,6 +35,10 @@ public sealed class Treasury(Cost initial)
         Free(cost);
         Stock = new(Stock.Energy - cost.Energy, Stock.Shards - cost.Shards);
     }
+
+    /// <summary>쓸 수 있는 양을 그만큼으로 맞춘다. 잡아 둔 것은 그대로 두어, 걸어 둔 일이 어긋나지 않는다.</summary>
+    internal void SetAvailable(Cost amount) =>
+        Stock = new(Held.Energy + Math.Max(0.0, amount.Energy), Held.Shards + Math.Max(0.0, amount.Shards));
 
     internal void Refund(Cost cost) => Stock = new(Stock.Energy + cost.Energy, Stock.Shards + cost.Shards);
 

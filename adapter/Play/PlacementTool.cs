@@ -20,10 +20,27 @@ internal sealed class PlacementTool(Desk desk)
     public IReadOnlyList<Unit> Hand => _hand;
 
     /// <summary>놓을 때 바라보게 할 쪽.</summary>
-    public Facing Facing { get; private set; } = Facing.South;
+    private Facing Facing { get; set; } = Facing.South;
 
     public bool ShowsSight { get; set; }
     public bool ShowsReach { get; set; }
+
+    /// <summary>코어가 부서져 있어 자리를 정할 수 없으면 까닭을 알린다.</summary>
+    public bool IsRefused()
+    {
+        if (desk.Game.Core.LetsFacilitiesRun)
+            return false;
+        desk.Complain("코어 수복 후 배치 가능");
+        return true;
+    }
+
+    public void Toggle()
+    {
+        if (desk.Tool == ToolKind.Placement)
+            Leave();
+        else if (!IsRefused())
+            Enter();
+    }
 
     /// <summary>방어 위치를 정하는 동안에는 시간을 멈춘다. 나가도 멈춘 채로 둔다.</summary>
     public void Enter()
@@ -106,7 +123,7 @@ internal sealed class PlacementTool(Desk desk)
         if (map.Box is { } area && input.Left.Released)
         {
             // 끌기 시작한 자리에서 가까운 유닛부터 차례를 준다.
-            var inside = desk.Game.Units.Where(u => u.IsCommandable && u.IsPresent && Raylib.CheckCollisionPointRec(u.Position, area)).ToList();
+            var inside = desk.CommandableIn(area).ToList();
             if (inside.Count > 0)
             {
                 _hand.Clear();
@@ -125,7 +142,7 @@ internal sealed class PlacementTool(Desk desk)
     private void Click(Cell pointer, object? pointed)
     {
         // 자리를 표시한 비치는 모습을 누르면 그 유닛을 고르고, 곧바로 다시 누르면 자리를 지운다.
-        var owner = Posted().FirstOrDefault(u => new CellRect(u.Post!.Value.Cell, u.Definition.Size).Contains(pointer));
+        var owner = Posted().FirstOrDefault(u => u.BodyAt(u.Post!.Value.Cell).Contains(pointer));
         var clicked = owner ?? pointed as Unit;
         if (clicked is { IsCommandable: true } && !(owner is null && _hand.Count > 0))
         {
@@ -157,17 +174,17 @@ internal sealed class PlacementTool(Desk desk)
         {
             var post = unit.Post!.Value;
             bool isHeld = _hand.Contains(unit);
-            DrawPost(unit, post.Cell, post.Facing, Canvas.Rgb(isHeld ? 0xfff0b0u : 0x8fe0ffu), 0.6f);
+            DrawPost(unit, post.Cell, post.Facing, isHeld ? Tints.Picked : Tints.Goal, 0.6f);
             if (unit.At != post.Cell && unit.IsPresent)
-                DrawWay(unit.Position + new Vector2(0f, 0.3f), new CellRect(post.Cell, unit.Definition.Size).Center, Canvas.Rgb(0x8fe0ff).WithAlpha(0.5f));
+                DrawWay(unit.Position + new Vector2(0f, 0.3f), unit.BodyAt(post.Cell).Center, Tints.Goal.WithAlpha(0.5f));
         }
         if (_hand.Count > 0 && onDungeon && desk.Game.Dungeon.RoomAt(pointer) is not null)
-            DrawPost(_hand[0], pointer, Facing, Canvas.Rgb(0xfff0b0), 0.75f);
+            DrawPost(_hand[0], pointer, Facing, Tints.Picked, 0.75f);
     }
 
     private void DrawPost(Unit unit, Cell cell, Facing facing, Color color, float alpha)
     {
-        var body = new CellRect(cell, unit.Definition.Size);
+        var body = unit.BodyAt(cell);
         if (ShowsReach)
         {
             foreach (var near in body.Grow(unit.Definition.Basic.Range).Cells())
@@ -184,9 +201,8 @@ internal sealed class PlacementTool(Desk desk)
         }
         Canvas.Rect(DungeonView.Box(body), color.WithAlpha(0.14f));
         Canvas.Frame(DungeonView.Box(body), 0.05f, color.WithAlpha(0.85f));
-        var sheet = desk.Host.Sprites.Sheet($"units/{unit.Definition.Look.Sheet}");
-        float size = Figure.SheetSize * (float)unit.Definition.Look.Scale * unit.Definition.Size.Width;
-        sheet.DrawBlended("idle", new Vector2(body.Center.X, body.Bottom - 0.16f), size, facing is Facing.NorthEast or Facing.East or Facing.SouthEast, color.WithAlpha(0.4f), Color.White.WithAlpha(alpha));
+        desk.Host.Sprites.SheetOf(unit.Definition).DrawBlended(
+            "idle", new Vector2(body.Center.X, body.Bottom - 0.16f), UnitSprite.SizeOf(unit.Definition), UnitSprite.IsMirrored(facing), color.WithAlpha(0.4f), Color.White.WithAlpha(alpha));
         var step = Vector2.Normalize(facing.Step().ToVector());
         var side = new Vector2(-step.Y, step.X);
         var tip = body.Center + step * (Math.Max(body.Width, body.Height) / 2f + 0.34f);
@@ -203,30 +219,5 @@ internal sealed class PlacementTool(Desk desk)
         along /= length;
         for (float at = 0.2f; at < length - 0.1f; at += 0.36f)
             Raylib.DrawLineEx(from + along * at, from + along * Math.Min(at + 0.2f, length), 0.045f, color);
-    }
-
-    // 방마다의 이름표
-
-    /// <summary>방 위쪽 벽에 다는 ‘방 정원’과 ‘방어 배치’. 방마다 따로 보낼 수 있다.</summary>
-    public void RoomLabels(Ui ui)
-    {
-        foreach (var room in desk.Game.Dungeon.Rooms)
-        {
-            if (!room.IsCleared || room.IsHall)
-                continue;
-            var at = desk.Camera.ToCanvas(new Vector2(room.Area.Center.X, room.Area.Y));
-            var box = new Rectangle(MathF.Round(at.X - 118f), MathF.Round(at.Y - 74f), 236f, 72f);
-            if (box.Y > Canvas.Height - 300f || box.Y + box.Height < 90f || box.X > Canvas.Width - 330f || box.X + box.Width < 0f)
-                continue;
-            ui.Panel($"room{room.Index}", box);
-            ui.Frame(Slice.Tooltip, box);
-            var (inside, coming) = desk.Game.Population.Of(room);
-            int posted = Posted(room).Count();
-            ui.Hint(box, () => new Note(room.Name).Add($"방 내부 {inside} · 이동 중 {coming}"));
-            ui.Label(new Rectangle(box.X + 14f, box.Y + 9f, box.Width - 28f, 24f), $"방 정원 ({inside + coming}/{room.Definition.Capacity})", 20f, inside + coming > room.Definition.Capacity ? Palette.Danger : Palette.Text);
-            ui.Label(new Rectangle(box.X + 14f, box.Y + 37f, 110f, 24f), $"방어 배치 {posted}", 20f);
-            if (ui.Button(new Rectangle(box.X + 124f, box.Y + 33f, 102f, 32f), "이동 적용", posted > 0, size: 19f))
-                Send(Posted(room));
-        }
     }
 }

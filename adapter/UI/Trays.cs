@@ -1,5 +1,6 @@
 using System.Numerics;
 using Grim.Adapter.Play;
+using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Data;
 using Grim.Core.World;
@@ -17,7 +18,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
     private const float TrayHeight = CardHeight + 32f;
 
     /// <summary>카드 줄의 위 끝.</summary>
-    private const float Top = Hud.MenuTop - TrayHeight - 16f;
+    public const float Top = Hud.MenuTop - TrayHeight - 16f;
 
     private Game Game => desk.Game;
 
@@ -30,8 +31,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
         var choices = Game.Industry.UnlockedStructures.ToList();
         float width = Math.Max(420f, choices.Count * (CardWidth + Gap) + 24f);
         var area = new Rectangle((Canvas.Width - width) / 2f, Top, width, TrayHeight);
-        ui.Panel("build", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("build", area, Slice.Panel);
         if (choices.Count == 0)
         {
             ui.Label(area, "방을 확보하면 그 방에 있던 시설을 지을 수 있습니다.", 22f, Palette.Dim, TextAlign.Center);
@@ -47,7 +47,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
             bool isAble = !isFull && Game.Treasury.CanAfford(new Cost(definition.Cost)) && (!definition.NeedsCore || Game.Core.WasActivated);
             if (ui.Press(card, active: build.Choice == definition, note: () => Describe(definition, count, limit)))
                 build.Choose(definition);
-            var ink = isAble ? Color.White : Canvas.Rgb(0x807888);
+            var ink = isAble ? Color.White : Palette.Unable;
             Icons.Picture(ui, definition, new Rectangle(card.X + 21f, card.Y + 8f, 76f, 76f), ink);
             ui.Label(new Rectangle(card.X + 6f, card.Y + 88f, CardWidth - 12f, 22f), definition.Name, 18f, isAble ? Palette.Text : Palette.Off, TextAlign.Center);
             ui.Label(new Rectangle(card.X + 10f, card.Y + 112f, 60f, 22f), Words.Whole(definition.Cost), 19f, Game.Treasury.CanAfford(new Cost(definition.Cost)) ? Palette.Energy : Palette.Danger);
@@ -73,10 +73,9 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
     {
         if (desk.Tool != ToolKind.Placement)
             return;
-        if (!Game.Core.LetsFacilitiesRun)
+        if (placement.IsRefused())
         {
             placement.Leave();
-            desk.Complain("코어 수복 후 배치 가능");
             return;
         }
         Cards();
@@ -89,8 +88,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
         const int Most = 9;
         float width = Math.Max(1060f, Math.Min(Most, waiting.Count) * 98f + 32f);
         var area = new Rectangle((Canvas.Width - width) / 2f, Top, width, TrayHeight);
-        ui.Panel("placement", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("placement", area, Slice.Panel);
         ui.Label(new Rectangle(area.X + 18f, area.Y + 12f, 300f, 26f), $"미배치 {waiting.Count}", 22f, Palette.BronzeLight, bold: true);
 
         float x = area.X + area.Width - 16f;
@@ -116,7 +114,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
             if (ui.Press(card, active: isHeld, note: () => new Note(unit.Name).Add(unit.Room.Name, Palette.Dim)))
                 placement.Pick(unit, desk.Host.Input.Shift);
             if (ui.IsDrawing)
-                ui.Sprites.Sheet($"units/{unit.Definition.Look.Sheet}").Draw("idle", new Vector2(card.X + 45f, card.Y + 74f), 66f, mirrored: true);
+                ui.Sprites.SheetOf(unit.Definition).Draw("idle", new Vector2(card.X + 45f, card.Y + 74f), 66f, mirrored: true);
             ui.Label(new Rectangle(card.X + 4f, card.Y + 75f, 82f, 20f), unit.Name, 16f, isHeld ? Palette.BronzeLight : Palette.Text, TextAlign.Center);
         }
         if (waiting.Count > Most)
@@ -137,8 +135,7 @@ internal sealed class Trays(Desk desk, Ui ui, BuildTool build, PlacementTool pla
         var hand = placement.Hand;
         var map = MiniMap.Area;
         var area = new Rectangle(map.X, map.Y + map.Height + 8f, map.Width, 104f + (hand.Count > 0 ? 38f + Math.Min(8, hand.Count) * 44f : 0f));
-        ui.Panel("order", area);
-        ui.Frame(Slice.Panel, area);
+        ui.Panel("order", area, Slice.Panel);
         if (ui.Button(new Rectangle(area.X + 12f, area.Y + 12f, area.Width - 24f, 38f), $"예상 시야 {(placement.ShowsSight ? "ON" : "OFF")}", active: placement.ShowsSight, size: 20f))
             placement.ShowsSight = !placement.ShowsSight;
         if (ui.Button(new Rectangle(area.X + 12f, area.Y + 54f, area.Width - 24f, 38f), $"기본 공격 {(placement.ShowsReach ? "ON" : "OFF")}", active: placement.ShowsReach, size: 20f))

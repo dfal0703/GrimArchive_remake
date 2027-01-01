@@ -21,8 +21,6 @@ public sealed class Dungeon
     private readonly List<Door> _doors = [];
     private readonly List<Structure> _structures = [];
     private readonly List<Item> _items = [];
-    private readonly Queue<Cell> _open = new();
-    private readonly HashSet<Cell> _reached = [];
 
     public Dungeon(FloorDefinition definition, double doorHealth)
     {
@@ -128,6 +126,20 @@ public sealed class Dungeon
 
     public Unit? UnitAt(Cell cell) => Contains(cell) ? _unit[Index(cell)] : null;
 
+    /// <summary>그 칸들에 서 있는 다른 유닛.</summary>
+    internal Unit? Occupant(CellRect body, Unit? self)
+    {
+        foreach (var cell in body.Cells())
+        {
+            if (UnitAt(cell) is { } unit && unit != self)
+                return unit;
+        }
+        return null;
+    }
+
+    /// <summary>그 칸들에 서 있는 유닛들.</summary>
+    internal IEnumerable<Unit> UnitsIn(IEnumerable<Cell> cells) => cells.Select(UnitAt).OfType<Unit>().Distinct();
+
     /// <summary>시야와 소리와 날아가는 것을 막는 칸인지.</summary>
     public bool BlocksSight(Cell cell)
     {
@@ -149,64 +161,51 @@ public sealed class Dungeon
 
     public bool IsSolid(CellRect body)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (IsSolid(new Cell(x, y)))
-                    return true;
-            }
+            if (IsSolid(cell))
+                return true;
         }
         return false;
     }
 
     /// <summary>한 줄로만 지나갈 수 있는 칸인지. 양옆이 모두 막혀 있으면 마주 오는 유닛을 비켜 갈 수 없다.</summary>
-    public bool IsNarrow(Cell cell) => (IsShut(cell + Facing.North.Step()) && IsShut(cell + Facing.South.Step()))
-        || (IsShut(cell + Facing.West.Step()) && IsShut(cell + Facing.East.Step()));
+    public bool IsNarrow(Cell cell) => (IsBlocked(cell + Facing.North.Step()) && IsBlocked(cell + Facing.South.Step()))
+        || (IsBlocked(cell + Facing.West.Step()) && IsBlocked(cell + Facing.East.Step()));
 
     /// <summary>맞닿은 두 칸 사이가 한 줄로만 지나는 길목인지. 그 옆으로 나란히 지날 자리가 어느 쪽에도 없는 걸음이다.</summary>
     public bool IsStrait(Cell from, Cell to)
     {
         var step = to - from;
         if (step.X != 0 && step.Y != 0)
-            return IsShut(new Cell(to.X, from.Y)) && IsShut(new Cell(from.X, to.Y));
+            return IsBlocked(new Cell(to.X, from.Y)) && IsBlocked(new Cell(from.X, to.Y));
         var side = new Cell(step.Y, step.X);
-        return (IsShut(from + side) || IsShut(to + side)) && (IsShut(from - side) || IsShut(to - side));
+        return (IsBlocked(from + side) || IsBlocked(to + side)) && (IsBlocked(from - side) || IsBlocked(to - side));
     }
-
-    private bool IsShut(Cell cell) => !Contains(cell) || IsBlocked(cell);
 
     /// <summary>유닛과 상관없이 지나갈 수 없는 칸인지. 단단한 칸과 바닥의 물건이다.</summary>
     public bool IsBlocked(Cell cell) => IsSolid(cell) || _item[Index(cell)] is not null;
 
+    /// <summary>물건도 시설도 함정도 없는 맨바닥인지.</summary>
+    internal bool IsBare(Cell cell) => !IsBlocked(cell) && StructureAt(cell) is null;
+
     public bool IsBlocked(CellRect body)
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (IsBlocked(new Cell(x, y)))
-                    return true;
-            }
+            if (IsBlocked(cell))
+                return true;
         }
         return false;
     }
 
     /// <summary>그 자리에 설 수 있는지. 자기 몸은 막는 것으로 치지 않는다.</summary>
-    public bool IsFree(CellRect body, Unit? self = null)
-    {
-        if (IsBlocked(body))
-            return false;
-        for (int y = body.Y; y < body.Bottom; y++)
-        {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                if (UnitAt(new Cell(x, y)) is { } unit && unit != self)
-                    return false;
-            }
-        }
-        return true;
-    }
+    public bool IsFree(CellRect body, Unit? self = null) => !IsBlocked(body) && Occupant(body, self) is null;
+
+    /// <summary>방 안에서 그 칸에 가장 가까운, 몸이 들어갈 빈자리.</summary>
+    /// <param name="avoid">비워 두어야 하는 자리</param>
+    internal Cell? NearestFree(Cell near, CellSize size, Room room, CellRect? avoid = null) =>
+        room.Nearest(near, size, body => avoid?.Overlaps(body) != true && IsFree(body));
 
     /// <summary>두 칸 사이가 트였는지. 어느 쪽에서 보아도 같은 답이 나온다.</summary>
     public bool HasSight(Cell a, Cell b)
@@ -234,18 +233,12 @@ public sealed class Dungeon
     /// <summary>두 몸의 어느 한 칸끼리라도 트였는지.</summary>
     public bool HasSight(CellRect a, CellRect b)
     {
-        for (int ay = a.Y; ay < a.Bottom; ay++)
+        foreach (var here in a.Cells())
         {
-            for (int ax = a.X; ax < a.Right; ax++)
+            foreach (var there in b.Cells())
             {
-                for (int by = b.Y; by < b.Bottom; by++)
-                {
-                    for (int bx = b.X; bx < b.Right; bx++)
-                    {
-                        if (HasSight(new Cell(ax, ay), new Cell(bx, by)))
-                            return true;
-                    }
-                }
+                if (HasSight(here, there))
+                    return true;
             }
         }
         return false;
@@ -283,15 +276,12 @@ public sealed class Dungeon
             return body.Center;
         Vector2? best = null;
         float nearest = float.MaxValue;
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                var center = new Cell(x, y).Center;
-                float distance = Vector2.DistanceSquared(from, center);
-                if (distance < nearest && HasShot(from, center))
-                    (best, nearest) = (center, distance);
-            }
+            var center = cell.Center;
+            float distance = Vector2.DistanceSquared(from, center);
+            if (distance < nearest && HasShot(from, center))
+                (best, nearest) = (center, distance);
         }
         return best;
     }
@@ -309,55 +299,7 @@ public sealed class Dungeon
     public bool Reaches(CellRect from, CellRect to, int range, Opening opening = Opening.Sight) =>
         from.GapTo(to) <= range && IsOpen(from, to, opening);
 
-    /// <summary>
-    /// 방 안의 그 칸들을 막아도 문과 계단 사이를 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
-    /// 시설을 지을 때와 시체를 놓을 때 확인해, 아무도 지나지 못하는 방이 생기지 않게 한다.
-    /// </summary>
-    /// <param name="needsAccess">막는 그 자리에도 다가설 수 있어야 하는지</param>
-    public bool KeepsWay(Room room, CellRect blocked, bool needsAccess = false)
-    {
-        var gates = room.Gates.Select(g => g.Cells().Where(room.Area.Contains).ToList()).ToList();
-        if (gates.Count == 0)
-            return true;
-        if (gates.Any(gate => !gate.Any(c => IsOpen(c, room, blocked))))
-            return false;
-        var start = gates[0].First(c => IsOpen(c, room, blocked));
-        Flood(start, room, blocked);
-        bool IsReachable(CellRect area) => area.Grow(1).Cells().Any(_reached.Contains);
-        if (!gates.All(gate => gate.Any(_reached.Contains))
-            || (needsAccess && !IsReachable(blocked))
-            || _structures.Any(s => s.Room == room && !s.Definition.IsWalkable && s.Definition.Kind != StructureKind.Wall && !IsReachable(s.Area)))
-            return false;
-
-        var cutOff = room.Area.Cells().Where(c => _unit[Index(c)] is not null && !blocked.Contains(c) && !_reached.Contains(c)).ToList();
-        if (cutOff.Count == 0)
-            return true;
-        // 그 전부터 갇혀 있던 유닛 때문에 안 된다고 하지는 않는다.
-        Flood(start, room, null);
-        return !cutOff.Any(_reached.Contains);
-    }
-
-    private bool IsOpen(Cell cell, Room room, CellRect? blocked) =>
-        room.Area.Contains(cell) && blocked?.Contains(cell) != true
-        && _structure[Index(cell)] is not { Definition.IsWalkable: false } && _item[Index(cell)] is null;
-
-    /// <summary>방 안에서 그 칸부터 걸어서 닿는 칸을 모두 센다.</summary>
-    private void Flood(Cell start, Room room, CellRect? blocked)
-    {
-        _reached.Clear();
-        _open.Clear();
-        _open.Enqueue(start);
-        _reached.Add(start);
-        while (_open.TryDequeue(out var cell))
-        {
-            for (var side = Facing.North; side <= Facing.NorthWest; side += 2)
-            {
-                var next = cell + side.Step();
-                if (IsOpen(next, room, blocked) && _reached.Add(next))
-                    _open.Enqueue(next);
-            }
-        }
-    }
+    internal Structure? FindStructure(int id) => _structures.Find(s => s.Id == id);
 
     internal void Add(Structure structure)
     {
@@ -370,6 +312,7 @@ public sealed class Dungeon
     internal void Remove(Structure structure)
     {
         _structures.Remove(structure);
+        structure.IsGone = true;
         foreach (var cell in structure.Area.Cells())
             _structure[Index(cell)] = null;
         Version++;

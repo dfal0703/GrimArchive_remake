@@ -35,7 +35,7 @@ public class SightTests
         Assert.False(game.Senses.CanSee(viewer, target));
         game.Do(new Core.Commands.DoorCommand(game.Dungeon.Doors[0].Id, true));
         Assert.True(game.Senses.CanSee(viewer, target));
-        game.CreateStructure(game.Data.Structure("block_wall"), Stage.At(12, 38), Facing.South, game.Room("workyard"), Side.Dungeon);
+        game.Facilities.Create(game.Data.Structure("block_wall"), Stage.At(12, 38), Facing.South, game.Room("workyard"), Side.Dungeon);
         Assert.False(game.Senses.CanSee(viewer, target));
     }
 }

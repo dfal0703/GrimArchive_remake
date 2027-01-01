@@ -37,12 +37,21 @@ public enum Opening
 public readonly record struct PathGoal(CellRect Target, int Near, int Far, Opening Opening)
 {
     /// <summary>몸의 왼쪽 위가 정확히 그 칸에 온다.</summary>
-    public static PathGoal Exactly(Cell cell) => new(new CellRect(cell.X, cell.Y, 1, 1), 0, 0, Opening.Any);
+    public static PathGoal Exactly(Cell cell) => new(cell.ToRect(), 0, 0, Opening.Any);
 
     /// <summary>대상에 닿을 만큼 다가간다.</summary>
     public static PathGoal Within(CellRect target, int range, Opening opening = Opening.Sight) => new(target, 1, range, opening);
 
     public bool IsExact => Far == 0;
+
+    /// <summary>몸이 거기 있으면 다 온 것인지.</summary>
+    internal bool IsMet(Dungeon dungeon, CellRect body)
+    {
+        if (IsExact)
+            return body.Corner == Target.Corner;
+        int gap = body.GapTo(Target);
+        return gap >= Near && gap <= Far && dungeon.IsOpen(body, Target, Opening);
+    }
 }
 
 /// <summary>칸 위의 길 찾기(A*). 곧은 걸음은 1, 비스듬한 걸음은 √2로 센다.</summary>
@@ -73,12 +82,7 @@ public sealed class Pathfinder(Dungeon dungeon)
         where TRules : IPathRules
         where TEnd : IPathEnd
     {
-        _search++;
-        _frontier.Clear();
-        int start = dungeon.Index(body.Corner);
-        Visit(start, 0.0, -1);
-        _frontier.Enqueue(start, 0.0);
-
+        int start = Begin(body.Corner);
         while (_frontier.TryDequeue(out int current, out _))
         {
             if (_closed[current])
@@ -89,18 +93,13 @@ public sealed class Pathfinder(Dungeon dungeon)
             if (end.IsReached(here) && (end.IsExact || rules.CanStop(here)))
                 return Trace(current, start);
 
-            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            foreach (var side in Facings.All)
             {
-                var step = side.Step();
-                var next = new CellRect(cell + step, body.Size);
-                double extra = Enter(next, rules);
+                double extra = Step(here, side, rules);
                 if (extra < 0.0)
                     continue;
-                if (side.IsDiagonal()
-                    && (IsSolid(new CellRect(new Cell(cell.X + step.X, cell.Y), body.Size), rules)
-                        || IsSolid(new CellRect(new Cell(cell.X, cell.Y + step.Y), body.Size), rules)))
-                    continue;
                 double cost = _cost[current] + (side.IsDiagonal() ? Diagonal : 1.0) + extra;
+                var next = new CellRect(cell + side.Step(), body.Size);
                 int index = dungeon.Index(next.Corner);
                 if (cost > limit || (_seen[index] == _search && _cost[index] <= cost))
                     continue;
@@ -115,11 +114,7 @@ public sealed class Pathfinder(Dungeon dungeon)
     public Cell? Nearest<TRules>(CellRect body, Cell near, TRules rules, Func<CellRect, bool> fits)
         where TRules : IPathRules
     {
-        _search++;
-        _frontier.Clear();
-        int start = dungeon.Index(body.Corner);
-        Visit(start, 0.0, -1);
-        _frontier.Enqueue(start, 0.0);
+        Begin(body.Corner);
         Cell? best = null;
         int bestDistance = int.MaxValue;
         while (_frontier.TryDequeue(out int current, out _))
@@ -130,21 +125,28 @@ public sealed class Pathfinder(Dungeon dungeon)
             int distance = away.X * away.X + away.Y * away.Y;
             if (distance < bestDistance && fits(here))
                 (best, bestDistance) = (cell, distance);
-            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            foreach (var side in Facings.All)
             {
-                var step = side.Step();
-                var next = new CellRect(cell + step, body.Size);
-                if (!dungeon.Contains(next.Corner) || _seen[dungeon.Index(next.Corner)] == _search || Enter(next, rules) < 0.0
-                    || (side.IsDiagonal()
-                        && (IsSolid(new CellRect(new Cell(cell.X + step.X, cell.Y), body.Size), rules)
-                            || IsSolid(new CellRect(new Cell(cell.X, cell.Y + step.Y), body.Size), rules))))
+                var next = cell + side.Step();
+                if (!dungeon.Contains(next) || _seen[dungeon.Index(next)] == _search || Step(here, side, rules) < 0.0)
                     continue;
-                int index = dungeon.Index(next.Corner);
+                int index = dungeon.Index(next);
                 Visit(index, 0.0, current);
                 _frontier.Enqueue(index, 0.0);
             }
         }
         return best;
+    }
+
+    /// <summary>그 칸에서 새로 찾기 시작한다.</summary>
+    private int Begin(Cell from)
+    {
+        _search++;
+        _frontier.Clear();
+        int start = dungeon.Index(from);
+        Visit(start, 0.0, -1);
+        _frontier.Enqueue(start, 0.0);
+        return start;
     }
 
     private void Visit(int index, double cost, int from)
@@ -155,20 +157,28 @@ public sealed class Pathfinder(Dungeon dungeon)
         _closed[index] = false;
     }
 
+    /// <summary>그쪽 옆자리로 옮겨 가는 데 걸음 말고 더 드는 값. 옮겨 갈 수 없으면 음수다. 비스듬히 갈 때는 양옆의 모서리도 스칠 수 있어야 한다.</summary>
+    private double Step<TRules>(CellRect body, Facing side, TRules rules)
+        where TRules : IPathRules
+    {
+        var step = side.Step();
+        double extra = Enter(new CellRect(body.Corner + step, body.Size), rules);
+        if (extra >= 0.0 && side.IsDiagonal()
+            && (IsSolid(body with { X = body.X + step.X }, rules) || IsSolid(body with { Y = body.Y + step.Y }, rules)))
+            return -1.0;
+        return extra;
+    }
+
     private double Enter<TRules>(CellRect body, TRules rules)
         where TRules : IPathRules
     {
         double most = 0.0;
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                var cell = new Cell(x, y);
-                double extra = dungeon.Contains(cell) ? rules.Enter(cell) : -1.0;
-                if (extra < 0.0)
-                    return -1.0;
-                most = Math.Max(most, extra);
-            }
+            double extra = dungeon.Contains(cell) ? rules.Enter(cell) : -1.0;
+            if (extra < 0.0)
+                return -1.0;
+            most = Math.Max(most, extra);
         }
         return most;
     }
@@ -176,14 +186,10 @@ public sealed class Pathfinder(Dungeon dungeon)
     private bool IsSolid<TRules>(CellRect body, TRules rules)
         where TRules : IPathRules
     {
-        for (int y = body.Y; y < body.Bottom; y++)
+        foreach (var cell in body.Cells())
         {
-            for (int x = body.X; x < body.Right; x++)
-            {
-                var cell = new Cell(x, y);
-                if (!dungeon.Contains(cell) || rules.IsSolid(cell))
-                    return true;
-            }
+            if (!dungeon.Contains(cell) || rules.IsSolid(cell))
+                return true;
         }
         return false;
     }
@@ -213,13 +219,7 @@ public sealed class Pathfinder(Dungeon dungeon)
     {
         public bool IsExact => goal.IsExact;
 
-        public bool IsReached(CellRect body)
-        {
-            if (goal.IsExact)
-                return body.Corner == goal.Target.Corner;
-            int gap = body.GapTo(goal.Target);
-            return gap >= goal.Near && gap <= goal.Far && dungeon.IsOpen(body, goal.Target, goal.Opening);
-        }
+        public bool IsReached(CellRect body) => goal.IsMet(dungeon, body);
 
         public double Remaining(CellRect body)
         {

@@ -51,9 +51,9 @@ public class ConstructionTests
         var wall = Plan(game, "block_wall", 12, 43);
         // 오른쪽 끝의 칸 곁까지 가려면 계획 자리에 서는 것이 가장 가깝다.
         var goal = PathGoal.Within(Stage.At(13, 43), 1);
-        var way = game.Movement.Plan(game.Put("tumbler", 9, 43), goal, default)!;
+        var way = game.Routes.Plan(game.Put("tumbler", 9, 43), goal, default)!;
         Assert.NotEqual(wall.Area.Corner, way[^1]);
-        var beyond = game.Movement.Plan(game.Put("tumbler", 11, 43), PathGoal.Exactly(new Cell(14, 43)), default)!;
+        var beyond = game.Routes.Plan(game.Put("tumbler", 11, 43), PathGoal.Exactly(new Cell(14, 43)), default)!;
         Assert.Contains(wall.Area.Corner, beyond);
     }
 
@@ -202,7 +202,7 @@ public class ConstructionTests
         // 혼자서는 체력 300을 초당 20으로 깎는다.
         game.Run(10.0);
         Assert.True(door.IsShut);
-        Assert.Equal(IntentKind.Breach, unit.Intent.Kind);
+        Assert.Equal(Intent.Breach, unit.Intent);
         Assert.True(game.RunUntil(() => !door.IsStanding, 10.0));
         Assert.Equal(Side.Wild, door.Owner);
         game.Run(0.5);
@@ -244,7 +244,7 @@ public class ConstructionTests
         var foe = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 13, 43))[0];
         Assert.True(game.RunUntil(() => unit.Target == foe, 5.0));
         Assert.True(door.IsShut);
-        game.Vanish(foe);
+        game.Units.Vanish(foe);
         Assert.True(game.RunUntil(() => !door.IsStanding, 40.0));
     }
 

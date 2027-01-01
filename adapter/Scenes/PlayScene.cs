@@ -14,14 +14,6 @@ namespace Grim.Adapter.Scenes;
 /// <summary>던전을 운영하는 장면.</summary>
 public sealed class PlayScene : Scene
 {
-    private enum MenuPage
-    {
-        None,
-        Main,
-        Settings,
-        Keys,
-    }
-
     /// <summary>한 프레임에 나아갈 수 있는 스텝. 컴퓨터가 따라가지 못하면 화면이 멈추는 대신 게임이 느려진다.</summary>
     private const int MostSteps = 12;
 
@@ -30,6 +22,12 @@ public sealed class PlayScene : Scene
 
     /// <summary>던전을 잃은 뒤 결과가 뜨기까지(초). 무슨 일이 있었는지 볼 틈을 준다.</summary>
     private const float FallSeconds = 2f;
+
+    private static readonly (KeyboardKey Key, WindowKind Window)[] WindowKeys =
+    [
+        (KeyboardKey.T, WindowKind.Research), (KeyboardKey.G, WindowKind.Codex), (KeyboardKey.H, WindowKind.Humans),
+        (KeyboardKey.F, WindowKind.Works), (KeyboardKey.F1, WindowKind.Debug),
+    ];
 
     private readonly GameContext _context;
     private readonly Session _session;
@@ -44,13 +42,16 @@ public sealed class PlayScene : Scene
     private PlacementTool _placement = null!;
     private Marks _marks = null!;
     private Herald _herald = null!;
+    private RoomSigns _signs = null!;
+    private SelectionPanel _selection = null!;
     private Hud _hud = null!;
+    private RaidGauge _raid = null!;
+    private PauseMenu _menu = null!;
     private Lesson? _lesson;
     private Action[] _layers = null!;
     private double _pending;
     private float _untilSave = SaveInterval;
     private bool _onDungeon;
-    private MenuPage _menu;
     private Outcome? _outcome;
     private float _outcomeAge;
     private bool _isRestarting;
@@ -101,21 +102,25 @@ public sealed class PlayScene : Scene
         _placement = new PlacementTool(_desk);
         _marks = new Marks(_desk, _ui.Theme);
         _herald = new Herald(_desk);
-        _hud = new Hud(_desk, _ui, _placement);
+        _signs = new RoomSigns(_desk, _ui, _placement, FindView);
+        _selection = new SelectionPanel(_desk, _ui, _placement);
+        _hud = new Hud(_desk, _ui, _build, _placement);
+        _raid = new RaidGauge(_desk, _ui);
+        _menu = new PauseMenu(_ui, Host, () => Host.SwitchTo(new TitleScene(_context)));
         // 처음 여는 판에서만 조작을 알려 준다.
         if (!_isResumed && _pilot is null)
             _lesson = new Lesson(_desk, _ui);
         var miniMap = new MiniMap(_desk, _ui);
-        var selection = new SelectionPanel(_desk, _ui, _placement);
         var trays = new Trays(_desk, _ui, _build, _placement);
         var research = new ResearchWindow(_desk, _ui);
         var codex = new CodexWindow(_desk, _ui);
         var humans = new HumansWindow(_desk, _ui);
         var works = new WorksWindow(_desk, _ui);
+        var debug = new DebugWindow(_desk, _ui);
         _layers =
         [
-            RoomLabels, () => _lesson?.Run(), _hud.Resources, _hud.Raid, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
-            () => _hud.Menu(_build, research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, Result, Menu,
+            _signs.Run, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, _selection.Run, trays.Build, trays.Placement,
+            () => _hud.Menu(research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, _menu.Run,
         ];
         Save();
     }
@@ -129,7 +134,7 @@ public sealed class PlayScene : Scene
         _onDungeon = _ui.IsOnDungeon;
         _map.Look(_onDungeon);
         UseTool(dt);
-        _rig.Update(dt, _menu == MenuPage.None ? Host.Input : Idle, _onDungeon);
+        _rig.Update(dt, _menu.IsOpen ? Idle : Host.Input, _onDungeon);
 
         float gameDt = Advance(dt);
         _desk.Update(dt);
@@ -164,7 +169,7 @@ public sealed class PlayScene : Scene
     /// <summary>흐른 만큼 게임을 나아가게 한다. 나아간 시간을 돌려준다.</summary>
     private float Advance(float dt)
     {
-        if (_desk.IsPaused || _menu != MenuPage.None || _outcome == Outcome.Awakened && _outcomeAge > 0f)
+        if (_desk.IsPaused || _menu.IsOpen || _outcome == Outcome.Awakened && _outcomeAge > 0f)
             return 0f;
         float gameDt = dt * _desk.Speed;
         _pending += gameDt;
@@ -200,27 +205,24 @@ public sealed class PlayScene : Scene
         var input = Host.Input;
         if (input.Pressed(KeyboardKey.Escape))
             GoBack();
-        if (_menu != MenuPage.None || _outcome is not null && _outcomeAge > 0f)
+        if (_menu.IsOpen || _outcome is not null && _outcomeAge > 0f)
             return;
         if (input.Pressed(KeyboardKey.Space))
             _desk.SetPaused(!_desk.IsPaused);
         for (int speed = 1; speed <= 3; speed++)
         {
             if (input.Pressed(KeyboardKey.One + speed - 1))
-                _hud.SetPace(speed);
+                _desk.Run(speed);
         }
         if (input.Pressed(KeyboardKey.Q))
-            _hud.TogglePlacement();
+            _placement.Toggle();
         if (input.Pressed(KeyboardKey.E))
-            _hud.ToggleBuild(_build);
-        if (input.Pressed(KeyboardKey.T))
-            _desk.Show(WindowKind.Research);
-        if (input.Pressed(KeyboardKey.G))
-            _desk.Show(WindowKind.Codex);
-        if (input.Pressed(KeyboardKey.H))
-            _desk.Show(WindowKind.Humans);
-        if (input.Pressed(KeyboardKey.F))
-            _desk.Show(WindowKind.Works);
+            _build.Toggle();
+        foreach (var (key, window) in WindowKeys)
+        {
+            if (input.Pressed(key))
+                _desk.Show(window);
+        }
         if (input.Pressed(KeyboardKey.R))
             Turn();
         if (input.Pressed(KeyboardKey.X) && _desk.Selection.Commandable is { Length: > 0 } units)
@@ -238,8 +240,8 @@ public sealed class PlayScene : Scene
     /// <summary>맨 위에 열린 것부터 하나씩 닫고, 닫을 것이 없으면 메뉴를 연다.</summary>
     private void GoBack()
     {
-        if (_menu != MenuPage.None)
-            _menu = _menu == MenuPage.Main ? MenuPage.None : MenuPage.Main;
+        if (_menu.IsOpen)
+            _menu.GoBack();
         else if (_outcome is not null && _outcomeAge > 0f)
             return;
         else if (_desk.Window != WindowKind.None)
@@ -253,7 +255,7 @@ public sealed class PlayScene : Scene
         else if (!_desk.Selection.IsEmpty)
             _desk.Selection.Clear();
         else
-            _menu = MenuPage.Main;
+            _menu.Open();
         _map.Cancel();
     }
 
@@ -263,18 +265,21 @@ public sealed class PlayScene : Scene
             _placement.Leave();
     }
 
-    // 층
+    // 창과 표시
 
-    private void RoomLabels()
+    /// <summary>양옆과 아래쪽에 늘 떠 있는 것들에 가리지 않는 화면의 안쪽.</summary>
+    private Rectangle FindView()
     {
-        if (_desk.Tool == ToolKind.Placement)
-            _placement.RoomLabels(_ui);
+        const float Left = Hud.Margin + Hud.FloorsWidth;
+        float right = _selection.IsShown ? SelectionPanel.Left : MiniMap.Area.X;
+        float bottom = _desk.Tool != ToolKind.Hand ? Trays.Top : _lesson is { IsShown: true } ? Lesson.Top : Hud.MenuTop - 8f;
+        return new Rectangle(Left, 0f, right - Left, bottom);
     }
 
     private void Pace()
     {
         if (_hud.Pace())
-            _menu = MenuPage.Main;
+            _menu.Open();
     }
 
     private void Result()
@@ -304,51 +309,20 @@ public sealed class PlayScene : Scene
         }
     }
 
-    private void Menu()
-    {
-        switch (_menu)
-        {
-            case MenuPage.Main:
-                _ui.Cover("menu_cover");
-                string[] names = ["게임으로 돌아가기", "설정", "키 가이드", "타이틀 화면으로 나가기"];
-                var area = Menus.Centered(460f, Menus.HeightOf(names.Length) + 112f);
-                var inner = _ui.Window(area, "메뉴");
-                switch (Menus.Column(_ui, new Rectangle(inner.X + 10f, inner.Y + 6f, inner.Width - 20f, inner.Height), names))
-                {
-                    case 0:
-                        _menu = MenuPage.None;
-                        break;
-                    case 1:
-                        _menu = MenuPage.Settings;
-                        break;
-                    case 2:
-                        _menu = MenuPage.Keys;
-                        break;
-                    case 3:
-                        Host.SwitchTo(new TitleScene(_context));
-                        break;
-                }
-                break;
-            case MenuPage.Settings when Menus.Settings(_ui, Host):
-            case MenuPage.Keys when Menus.Keys(_ui):
-                _menu = MenuPage.Main;
-                break;
-        }
-    }
-
     // 그리기
 
     public override void Prepare() => _stage.Prepare();
 
     public override void Draw()
     {
-        _stage.Draw(_desk.Selection, _map.Pointed, DrawFloor);
+        _stage.Draw(_desk.Selection, _map.Pointed, _signs.OnWalls, DrawFloor);
+        _signs.Draw();
         _marks.DrawAbove(_map.Pointed);
         _stage.DrawSpeech();
         _marks.DrawBox(_map.Box);
-        _marks.DrawBoss(_hud.TopEnd);
-        if (_desk.IsPaused && _menu == MenuPage.None && _desk is { Window: WindowKind.None, Tool: not ToolKind.Placement })
-            Canvas.OutlinedText("일시정지", new Vector2(Canvas.Width / 2f, _hud.TopEnd + 80f), 38f, Palette.BronzeLight.WithAlpha(0.75f + 0.25f * MathF.Sin(Host.Elapsed * 3f)), Color.Black, TextAlign.Center);
+        _marks.DrawBoss(_raid.Bottom);
+        if (_desk.IsPaused && !_menu.IsOpen && _desk is { Window: WindowKind.None, Tool: not ToolKind.Placement })
+            Canvas.OutlinedText("일시정지", new Vector2(Canvas.Width / 2f, _raid.Bottom + 80f), 38f, Palette.BronzeLight.WithAlpha(0.75f + 0.25f * MathF.Sin(Host.Elapsed * 3f)), Color.Black, TextAlign.Center);
         _ui.Draw(_layers);
         _desk.DrawComplaint(_ui.Theme);
     }

@@ -123,12 +123,12 @@ public class InvasionTests
     {
         var game = Stage.Empty();
         var party = game.Send(MissionKind.Explore, ("squire", 10, 43), ("escort", 12, 43), ("novice_swordsman", 12, 44));
-        game.Fighting.HurtBy(party[0], 1e9);
+        game.Wounds.HurtBy(party[0], 1e9);
         Assert.Null(party[1].Mind!.Party.Leader);
         game.Run(9.5);
         Assert.Null(party[1].Mind!.Party.Leader);
         Assert.True(game.RunUntil(() => party[1].Mind!.Party.Leader == party[1], 6.0));
-        game.Fighting.HurtBy(party[1], 1e9);
+        game.Wounds.HurtBy(party[1], 1e9);
         game.Run(12.0);
         Assert.Null(party[2].Mind!.Party.Leader);
     }
@@ -143,7 +143,7 @@ public class InvasionTests
         Assert.Equal(60.0, game.Invasions.Countdown, 1);
 
         game.TakeEvents();
-        game.Fighting.HurtBy(game.Units.Single(u => u.IsHuman), 1e9);
+        game.Wounds.HurtBy(game.Units.Single(u => u.IsHuman), 1e9);
         Assert.Contains(game.Run(0.5), e => e is InvasionEnded { Number: 1 });
         Assert.False(game.Invasions.IsUnderWay);
         game.Run(59.0);

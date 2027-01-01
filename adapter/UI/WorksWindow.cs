@@ -1,7 +1,7 @@
 using Grim.Adapter.Play;
 using Grim.Core;
 using Grim.Core.Commands;
-using Grim.Core.Units;
+using Grim.Core.Economy;
 using Grim.Core.World;
 using Grim.Engine;
 using Raylib_cs;
@@ -17,13 +17,8 @@ internal sealed class WorksWindow(Desk desk, Ui ui)
 
     public void Run()
     {
-        if (desk.Window != WindowKind.Works)
+        if (Windows.Open(desk, ui, WindowKind.Works, new Rectangle(460f, 152f, 1000f, 720f), "작업 현황", Slice.HeaderBlue) is not { } inner)
             return;
-        var area = new Rectangle(460f, 152f, 1000f, 720f);
-        ui.Panel("works", area);
-        var inner = ui.Window(area, "작업 현황", Slice.HeaderBlue);
-        if (ui.CloseButton(area))
-            desk.Show(WindowKind.None);
         var sites = Game.Dungeon.Structures.Cast<IWorkSite>().Concat(Game.Dungeon.Doors).Where(s => s.Job is not null).ToList();
         if (sites.Count == 0)
         {
@@ -31,7 +26,7 @@ internal sealed class WorksWindow(Desk desk, Ui ui)
             return;
         }
         const float Row = 82f;
-        float y = ui.BeginScroll(inner, _scroll, sites.Count * Row);
+        float y = ui.BeginScroll(inner, _scroll, sites.Count * Row).Y;
         foreach (var site in sites)
         {
             One(site, new Rectangle(inner.X, y, inner.Width - 14f, Row - 8f));
@@ -43,7 +38,7 @@ internal sealed class WorksWindow(Desk desk, Ui ui)
     private void One(IWorkSite site, Rectangle row)
     {
         var job = site.Job!;
-        int hands = Game.Units.Count(u => u.Order is BuildOrder order && order.Site == site);
+        int hands = Game.Units.BuildersOf(site).Count();
         var call = new Rectangle(row.X + row.Width - 272f, row.Y + 18f, 154f, 38f);
         var cancel = new Rectangle(row.X + row.Width - 108f, row.Y + 18f, 94f, 38f);
         bool wantsMore = ui.IsOver(call);
@@ -60,7 +55,7 @@ internal sealed class WorksWindow(Desk desk, Ui ui)
         // 왜 멈춰 있는지를 구별해 적는다.
         string state = hands == 0 ? "작업자 대기" : job.Started ? $"작업 중 · {hands}명" : $"작업자 이동 중 · {hands}명";
         ui.Label(new Rectangle(bar.X, row.Y + 42f, bar.Width, 24f), state, 19f, hands == 0 ? Palette.Warning : Palette.Dim);
-        if (ui.Button(call, "작업자 부르기", hands < 4, size: 20f))
+        if (ui.Button(call, "작업자 부르기", hands < Construction.MostHands, size: 20f))
             desk.Do(new AssistCommand([], SiteId.Of(site)));
         if (ui.Button(cancel, "취소", size: 20f))
             desk.Do(new CancelJobCommand(SiteId.Of(site)), GameSounds.Close);

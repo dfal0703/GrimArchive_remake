@@ -69,6 +69,10 @@ internal static class Words
         _ => "인류",
     };
 
+    /// <summary>있는 방. 다른 방의 인원으로 세고 있으면 그 방도 적는다.</summary>
+    public static string Whereabouts(Unit unit) =>
+        unit.IsCommandable && unit.Station != unit.Room ? $"{unit.Room.Name} ({unit.Station.Name} 소속)" : unit.Room.Name;
+
     public static string Of(UnitRole role) => role switch
     {
         UnitRole.MeleeTank => "근접 방어",
@@ -108,33 +112,33 @@ internal static class Words
     };
 
     /// <summary>유닛이 지금 무엇을 하고 있는지.</summary>
-    public static string Of(IntentKind intent) => intent switch
+    public static string Of(Intent intent) => intent switch
     {
-        IntentKind.Idle => "대기",
-        IntentKind.Guard => "방어 위치",
-        IntentKind.Move => "이동",
-        IntentKind.Fight => "교전",
-        IntentKind.Chase => "추격",
-        IntentKind.KeepDistance => "거리 벌리기",
-        IntentKind.TakeCover => "몸을 숨김",
-        IntentKind.Support => "지원",
-        IntentKind.Alert => "경계",
-        IntentKind.Search => "적 찾기",
-        IntentKind.Listen => "소리 확인",
-        IntentKind.Investigate => "조사",
-        IntentKind.Return => "복귀",
-        IntentKind.Build => "현장 작업",
-        IntentKind.Work => "시설 작업",
-        IntentKind.Collect => "회수",
-        IntentKind.Carry => "운반",
-        IntentKind.Demolish => "부수기",
-        IntentKind.Explore => "탐색",
-        IntentKind.Rally => "집결",
-        IntentKind.Breach => "문 돌파",
-        IntentKind.Enter => "입장",
-        IntentKind.Rest => "휴식",
-        IntentKind.Retreat => "후퇴",
-        IntentKind.Flee => "도주",
+        Intent.Idle => "대기",
+        Intent.Guard => "방어 위치",
+        Intent.Move => "이동",
+        Intent.Fight => "교전",
+        Intent.Chase => "추격",
+        Intent.KeepDistance => "거리 벌리기",
+        Intent.TakeCover => "몸을 숨김",
+        Intent.Support => "지원",
+        Intent.Alert => "경계",
+        Intent.Search => "적 찾기",
+        Intent.Listen => "소리 확인",
+        Intent.Investigate => "조사",
+        Intent.Return => "복귀",
+        Intent.Build => "현장 작업",
+        Intent.Work => "시설 작업",
+        Intent.Collect => "회수",
+        Intent.Carry => "운반",
+        Intent.Demolish => "부수기",
+        Intent.Explore => "탐색",
+        Intent.Rally => "집결",
+        Intent.Breach => "문 돌파",
+        Intent.Enter => "입장",
+        Intent.Rest => "휴식",
+        Intent.Retreat => "후퇴",
+        Intent.Flee => "도주",
         _ => "퇴장",
     };
 
@@ -176,7 +180,7 @@ internal static class Words
 
     // 인류
 
-    public static string Of(MissionKind mission, UnitDefinition? quarry = null) => mission switch
+    public static string Of(MissionKind mission, UnitDefinition? quarry) => mission switch
     {
         MissionKind.Hide => "은신처 찾기",
         MissionKind.Explore => "탐색",

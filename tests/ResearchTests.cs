@@ -103,7 +103,7 @@ public class ResearchTests
         var game = Stage.Empty().Rich();
         Assert.Null(game.Do(new ActivateCoreCommand()));
         var definition = game.Data.Structure("popup_studio");
-        return (game, game.CreateStructure(definition, Stage.At(18, 11, 2, 2), Facing.South, game.Room("palace"), Side.Dungeon));
+        return (game, game.Facilities.Create(definition, Stage.At(18, 11, 2, 2), Facing.South, game.Room("palace"), Side.Dungeon));
     }
 
     private static void Send(Game game, Structure studio)

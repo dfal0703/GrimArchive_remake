@@ -15,6 +15,10 @@ internal static class Palette
     public static readonly Color Text = Canvas.Rgb(0xe8dcc0);
     public static readonly Color Dim = Canvas.Rgb(0xa89c84);
     public static readonly Color Off = Canvas.Rgb(0x6f6757);
+
+    /// <summary>지금은 고를 수 없는 카드의 그림에 곱하는 색</summary>
+    public static readonly Color Unable = Canvas.Rgb(0x807888);
+
     public static readonly Color Warning = Canvas.Rgb(0xe0a040);
     public static readonly Color Danger = Canvas.Rgb(0xe0605a);
     public static readonly Color Good = Canvas.Rgb(0x8fc06a);
@@ -65,7 +69,7 @@ internal readonly record struct Slice(float X, float Y, float Width, float Heigh
 internal sealed class Theme(SpriteBank sprites)
 {
     /// <summary>테마 그림의 한 점이 화면에서 차지하는 크기.</summary>
-    public const float Texel = 2f;
+    private const float Texel = 2f;
 
     private readonly SpriteImage _image = sprites.Image("ui/theme").Crisp();
 

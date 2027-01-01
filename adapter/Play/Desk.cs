@@ -4,7 +4,10 @@ using Grim.Adapter.View;
 using Grim.Core;
 using Grim.Core.Commands;
 using Grim.Core.Data;
+using Grim.Core.Units;
+using Grim.Core.World;
 using Grim.Engine;
+using Raylib_cs;
 
 namespace Grim.Adapter.Play;
 
@@ -29,12 +32,14 @@ internal enum WindowKind
     Codex,
     Humans,
     Works,
+    Debug,
 }
 
 /// <summary>플레이 화면의 여러 부분이 함께 보고 고치는 것. 게임에 시키는 일은 모두 여기를 거친다.</summary>
 internal sealed class Desk(GameContext context, Session session, GameHost host, StageView stage, CameraRig rig)
 {
     private const float ComplaintSeconds = 2.4f;
+    private const float FullSeconds = 0.7f;
 
     private (string Text, Vector2 At, float Age)? _complaint;
 
@@ -54,20 +59,52 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
 
     public bool IsPaused { get; set; }
 
+    /// <summary>정원이 차서 방금 유닛을 더 받지 못한 방과, 그러고 흐른 비율(0~1).</summary>
+    public (Room Room, float Age)? FullRoom { get; private set; }
+
     /// <summary>1, 2, 3배</summary>
-    public int Speed { get; set; } = 1;
+    public int Speed { get; private set; } = 1;
 
     /// <summary>게임에 시킨다. 받아들이지 않으면 까닭을 마우스 곁에 띄운다.</summary>
     public bool Do(Command command, string sound = GameSounds.Order)
     {
         if (session.Do(command) is { } refusal)
         {
-            Complain(Words.Of(refusal));
+            Refuse(refusal);
             return false;
         }
         host.Sounds.Play(sound, 0.7f);
         return true;
     }
+
+    /// <summary>쉬고 있는 유닛 가운데 가장 가까운 하나에게 시킨다. 그 유닛이 갈 수 없으면 그다음으로 가까운 유닛에게 시킨다.</summary>
+    public void SendNearest(Vector2 to, Func<int[], Command> order)
+    {
+        Refusal? nearest = null;
+        foreach (var hand in Game.Units.Where(u => u.IsSpare).OrderBy(u => Vector2.Distance(u.Position, to)).ToList())
+        {
+            if (session.Do(order([hand.Id])) is not { } refusal)
+            {
+                host.Sounds.Play(GameSounds.Order, 0.7f);
+                return;
+            }
+            nearest ??= refusal;
+            if (refusal is not (Refusal.RoomFull or Refusal.NoWay or Refusal.DoorShut))
+                break;
+        }
+        Refuse(nearest ?? Refusal.NoWorker);
+    }
+
+    private void Refuse(Refusal refusal)
+    {
+        Complain(Words.Of(refusal));
+        if (refusal == Refusal.RoomFull && Game.Population.LastFull is { } room)
+            FullRoom = (room, 0f);
+    }
+
+    /// <summary>이 네모(칸 좌표) 안에 있는, 명령을 내릴 수 있는 유닛들.</summary>
+    public IEnumerable<Unit> CommandableIn(Rectangle area) =>
+        Game.Units.Where(u => u.IsCommandable && u.IsPresent && Raylib.CheckCollisionPointRec(u.Position, area));
 
     public void Complain(string text)
     {
@@ -91,6 +128,13 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
             Tool = ToolKind.Hand;
     }
 
+    /// <summary>멈춰 있었으면 다시 흐르게 한다.</summary>
+    public void Run(int speed)
+    {
+        Speed = speed;
+        SetPaused(false);
+    }
+
     public void SetPaused(bool paused)
     {
         if (IsPaused == paused)
@@ -105,6 +149,8 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
         Notices.Update(dt);
         if (_complaint is { } complaint)
             _complaint = complaint.Age + dt < ComplaintSeconds ? complaint with { Age = complaint.Age + dt } : null;
+        if (FullRoom is { } full)
+            FullRoom = full.Age + dt / FullSeconds < 1f ? full with { Age = full.Age + dt / FullSeconds } : null;
     }
 
     public void DrawComplaint(Theme theme)
@@ -116,7 +162,7 @@ internal sealed class Desk(GameContext context, Session session, GameHost host, 
         float x = Math.Clamp(complaint.At.X - width / 2f, 8f, Canvas.Width - width - 8f);
         float y = Math.Clamp(complaint.At.Y - 62f - 10f * Ease.OutCubic(complaint.Age * 4f), 8f, Canvas.Height - 60f);
         float alpha = 1f - Ease.Clamp((complaint.Age - ComplaintSeconds + 0.4f) / 0.4f);
-        theme.Draw(Slice.Tooltip, new Raylib_cs.Rectangle(x, y, width, 44f), Raylib_cs.Color.White.WithAlpha(alpha));
+        theme.Draw(Slice.Tooltip, new Rectangle(x, y, width, 44f), Color.White.WithAlpha(alpha));
         Canvas.Text(complaint.Text, new Vector2(x + 18f, y + 10.5f), Size, Canvas.Rgb(0xffb0a0).WithAlpha(alpha));
     }
 }

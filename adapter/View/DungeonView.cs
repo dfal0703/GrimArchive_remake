@@ -116,7 +116,8 @@ internal sealed class DungeonView
 
     // 그리기
 
-    public void DrawGround(Rectangle visible)
+    /// <param name="signs">벽에 걸린 이름표들이 차지한 자리(칸). 그 뒤에 놓일 횃불은 빛만 남기고 그리지 않는다</param>
+    public void DrawGround(Rectangle visible, IReadOnlyList<Rectangle> signs)
     {
         foreach (var room in Dungeon.Rooms)
         {
@@ -126,7 +127,7 @@ internal sealed class DungeonView
         }
         foreach (var door in Dungeon.Doors)
         {
-            if (!IsKnown(door))
+            if (!_game.Territory.IsKnown(door))
                 continue;
             foreach (var cell in door.Area.Cells())
                 DrawSlab(cell, Tints.FloorOf(door.A.Definition.Id));
@@ -139,7 +140,10 @@ internal sealed class DungeonView
         foreach (var room in Dungeon.Rooms)
             DrawWallShadow(room);
         foreach (var torch in _torches)
-            _torch.Draw(new Rectangle(0f, 0f, 32f, 32f), new Rectangle(torch.At.X - 0.5f, torch.At.Y - 0.3f, 1f, 1f));
+        {
+            if (!signs.Any(s => Raylib.CheckCollisionCircleRec(torch.At, 0.2f, s)))
+                _torch.Draw(new Rectangle(0f, 0f, 32f, 32f), new Rectangle(torch.At.X - 0.5f, torch.At.Y - 0.3f, 1f, 1f));
+        }
     }
 
     private void DrawFloor(Room room)
@@ -183,7 +187,7 @@ internal sealed class DungeonView
         var area = new Rectangle(x + 0.08f, top + 0.12f, 1.84f, room.Area.Bottom - top - 0.12f);
         Canvas.Rect(area, Canvas.Rgb(0x6e1f30).WithAlpha(0.88f));
         Canvas.Frame(area, 0.09f, Canvas.Rgb(0xc49a52));
-        Canvas.Frame(new Rectangle(area.X + 0.16f, area.Y + 0.16f, area.Width - 0.32f, area.Height - 0.32f), 0.035f, Canvas.Rgb(0x8c6a35));
+        Canvas.Frame(area.Inset(0.16f), 0.035f, Canvas.Rgb(0x8c6a35));
         for (float y = area.Y + 0.75f; y < area.Y + area.Height - 0.5f; y += 1f)
             DrawDiamond(new Vector2(area.X + area.Width / 2f, y), 0.17f, Canvas.Rgb(0xa9803f));
     }
@@ -212,7 +216,7 @@ internal sealed class DungeonView
     {
         foreach (var door in Dungeon.Doors)
         {
-            if (!IsKnown(door))
+            if (!_game.Territory.IsKnown(door))
                 continue;
             DrawFrame(door);
             if (!door.IsStanding)
@@ -282,8 +286,6 @@ internal sealed class DungeonView
             }
         }
     }
-
-    private bool IsKnown(Door door) => _game.Territory.IsKnown(door.A) || _game.Territory.IsKnown(door.B);
 
     public static Rectangle Box(CellRect area) => new(area.X, area.Y, area.Width, area.Height);
 }

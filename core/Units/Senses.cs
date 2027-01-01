@@ -54,7 +54,7 @@ public sealed class Senses
     public static double RecognitionRange(double sense) => 4.0 + Math.Floor(Math.Clamp(sense, 0.0, 100.0) / 20.0);
 
     /// <summary>말이 전해지는 거리(칸).</summary>
-    public static double TalkRange(double leadership) => Math.Min(7.0, 3.0 + Math.Floor(leadership / 25.0));
+    private static double TalkRange(double leadership) => Math.Min(7.0, 3.0 + Math.Floor(leadership / 25.0));
 
     /// <summary>눈에 들어오는 부채꼴의 절반 각도.</summary>
     private const float HalfView = MathF.PI / 3f;
@@ -91,13 +91,10 @@ public sealed class Senses
         double range = SightOf(viewer);
         if (viewer.Body.GapTo(target.Body) > range)
             return false;
-        for (int y = target.Body.Y; y < target.Body.Bottom; y++)
+        foreach (var cell in target.Body.Cells())
         {
-            for (int x = target.Body.X; x < target.Body.Right; x++)
-            {
-                if (CanSee(viewer, new Cell(x, y), range))
-                    return true;
-            }
+            if (CanSee(viewer, cell, range))
+                return true;
         }
         return false;
     }
@@ -116,6 +113,9 @@ public sealed class Senses
         return _game.Dungeon.HasSight(viewer.Eye, cell);
     }
 
+    /// <summary>그 자리에서 벌어진 일을 볼 수 있는지.</summary>
+    internal bool CanWitness(Unit viewer, Cell at) => CanSee(viewer, at, SightRange(viewer.Stats.Sense));
+
     /// <summary>적들을 둘러보고 아는 것을 새로 고친다.</summary>
     internal void Look(Unit unit)
     {
@@ -127,7 +127,7 @@ public sealed class Senses
             if (other.IsTargetable && CanSee(unit, other))
             {
                 if (known.Note(other, other.At, _game.Time, inSight: true))
-                    _game.OnSpotted(unit, other);
+                    Spot(unit, other);
             }
             else if (known.Enemies.TryGetValue(other, out var sighting))
             {
@@ -140,6 +140,26 @@ public sealed class Senses
         }
         if (known.Heard is { } heard && _game.Time - heard.Time > _game.Tuning.Sight.NoiseSeconds)
             known.Heard = null;
+    }
+
+    /// <summary>적을 처음 알아보았다. 바로 다시 생각하고, 인류는 가까운 동료에게 알린다.</summary>
+    private void Spot(Unit unit, Unit enemy)
+    {
+        unit.Think = 0.0;
+        if (unit.Mind is { } mind)
+            _game.Scouting.OnSpotted(unit, mind, enemy);
+    }
+
+    /// <summary>적에게 맞았다. 어디서 왔는지는 안다. 보이지 않는 곳이면 마지막으로 본 자리로만 기억한다.</summary>
+    internal void FeelBlow(Unit target, Unit? attacker)
+    {
+        if (attacker is null || !attacker.IsAlive || !attacker.IsEnemyOf(target))
+            return;
+        bool seen = CanSee(target, attacker);
+        if (target.Awareness.Note(attacker, attacker.At, _game.Time, seen))
+            Spot(target, attacker);
+        if (!seen && target is { Cast: null, Target: null } && !target.Walk.IsMoving)
+            target.Face(attacker.Position);
     }
 
     /// <summary>어디 있는지 아는 적인지. 보고 있거나 방금까지 보던 적이다.</summary>
@@ -188,19 +208,19 @@ public sealed class Senses
     {
         if (unit.Awareness.Heard is not { } heard)
             return _game.Time < unit.ListensUntil;
-        unit.Intent = new Intent(IntentKind.Listen, null, heard.Cell);
+        unit.Intent = Intent.Listen;
         // 발소리는 어느 쪽인지만 알려 준다.
         if (!stays && heard.Kind != NoiseKind.Step && _game.Dungeon.RoomAt(heard.Cell) == unit.Room)
         {
-            var goal = new PathGoal(new CellRect(heard.Cell, new CellSize(1, 1)), 0, (int)RecognitionRange(unit.Stats.Sense), Opening.Sight);
-            if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new Movement.Rules(unit.Room)))
+            var goal = new PathGoal(heard.Cell.ToRect(), 0, (int)RecognitionRange(unit.Stats.Sense), Opening.Sight);
+            if (!_game.Movement.IsAt(unit, goal) && _game.Movement.Go(unit, goal, new WalkRules(unit.Room)))
                 return true;
         }
         _game.Movement.Stop(unit);
         if (unit.Walk.IsStepping)
             return true;
         unit.Awareness.Heard = null;
-        unit.Facing = Facings.Of(heard.Cell.Center - unit.Position) ?? unit.Facing;
+        unit.Face(heard.Cell.Center);
         unit.ListensUntil = unit.NextStroll = _game.Time + ListenSeconds;
         unit.ListensTo = heard.Kind;
         return true;
@@ -228,7 +248,7 @@ public sealed class Senses
             int next = _distance[_game.Dungeon.Index(cell)] + 1;
             if (next > range)
                 continue;
-            for (var side = Facing.North; side <= Facing.NorthWest; side++)
+            foreach (var side in Facings.All)
             {
                 var beside = cell + side.Step();
                 if (_game.Dungeon.Contains(beside) && _stamp[_game.Dungeon.Index(beside)] != _flood && !_game.Dungeon.BlocksSight(beside))

@@ -84,7 +84,10 @@ public sealed record StructureDefinition(
     public bool IsTrap => Kind == StructureKind.Trap;
 
     /// <summary>위로 걸을 수 있는지. 함정만 밟힌다.</summary>
-    public bool IsWalkable => Kind == StructureKind.Trap;
+    public bool IsWalkable => IsTrap;
+
+    /// <summary>던전이 돌리는 시설인지. 인류가 조사하고, 부수어 조각을 가져가려 한다.</summary>
+    public bool IsFacility => Kind is StructureKind.Production or StructureKind.Resource or StructureKind.Refinery or StructureKind.Research;
 
     /// <summary>앞을 가려 시야와 사격을 막는지.</summary>
     public bool BlocksSight => Kind == StructureKind.Wall;

@@ -56,6 +56,14 @@ public sealed class Industry
         return whole * (corpse.Share * (1.0 + _game.Laboratory.Bonus(OperationKind.RefineOutput)));
     }
 
+    /// <summary>그 시체를 받아 줄 정제 시설. 이미 오고 있는 시체의 자리는 비워 둔다.</summary>
+    internal Structure? FreeRefinery(Item corpse)
+    {
+        double coming = _game.Units.Where(u => u.Order is CollectOrder).SelectMany(u => u.Load).Where(i => i != corpse).Sum(i => i.Share);
+        return _game.Dungeon.Structures.FirstOrDefault(s => s is { Refinery: { } refinery, Owner: Side.Dungeon, IsBuilt: true }
+            && refinery.Used + coming + corpse.Share <= refinery.Capacity + 1e-6);
+    }
+
     internal Refusal? Enqueue(Structure structure, UnitDefinition unit, int count)
     {
         if (structure is not { Line: { } line, Owner: Side.Dungeon, IsBuilt: true } || !IsUnlocked(unit) || count is < 1 or > 99)
@@ -65,8 +73,8 @@ public sealed class Industry
         if (IsUnique(unit) && (count > 1 || CountOwned(unit) > 0))
             return Refusal.AlreadyExists;
         var each = CostOf(unit);
-        if (!_game.Treasury.CanAfford(each * count))
-            return each.Energy * count > _game.Treasury.Available.Energy ? Refusal.NotEnoughEnergy : Refusal.NotEnoughShards;
+        if (_game.Treasury.Check(each * count) is { } shortage)
+            return shortage;
         _game.Treasury.Hold(each * count);
         if (line.Waiting.LastOrDefault() is { } last && last.Unit == unit && last.Each == each)
             last.Left += count;
@@ -111,7 +119,7 @@ public sealed class Industry
     }
 
     /// <summary>이름이 하나뿐인 유닛인지. 보스였던 유닛은 온 던전에 한 기만 둔다.</summary>
-    public static bool IsUnique(UnitDefinition unit) => unit.Boss;
+    private static bool IsUnique(UnitDefinition unit) => unit.Boss;
 
     private int CountOwned(UnitDefinition unit) =>
         _game.Units.Count(u => u.IsAlive && u.Side == Side.Dungeon && u.Definition == unit)
@@ -160,9 +168,9 @@ public sealed class Industry
             line.IsStuck = true;
             return;
         }
-        var unit = _game.Spawn(line.Current, structure.Owner, cell, structure.Facing);
+        var unit = _game.Units.Spawn(line.Current, structure.Owner, cell, structure.Facing);
         line.Clear();
-        _game.Emit(new UnitProduced(unit, structure));
+        _game.Emit(new UnitProduced(unit));
         if (unit.Side == Side.Wild)
             unit.Home = new Post(cell, structure.Facing);
     }
@@ -172,7 +180,7 @@ public sealed class Industry
     {
         var front = structure.Area.Center + structure.Facing.Step().ToVector() * (Math.Max(structure.Area.Width, structure.Area.Height) / 2f + 0.5f);
         var cell = Cell.At(front);
-        return _game.NearestFree(cell, unit.Size, structure.Room);
+        return _game.Dungeon.NearestFree(cell, unit.Size, structure.Room);
     }
 
     private void StepRefinery(Structure structure, Refinery refinery, double dt)

@@ -52,6 +52,9 @@ public sealed class Structure : IWorkSite
     /// <summary>다 지어졌는지. 아니면 계획만 세웠거나 짓는 중이다.</summary>
     public bool IsBuilt { get; internal set; }
 
+    /// <summary>허물리거나 부서져 던전에서 사라졌는지.</summary>
+    public bool IsGone { get; internal set; }
+
     public bool IsUpgraded { get; internal set; }
     public Job? Job { get; set; }
 
@@ -73,11 +76,11 @@ public sealed class Structure : IWorkSite
     /// <summary>연구할 차례를 기다리는 줄.</summary>
     public List<ResearchDefinition> Queue { get; } = [];
 
+    /// <summary>연구할 것을 아직 정하지 않은 연구 시설인지. 일꾼을 넣어도 할 일이 없다.</summary>
+    internal bool IsIdleStudio => Definition.Kind == StructureKind.Research && Queue.Count == 0;
+
     /// <summary>함정이 다시 움직일 때까지 남은 시간(초).</summary>
     public double Rearm { get; internal set; }
-
-    /// <summary>마지막으로 맞은 때.</summary>
-    public double LastStruck { get; internal set; } = double.NegativeInfinity;
 
     /// <summary>남은 체력이 적을수록 느리고 적게 일한다. 1에서 0.5까지 떨어진다.</summary>
     public double Efficiency => MaxHealth <= 0.0 ? 1.0 : 0.5 + 0.5 * Health / MaxHealth;
