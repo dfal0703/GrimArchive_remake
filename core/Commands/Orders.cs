@@ -247,8 +247,6 @@ internal sealed class Orders(Game game)
         var units = Hands(ids);
         if (units.Count == 0)
         {
-            if (busy > 0)
-                return null;
             units = [.. game.Units.Where(u => u.IsSpare).OrderByDescending(u => u.Definition.Trait(TraitKind.SkilledBuilder) is not null)
                 .ThenBy(u => u.Body.GapTo(site.Area)).ThenBy(u => u.Id)
                 .Where(u => CanGo(u, PathGoal.Within(site.Area, 1), default) && CanCarry(u, site)).Take(1)];
