@@ -208,6 +208,19 @@ public class DisarmTests
     }
 
     [Fact]
+    public void 조사하는_동안에도_보이는_거리가_절반이다()
+    {
+        var game = Stage.Empty();
+        var place = game.Facilities.Create(
+            game.Data.Structure("carousel"), new CellRect(11, 42, 3, 3), Facing.South, game.Dungeon.RoomAt(new Cell(12, 43))!, Side.Dungeon);
+        var human = game.Send(MissionKind.Explore, hasLeader: false, ("squire", 10, 43))[0];
+        double before = Senses.SightOf(human);
+        human.Mind!.Chore = new InvestigateChore(place);
+        Assert.True(game.RunUntil(() => human.Mind.Chore is InvestigateChore { Done: > 0.0 }, 5.0));
+        Assert.Equal(before / 2.0, Senses.SightOf(human));
+    }
+
+    [Fact]
     public void 돌아갈_길이_없는데_풀_만하지_않으면_밟지_않고_부순다()
     {
         var (game, trap, human) = Corridor();
