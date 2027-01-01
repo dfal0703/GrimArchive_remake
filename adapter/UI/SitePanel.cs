@@ -61,11 +61,10 @@ internal sealed class SitePanel(Desk desk, Ui ui, PanelStack stack, BuildTool bu
         int hands = Game.Units.BuildersOf(structure).Count();
         if (structure.Job is { } job)
         {
-            stack.Gauge(job.Progress * 100.0, 100.0, Slice.BarBlue, Words.StateOf(move) ?? $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}");
+            stack.Gauge(job.Progress * 100.0, 100.0, Slice.BarBlue,
+                $"{Words.StateOf(move) ?? $"{Words.Of(job.Kind)} {Words.Percent(job.Progress)}"} · {move.Target!.Value.Room.Name}");
             stack.Line("작업자", hands == 0 ? "대기" : $"{hands} / {Construction.MostHands}", hands == 0 ? Palette.Warning : null);
         }
-        if (move.Target is { } target)
-            stack.Line("옮길 곳", target.Room.Name);
         if (move.Building is { } building)
             stack.Line("건설", Words.Percent(building.Progress));
 

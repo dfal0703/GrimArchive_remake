@@ -34,7 +34,9 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
             double most = structure.Turret?.Base.MaxHealth ?? Game.Hauling.MostHealthOf(structure);
             stack.Gauge(health, most, Slice.BarRed);
         }
-        stack.Text(definition.Description);
+        // 작업이 걸려 있으면 그 사정을 적을 자리를 비워 준다.
+        if (structure is { Job: null, Move: null })
+            stack.Text(definition.Description);
         if (isOurs && structure.IsBuilt)
             Run(structure);
         site.Show(structure);
@@ -81,6 +83,15 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
     private void Produce(Structure structure, ProductionLine line)
     {
         stack.Divide();
+        // 옮기는 동안에는 예약을 더할 수 없으므로 걸어 둔 것만 보여 준다.
+        if (!structure.IsBeingMoved)
+            Offer(structure);
+        Queue(structure, line);
+    }
+
+    /// <summary>만들 수 있는 유닛들.</summary>
+    private void Offer(Structure structure)
+    {
         // 단추의 자리는 예약이 늘어도 그대로다. 같은 곳을 이어 눌러 여러 기를 예약할 수 있다.
         const float Card = 82f;
         var units = Game.Industry.UnlockedUnits.ToList();
@@ -91,7 +102,7 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
             var unit = units[i];
             var box = new Rectangle(grid.X + i % 4 * (Card + 9f), grid.Y + i / 4 * (Card + 8f), Card, Card);
             var cost = Game.Industry.CostOf(unit);
-            bool isAble = !structure.IsBeingMoved && Game.Treasury.CanAfford(cost);
+            bool isAble = Game.Treasury.CanAfford(cost);
             if (ui.Press(box, isAble, note: () => Describe(unit, cost)))
                 // Shift를 누른 채면 다섯 기를 한꺼번에 예약한다.
                 desk.Do(new QueueUnitCommand(structure.Id, unit.Id, desk.Host.Input.Shift ? 5 : 1), GameSounds.Select);
@@ -100,7 +111,11 @@ internal sealed class StructurePanel(Desk desk, Ui ui, PanelStack stack, SitePan
             ui.Sprites.SheetOf(unit).Draw("idle", new Vector2(box.X + Card / 2f, box.Y + 60f), 58f, mirrored: true, isAble ? Color.White : Palette.Unable);
             Canvas.Text(Words.Whole(cost.Energy), new Vector2(box.X + Card / 2f, box.Y + 59f), 18f, isAble ? Palette.Energy : Palette.Danger, TextAlign.Center);
         }
+    }
 
+    /// <summary>만들고 있는 유닛과, 그다음으로 예약한 유닛들.</summary>
+    private void Queue(Structure structure, ProductionLine line)
+    {
         if (line.Current is { } current)
         {
             var row = stack.Take(52f);
