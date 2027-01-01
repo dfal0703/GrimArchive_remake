@@ -163,10 +163,15 @@ internal sealed class RoomSigns(Desk desk, Ui ui, PlacementTool placement, Func<
     private void DrawSign(Room room, Rectangle box)
     {
         float s = Scale;
+        var color = RoomBorders.ColorOf(Game, room, ui.Time);
+        // 정원이 차서 보내지 못했으면, 까닭이 적힌 이곳을 흔들어 알린다.
+        float alarm = desk.FullRoom is { } full && full.Room == room ? 1f - full.Age : 0f;
+        box.X += 7f * s * alarm * MathF.Sin(alarm * 28f);
         ui.Theme.Draw(Slice.Tooltip, box);
+        Canvas.Rect(box, Palette.Warning.WithAlpha(0.6f * alarm));
         Write(room, new Vector2(box.X, box.Y), draws: true);
         DrawGauge(room, new Rectangle(box.X + 6f * s, box.Y + (Height - GaugeHeight - 5f) * s, box.Width - 12f * s, GaugeHeight * s));
-        Canvas.Frame(box, 2.5f * s, RoomBorders.ColorOf(Game, room, ui.Time));
+        Canvas.Frame(box, 2.5f * s, Canvas.Mix(color, Palette.Warning, alarm));
     }
 
     /// <summary>왼쪽부터 차례로 적고, 다 적은 폭을 돌려준다.</summary>
