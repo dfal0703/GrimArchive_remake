@@ -1,10 +1,16 @@
 namespace Grim.Core.World;
 
-/// <summary>무언가를 놓아도 방 안의 길이 끊기지 않는지 따지는 일.</summary>
+/// <summary>방 안의 길이 이어져 있는지 따지는 일. 무언가를 놓아도 끊기지 않는지, 어디에 서야 나갈 수 있는지.</summary>
 internal sealed class Passage(Dungeon dungeon)
 {
+    private static readonly CellSize OneCell = new(1, 1);
+
     private readonly Queue<Cell> _open = new();
     private readonly HashSet<Cell> _reached = [];
+    private readonly HashSet<Cell> _wayOut = [];
+
+    /// <summary><see cref="_wayOut"/>이 어느 방에서 어떤 몸으로, 던전이 어떤 모습일 때 센 것인지.</summary>
+    private (Room Room, CellSize Size, int Version)? _counted;
 
     /// <summary>
     /// 방 안의 그 칸들을 막아도 문과 계단 사이를 다닐 수 있고, 시설마다 다가설 수 있고, 갇히는 유닛이 없는지.
@@ -19,7 +25,7 @@ internal sealed class Passage(Dungeon dungeon)
         if (gates.Any(gate => !gate.Any(c => IsOpen(c, room, blocked))))
             return false;
         var start = gates[0].First(c => IsOpen(c, room, blocked));
-        Flood(start, room, blocked);
+        Flood(_reached, [start], OneCell, room, blocked);
         bool IsReachable(CellRect area) => area.Grow(1).Cells().Any(_reached.Contains);
         if (!gates.All(gate => gate.Any(_reached.Contains))
             || (needsAccess && !IsReachable(blocked))
@@ -30,29 +36,65 @@ internal sealed class Passage(Dungeon dungeon)
         if (cutOff.Count == 0)
             return true;
         // 그 전부터 갇혀 있던 유닛 때문에 안 된다고 하지는 않는다.
-        Flood(start, room, null);
+        Flood(_reached, [start], OneCell, room, null);
         return !cutOff.Any(_reached.Contains);
     }
+
+    /// <summary>
+    /// 거기 선 몸이 방의 문이나 계단까지 걸어 나갈 수 있는지. 서 있는 유닛은 비켜 줄 수 있으니 길을 막지 않는 것으로, 짓기로 한 자리는 이미 막힌 것으로 친다.
+    /// </summary>
+    internal bool HasWayOut(CellRect body, Room room)
+    {
+        if (_counted != (room, body.Size, dungeon.Version))
+        {
+            FloodFromGates(_wayOut, body.Size, room, null);
+            _counted = (room, body.Size, dungeon.Version);
+        }
+        return _wayOut.Contains(body.Corner);
+    }
+
+    /// <summary>방 안에서 그 칸에 가장 가까운, 걸어 나갈 수 있는 빈자리. 시설과 벽에 둘러싸인 구석은 가까워도 고르지 않는다.</summary>
+    internal Cell? NearestWithWayOut(Cell near, CellSize size, Room room) =>
+        room.Nearest(near, size, body => dungeon.IsFree(body) && HasWayOut(body, room));
 
     private bool IsOpen(Cell cell, Room room, CellRect? blocked) =>
         room.Area.Contains(cell) && blocked?.Contains(cell) != true
         && dungeon.StructureAt(cell) is not { Definition.IsWalkable: false } && dungeon.ItemAt(cell) is null;
 
-    /// <summary>방 안에서 그 칸부터 걸어서 닿는 칸을 모두 센다.</summary>
-    private void Flood(Cell start, Room room, CellRect? blocked)
+    private bool IsOpen(CellRect body, Room room, CellRect? blocked)
     {
-        _reached.Clear();
+        foreach (var cell in body.Cells())
+        {
+            if (!IsOpen(cell, room, blocked))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>문과 계단 앞에서부터, 그만한 몸을 이끌고 걸어서 닿는 칸을 모두 센다.</summary>
+    private void FloodFromGates(HashSet<Cell> reached, CellSize size, Room room, CellRect? blocked)
+    {
+        var gates = room.Gates.ToList();
+        Flood(reached, room.Area.Cells().Where(c => gates.Any(g => g.Overlaps(new CellRect(c, size)))), size, room, blocked);
+    }
+
+    /// <summary>방 안에서 그 칸들 가운데 몸이 들어가는 곳부터, 몸을 이끌고 걸어서 닿는 칸을 모두 센다.</summary>
+    private void Flood(HashSet<Cell> reached, IEnumerable<Cell> starts, CellSize size, Room room, CellRect? blocked)
+    {
+        reached.Clear();
         _open.Clear();
-        _open.Enqueue(start);
-        _reached.Add(start);
+        foreach (var start in starts)
+            Visit(start);
         while (_open.TryDequeue(out var cell))
         {
             for (var side = Facing.North; side <= Facing.NorthWest; side += 2)
-            {
-                var next = cell + side.Step();
-                if (IsOpen(next, room, blocked) && _reached.Add(next))
-                    _open.Enqueue(next);
-            }
+                Visit(cell + side.Step());
+        }
+
+        void Visit(Cell cell)
+        {
+            if (IsOpen(new CellRect(cell, size), room, blocked) && reached.Add(cell))
+                _open.Enqueue(cell);
         }
     }
 }

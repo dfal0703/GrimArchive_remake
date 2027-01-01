@@ -86,6 +86,13 @@ internal static class Stage
             game.Dungeon.Put(game.Corpse(), new Cell(x, y));
     }
 
+    /// <summary>그 칸들에 우리 성벽을 세운다.</summary>
+    public static void Wall(this Game game, params (int X, int Y)[] cells)
+    {
+        foreach (var (x, y) in cells)
+            game.Facilities.Create(game.Data.Structure("block_wall"), At(x, y), Facing.South, game.Dungeon.RoomAt(new Cell(x, y))!, Side.Dungeon);
+    }
+
     /// <summary>시간을 흘려보내며 일어난 일을 모은다.</summary>
     public static List<GameEvent> Run(this Game game, double seconds)
     {

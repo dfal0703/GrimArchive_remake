@@ -80,7 +80,7 @@ internal sealed class Labor(Game game)
     internal void WorkInside(Unit unit, Structure place)
     {
         unit.Intent = Intent.Work;
-        bool isOver = unit.Order is not WorkOrder order || order.Structure != place || place.IsIdleStudio;
+        bool isOver = unit.Order is not WorkOrder order || order.Structure != place || place.IsGone || place.IsIdleStudio;
         if (!isOver && !IsSuspended(unit, place))
             return;
         if (game.Facilities.Leave(unit) && isOver && unit.Order is WorkOrder)
