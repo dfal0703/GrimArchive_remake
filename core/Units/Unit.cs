@@ -345,5 +345,8 @@ public sealed class Unit
 
     public bool IsHuman => Side == Side.Human;
 
+    /// <summary>보고 알아보는 거리와 반응의 배율. 한자리에서 함정을 푸는 동안에는 손끝에 정신이 팔려 절반이다.</summary>
+    internal double Alertness => Intent == Intent.Disarm && !Walk.IsMoving ? 0.5 : 1.0;
+
     public override string ToString() => $"{Name}#{Id}";
 }

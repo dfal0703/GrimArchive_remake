@@ -110,6 +110,13 @@ internal sealed class Reactions(
             case TrapSprung sprung:
                 OnTrap(sprung);
                 break;
+            case TrapDisarmed disarmed when game.Territory.IsLit(disarmed.Trap.Room):
+                effects.Text(disarmed.Trap.Area.Center - new Vector2(0f, 0.8f), "해제 성공", Canvas.Rgb(0x8fe07a));
+                break;
+            case TrapFumbled fumbled when game.Territory.IsLit(fumbled.Trap.Room):
+                // 바로 이어 함정이 움직이며 띄우는 글과 겹치지 않게 조금 위에 둔다.
+                effects.Text(fumbled.Trap.Area.Center - new Vector2(0f, 1.3f), "해제 실패", Canvas.Rgb(0xff8a7a));
+                break;
             case ResourceGained gained:
                 OnGained(gained);
                 break;

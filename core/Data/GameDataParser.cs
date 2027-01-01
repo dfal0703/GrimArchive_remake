@@ -289,6 +289,7 @@ public static class GameDataParser
             "core: 시간은 0보다 크고, restoreHealth는 0~1이어야 한다.");
         Require(tuning.Humans is { Morale: >= -100.0 and <= 100.0, Capacity: > 0.0, EntryInterval: >= 0.0 }, file,
             "humans: morale은 -100~100, capacity는 0보다 커야 한다.");
+        Require(tuning.Humans.Disarm.Seconds > 0.0, file, "humans.disarm.seconds는 0보다 커야 한다.");
         Require(tuning.Humans.HallSeconds >= 0.0 && tuning.Humans.HallSeconds <= tuning.Humans.MusterSeconds, file,
             "humans: hallSeconds는 0 이상이고 musterSeconds보다 길 수 없다.");
     }

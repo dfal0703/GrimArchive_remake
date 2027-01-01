@@ -103,11 +103,28 @@ public sealed record Tuning(
     /// <param name="PartyGap">한 침공의 파티들이 1층으로 내려가는 간격(초)</param>
     /// <param name="DelaySeconds">연구로 침공을 늦추는 시간(초)</param>
     /// <param name="WeakenRatio">연구로 침공의 체력이나 정신력을 깎는 비율</param>
+    /// <param name="Disarm">함정을 푸는 일</param>
     public sealed record HumanTuning(
         double Morale, double GearAttack, double GearDefense, double AlertSeconds,
         double GatherSeconds, double GatherGrace, double EntryInterval, double SuccessionSeconds,
         double RetreatHealth, double RetreatMorale, double OccupierHealth, double OccupierMorale, double WithdrawHealth,
         double RestHealth, double RestMorale, double RestSeconds, double FleeHaste,
         double Capacity, double InvestigateSeconds, double PickUpSeconds, double LearningScale, double WipeDanger,
-        double MusterSeconds, double HallSeconds, double PartyGap, double DelaySeconds, double WeakenRatio);
+        double MusterSeconds, double HallSeconds, double PartyGap, double DelaySeconds, double WeakenRatio, DisarmTuning Disarm);
+
+    /// <param name="Seconds">함정 하나를 푸는 시간(초)</param>
+    /// <param name="Warrior">전사가 처음 보는 함정을 푸는 데 성공할 확률(%)</param>
+    /// <param name="PerUnderstanding">그 함정의 이해도 1마다 더해지는 확률(%p)</param>
+    /// <param name="FumbleDread">풀다가 건드리면 잃는 정신력. 함정에 맞아 잃는 것과는 따로다</param>
+    public sealed record DisarmTuning(
+        double Seconds, double Warrior, double Archer, double Mage, double Healer, double PerUnderstanding, double FumbleDread)
+    {
+        public double BaseOf(HumanClass kind) => kind switch
+        {
+            HumanClass.Warrior => Warrior,
+            HumanClass.Archer => Archer,
+            HumanClass.Mage => Mage,
+            _ => Healer,
+        };
+    }
 }

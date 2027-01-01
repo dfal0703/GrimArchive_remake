@@ -148,7 +148,7 @@ internal sealed class LeaderBrain(Game game)
     private bool IsWorkDone(Squad squad)
     {
         var room = squad.Room;
-        bool isBusy = squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore
+        bool isBusy = squad.Members.Any(m => m.Mind!.Chore is InvestigateChore or PickUpChore or TakeRelicChore or DisarmChore or AwaitChore
             || (m.Room == room && game.Errands.HasLoot(m)));
         if (isBusy || HasCoreWork(squad))
             return false;
@@ -343,6 +343,7 @@ internal sealed class LeaderBrain(Game game)
         foreach (var member in squad.Members)
         {
             member.Mind!.Chore = null;
+            member.Mind.Barrier = null;
             member.Mind.GivenUp.Clear();
         }
         squad.Room = room;

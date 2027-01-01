@@ -72,6 +72,7 @@ public sealed class Game
         Nerve = new Nerve(this);
         Scouting = new Scouting(this);
         Errands = new Errands(this);
+        Disarming = new Disarming(this);
         Succession = new Succession(this);
         Expeditions = new Expeditions(this);
         Invasions = new Invasions(this);
@@ -120,6 +121,7 @@ public sealed class Game
     public Population Population { get; }
     public Territory Territory { get; }
     public Traps Traps { get; }
+    public Disarming Disarming { get; }
     public DungeonCore Core { get; }
     public HumanArchive Archive { get; }
     public Expeditions Expeditions { get; }

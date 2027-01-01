@@ -81,6 +81,12 @@
     "musterSeconds": 40,                                 // 임시. 출정 정보를 보고 준비할 틈은 주되, 앞선 파티의 보고도 되도록 담는다
     "hallSeconds": 16,                                   // 원본: 던전 입구를 걷는 6초와 줄을 서서 기다리는 10초
     "partyGap": 16,                                      // 원본. 앞 파티가 떠나야 다음 파티가 나와 6초를 걷고 10초를 섰다
-    "delaySeconds": 10, "weakenRatio": 0.3               // 원본
+    "delaySeconds": 10, "weakenRatio": 0.3,              // 원본
+    "disarm": {
+      "seconds": 5,                                      // 원본
+      "warrior": 30, "archer": 55, "mage": 45, "healer": 40,   // 임시: 클래스마다 다르다는 것은 시야 03의 9-2, 값은 새로 정했다
+      "perUnderstanding": 0.3,                           // 원본
+      "fumbleDread": 5                                   // 임시: 정신력이 준다는 것은 후퇴도주, 값은 새로 정했다
+    }
   }
 }

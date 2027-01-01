@@ -54,6 +54,9 @@ internal sealed class Herald(Desk desk)
             case StructureLost { Dismantled: false, Structure: { Owner: Side.Dungeon, Definition.IsTrap: false } structure }:
                 Say($"{Korean.With(structure.Name, "이", "가")} 부서졌습니다", Palette.Danger, structure.Area.Center);
                 break;
+            case TrapDisarmed { Trap: { Owner: Side.Dungeon } trap }:
+                Say($"인류가 {Korean.With(trap.Name, "을", "를")} 해제했습니다", Palette.Warning, trap.Area.Center);
+                break;
             case DoorBroken { Door.Owner: Side.Dungeon } broken:
                 Say("문이 부서졌습니다", Palette.Danger, broken.Door.Area.Center);
                 break;
