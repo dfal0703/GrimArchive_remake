@@ -192,6 +192,25 @@ public class ConstructionTests
     }
 
     [Fact]
+    public void 고치는_동안에는_방어_건물의_남은_쿨타임이_줄지_않는다()
+    {
+        var game = Ready();
+        var cannon = game.Dungeon.Structures.First(s => s.Definition.Id == "marble_cannon");
+        var body = cannon.Turret!;
+        body.Health = body.Base.MaxHealth * 0.2;
+        body.Cooldowns[0] = 30.0;
+        game.Run(1.0);
+        Assert.Equal(29.0, body.Cooldowns[0], 6);
+        game.Put("tumbler", 29, 27);
+        Assert.Null(game.Do(new JobCommand(SiteId.Of(cannon), JobKind.Repair, [])));
+        Assert.True(game.RunUntil(() => cannon.IsHalted, 10.0));
+        double left = body.Cooldowns[0];
+        game.Run(1.0);
+        Assert.True(cannon.IsHalted);
+        Assert.Equal(left, body.Cooldowns[0]);
+    }
+
+    [Fact]
     public void 허물면_절반을_돌려받고_부서지면_아무것도_받지_못한다()
     {
         var game = Ready();

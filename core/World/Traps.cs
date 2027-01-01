@@ -168,7 +168,7 @@ public sealed class Traps
     {
         foreach (var structure in _game.Dungeon.Structures)
         {
-            if (structure.Definition.IsTrap && structure.Rearm > 0.0 && (structure.Owner != Side.Dungeon || _game.Core.LetsFacilitiesRun))
+            if (structure.Definition.IsTrap && structure.Rearm > 0.0 && !structure.IsHalted && (structure.Owner != Side.Dungeon || _game.Core.LetsFacilitiesRun))
                 structure.Rearm = Math.Max(0.0, structure.Rearm - dt);
         }
         for (int i = 0; i < _fuses.Count; i++)
@@ -223,7 +223,7 @@ public sealed class Traps
     /// </summary>
     private void Explode(Structure trap, HashSet<Unit> caught)
     {
-        if (!trap.IsBuilt || _game.Dungeon.StructureAt(trap.Area.Corner) != trap)
+        if (!trap.IsBuilt || trap.IsPlan || _game.Dungeon.StructureAt(trap.Area.Corner) != trap)
             return;
         var cells = Cross(trap.Area).ToList();
         foreach (var other in _game.Dungeon.Structures)
