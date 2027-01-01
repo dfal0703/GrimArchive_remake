@@ -220,28 +220,4 @@ internal sealed class PlacementTool(Desk desk)
         for (float at = 0.2f; at < length - 0.1f; at += 0.36f)
             Raylib.DrawLineEx(from + along * at, from + along * Math.Min(at + 0.2f, length), 0.045f, color);
     }
-
-    // 방마다의 이름표
-
-    /// <summary>방 위쪽 벽에 다는 ‘방 정원’과 ‘방어 배치’. 방마다 따로 보낼 수 있다.</summary>
-    public void RoomLabels(Ui ui)
-    {
-        foreach (var room in desk.Game.Dungeon.Rooms)
-        {
-            if (!room.IsCleared || room.IsHall)
-                continue;
-            var at = desk.Camera.ToCanvas(new Vector2(room.Area.Center.X, room.Area.Y));
-            var box = new Rectangle(MathF.Round(at.X - 118f), MathF.Round(at.Y - 74f), 236f, 72f);
-            if (box.Y > Canvas.Height - 300f || box.Y + box.Height < 90f || box.X > Canvas.Width - 330f || box.X + box.Width < 0f)
-                continue;
-            ui.Panel($"room{room.Index}", box, Slice.Tooltip);
-            var (inside, coming) = desk.Game.Population.Of(room);
-            int posted = Posted(room).Count();
-            ui.Hint(box, () => new Note(room.Name).Add($"방 내부 {inside} · 이동 중 {coming}"));
-            ui.Label(new Rectangle(box.X + 14f, box.Y + 9f, box.Width - 28f, 24f), $"방 정원 ({inside + coming}/{room.Definition.Capacity})", 20f, inside + coming > room.Definition.Capacity ? Palette.Danger : Palette.Text);
-            ui.Label(new Rectangle(box.X + 14f, box.Y + 37f, 110f, 24f), $"방어 배치 {posted}", 20f);
-            if (ui.Button(new Rectangle(box.X + 124f, box.Y + 33f, 102f, 32f), "이동 적용", posted > 0, size: 19f))
-                Send(Posted(room));
-        }
-    }
 }

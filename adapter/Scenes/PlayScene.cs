@@ -42,6 +42,7 @@ public sealed class PlayScene : Scene
     private PlacementTool _placement = null!;
     private Marks _marks = null!;
     private Herald _herald = null!;
+    private RoomSigns _signs = null!;
     private Hud _hud = null!;
     private RaidGauge _raid = null!;
     private PauseMenu _menu = null!;
@@ -100,6 +101,7 @@ public sealed class PlayScene : Scene
         _placement = new PlacementTool(_desk);
         _marks = new Marks(_desk, _ui.Theme);
         _herald = new Herald(_desk);
+        _signs = new RoomSigns(_desk, _ui, _placement, FindBottom);
         _hud = new Hud(_desk, _ui, _build, _placement);
         _raid = new RaidGauge(_desk, _ui);
         _menu = new PauseMenu(_ui, Host, () => Host.SwitchTo(new TitleScene(_context)));
@@ -116,7 +118,7 @@ public sealed class PlayScene : Scene
         var debug = new DebugWindow(_desk, _ui);
         _layers =
         [
-            RoomLabels, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
+            _signs.Run, () => _lesson?.Run(), _hud.Resources, _raid.Run, _hud.Floors, miniMap.Run, _hud.Notices, selection.Run, trays.Build, trays.Placement,
             () => _hud.Menu(research.HasNews, codex.HasNews), Pace, research.Run, codex.Run, humans.Run, works.Run, debug.Run, Result, _menu.Run,
         ];
         Save();
@@ -264,11 +266,9 @@ public sealed class PlayScene : Scene
 
     // 창과 표시
 
-    private void RoomLabels()
-    {
-        if (_desk.Tool == ToolKind.Placement)
-            _placement.RoomLabels(_ui);
-    }
+    /// <summary>화면 아래쪽에 늘어선 것들의 위 끝.</summary>
+    private float FindBottom() =>
+        _desk.Tool != ToolKind.Hand ? Trays.Top : _lesson is { IsShown: true } ? Lesson.Top : Hud.MenuTop - 8f;
 
     private void Pace()
     {
@@ -309,7 +309,8 @@ public sealed class PlayScene : Scene
 
     public override void Draw()
     {
-        _stage.Draw(_desk.Selection, _map.Pointed, DrawFloor);
+        _stage.Draw(_desk.Selection, _map.Pointed, _signs.OnWalls, DrawFloor);
+        _signs.Draw();
         _marks.DrawAbove(_map.Pointed);
         _stage.DrawSpeech();
         _marks.DrawBox(_map.Box);

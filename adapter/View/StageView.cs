@@ -151,12 +151,13 @@ internal sealed class StageView : IDisposable
         LightMap.End();
     }
 
+    /// <param name="signs">벽에 걸린 이름표들이 차지한 자리(칸)</param>
     /// <param name="floor">유닛의 발밑, 바닥 바로 위에 더 그릴 것</param>
-    public void Draw(Selection selection, object? pointed, Action floor)
+    public void Draw(Selection selection, object? pointed, IReadOnlyList<Rectangle> signs, Action floor)
     {
         Camera.Begin();
         var visible = Camera.Visible;
-        _dungeon.DrawGround(visible);
+        _dungeon.DrawGround(visible, signs);
         _borders.Draw(visible);
         foreach (var structure in _game.Dungeon.Structures)
         {

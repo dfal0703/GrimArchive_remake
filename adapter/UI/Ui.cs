@@ -135,6 +135,13 @@ internal sealed class Ui(GameHost host)
             _note = (note(), area);
     }
 
+    /// <summary>패널이 아닌 것을 가리키는 동안 설명을 띄운다. 누르는 것은 그대로 아래의 던전에 닿는다.</summary>
+    public void Glance(Rectangle area, Func<Note> note)
+    {
+        if (IsDrawing && IsOnDungeon && Contains(area, Mouse))
+            _note = (note(), area);
+    }
+
     // 틀
 
     public void Frame(Slice slice, Rectangle area, Color? color = null)
