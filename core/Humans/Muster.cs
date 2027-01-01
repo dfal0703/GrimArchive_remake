@@ -13,7 +13,8 @@ internal sealed class Muster(Game game)
     private int _repeats;
 
     internal PartyPlan Fixed(FixedParty party) => new(
-        party.Name, party.Mission, null, [.. party.Members.Select(game.Data.Unit)], party.HasLeader, party.SkipsHall);
+        party.Name, party.Mission, null, [.. party.Members.Select(game.Data.Unit)], party.HasLeader, party.SkipsHall,
+        game.Data.Invasions.Concepts.FirstOrDefault(c => c.Id == party.Concept));
 
     /// <summary>이번 침공에 보낼 파티의 수.</summary>
     internal int CountParties(double danger) =>
@@ -39,7 +40,7 @@ internal sealed class Muster(Game game)
             var wanted = able.Where(p => game.Data.Unit(p.Key).Strong == isStrong).ToDictionary();
             members.Add(game.Data.Unit(Pick(wanted.Values.Sum() > 0.0 ? wanted : able.Count > 0 ? able : pool)));
         }
-        return new PartyPlan(concept.Name, mission, quarry, members, HasLeader: true);
+        return new PartyPlan(concept.Name, mission, quarry, members, HasLeader: true, Concept: concept);
     }
 
     /// <summary>한 파티에 둘 수 있는 치유사의 수.</summary>

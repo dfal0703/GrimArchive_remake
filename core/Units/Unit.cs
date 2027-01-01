@@ -159,6 +159,9 @@ public sealed class Unit
     /// <summary>경직이나 기절처럼 아무것도 할 수 없는 상태인지.</summary>
     public bool IsHelpless => Has(StatusKind.Stagger) || Has(StatusKind.Stun) || Has(StatusKind.Caught) || Has(StatusKind.PlayDead);
 
+    /// <summary>한동안 꼼짝 못 하는 상태인지. 잠깐 멎는 경직은 치지 않는다.</summary>
+    internal bool IsDisabled => Has(StatusKind.Stun) || Has(StatusKind.Caught);
+
     public bool CanMove => !IsHelpless && Cast is null && Recovery <= 0.0 && Inside is null
         && !Has(StatusKind.Root) && !Has(StatusKind.Lock) && Stats.MoveSpeed > 0.0;
 

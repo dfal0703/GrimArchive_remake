@@ -138,6 +138,30 @@ public sealed class HumanMind
     /// <summary>던전 밖으로 나가는 길인지.</summary>
     internal bool IsHomebound => IsAlone || Squad.Stage is SquadStage.Leave or SquadStage.Withdraw;
 
+    /// <summary>함께 치라고 명령받은 적. 그만 따르기로 했으면 null이다.</summary>
+    internal FocusOrder? Focus { get; set; }
+
+    /// <summary>마지막으로 받은 강공격, 제압, 보호 명령.</summary>
+    internal Directive? Directive { get; set; }
+
+    /// <summary>지금 따르는 강공격, 제압, 보호 명령. 시간이 지났거나, 명령한 리더를 잃었거나, 물러나는 중이면 null이다.</summary>
+    public Directive? DirectiveAt(double time) =>
+        Directive is { } directive && time < directive.Until && IsUnder(directive.By) ? directive : null;
+
+    /// <summary>지금 따르는 명령 모두.</summary>
+    public IEnumerable<DirectiveKind> DirectivesAt(double time)
+    {
+        if (FocusOn(Squad) is not null)
+            yield return DirectiveKind.Focus;
+        if (DirectiveAt(time) is { } directive)
+            yield return directive.Kind;
+    }
+
+    /// <summary>그 무리의 리더가 함께 치라고 해서 지금 따르고 있는 적.</summary>
+    internal Unit? FocusOn(Squad squad) => Focus is { } focus && focus.By == squad && IsUnder(squad) ? focus.Target : null;
+
+    private bool IsUnder(Squad squad) => Squad == squad && squad.Stage != SquadStage.Withdraw;
+
     /// <summary>문을 지나갈 차례가 된 때. 차례가 오지 않았으면 null이다.</summary>
     internal double? EnterAt { get; set; }
 

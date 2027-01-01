@@ -214,6 +214,7 @@ public sealed record MoraleEffect(double Change) : SkillEffect;
 /// <param name="MotionCells">딸린 움직임의 칸 수</param>
 /// <param name="Projectile">날아가 맞는다. 날아가는 동안 대상을 따라간다</param>
 /// <param name="Critical">치명타가 나는지</param>
+/// <param name="Directives">인류가 리더에게 그 명령을 받으면 먼저 쓰는 기술과 그 차례. 작을수록 먼저다</param>
 public sealed record SkillDefinition(
     string Id,
     string Name,
@@ -233,7 +234,8 @@ public sealed record SkillDefinition(
     int MotionCells = 0,
     bool Projectile = false,
     bool Critical = true,
-    SkillCondition? When = null)
+    SkillCondition? When = null,
+    IReadOnlyDictionary<DirectiveKind, int>? Directives = null)
 {
     public DamageEffect? Damage { get; } = Effects.OfType<DamageEffect>().FirstOrDefault();
 

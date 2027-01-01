@@ -20,6 +20,7 @@ public sealed class Expeditions
 
     private readonly Game _game;
     private readonly LeaderBrain _leaders;
+    private readonly Captain _captain;
     private readonly List<Party> _parties = [];
     private double _next;
 
@@ -27,10 +28,14 @@ public sealed class Expeditions
     {
         _game = game;
         _leaders = new LeaderBrain(game);
+        _captain = new Captain(game);
     }
 
     /// <summary>던전에 있거나 던전 입구에 온 파티들.</summary>
     public IReadOnlyList<Party> Parties => _parties;
+
+    /// <summary>어느 파티가 함께 치기로 한 적인지.</summary>
+    public bool IsMarked(Unit unit) => _parties.Any(p => p.Squads.Any(s => s.Battle?.Focus == unit));
 
     private Tuning.HumanTuning Tuning => _game.Tuning.Humans;
 
@@ -80,7 +85,10 @@ public sealed class Expeditions
             Admit(party);
             _game.Succession.Step(party);
             foreach (var squad in party.Squads.ToList())
+            {
                 _leaders.Lead(squad, Interval);
+                _captain.Command(squad);
+            }
             if (!party.IsActive)
             {
                 _parties.RemoveAt(i--);

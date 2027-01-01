@@ -110,7 +110,8 @@ public sealed record Tuning(
         double RetreatHealth, double RetreatMorale, double OccupierHealth, double OccupierMorale, double WithdrawHealth,
         double RestHealth, double RestMorale, double RestSeconds, double FleeHaste,
         double Capacity, double InvestigateSeconds, double PickUpSeconds, double LearningScale, double WipeDanger,
-        double MusterSeconds, double HallSeconds, double PartyGap, double DelaySeconds, double WeakenRatio, DisarmTuning Disarm);
+        double MusterSeconds, double HallSeconds, double PartyGap, double DelaySeconds, double WeakenRatio, DisarmTuning Disarm,
+        DirectiveTuning Directives);
 
     /// <param name="Seconds">함정 하나를 푸는 시간(초)</param>
     /// <param name="Warrior">전사가 처음 보는 함정을 푸는 데 성공할 확률(%)</param>
@@ -127,4 +128,18 @@ public sealed record Tuning(
             _ => Healer,
         };
     }
+
+    /// <summary>싸움에서 리더가 내리는 명령.</summary>
+    /// <param name="FocusLeadership">집중 공격을 명령하는 데 드는 현재 통솔력</param>
+    /// <param name="ActionLeadership">강공격, 제압, 보호를 명령하는 데 드는 현재 통솔력</param>
+    /// <param name="Cooldown">명령 하나를 내린 뒤 다음 명령까지의 시간(초)</param>
+    /// <param name="Seconds">강공격, 제압, 보호를 따르는 시간(초)</param>
+    /// <param name="NewFocus">함께 칠 적을 정하려면 가장 위험한 적이 그다음보다 이 배는 위험해야 한다</param>
+    /// <param name="SwitchFocus">함께 치던 적을 바꾸려면 다른 적이 이 배는 위험해야 한다</param>
+    /// <param name="ChaseSeconds">함께 치라는 적을 놓치고도 쫓는 시간(초)</param>
+    /// <param name="FearScale">무리가 꺼리는 역할의 적을 더 위험하게 보는 배율</param>
+    /// <param name="LowHealth">쓰러질 듯하다고 보는 체력 비율</param>
+    public sealed record DirectiveTuning(
+        double FocusLeadership, double ActionLeadership, double Cooldown, double Seconds, double NewFocus, double SwitchFocus,
+        double ChaseSeconds, double FearScale, double LowHealth);
 }

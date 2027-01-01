@@ -29,6 +29,8 @@ public enum MissionKind
 /// <param name="Leaders">리더로 올 수 있는 유닛 id별 비중</param>
 /// <param name="Members">나머지 자리에 올 수 있는 유닛 id별 비중</param>
 /// <param name="Missions">임무별 비중</param>
+/// <param name="Directives">싸움에서 강공격, 제압, 보호 가운데 리더가 먼저 내리는 차례</param>
+/// <param name="Fears">리더가 더 위험하게 여기는 적의 역할</param>
 public sealed record ConceptDefinition(
     string Id,
     string Name,
@@ -37,7 +39,9 @@ public sealed record ConceptDefinition(
     IReadOnlyDictionary<int, double> Sizes,
     IReadOnlyDictionary<string, double> Leaders,
     IReadOnlyDictionary<string, double> Members,
-    IReadOnlyDictionary<MissionKind, double> Missions)
+    IReadOnlyDictionary<MissionKind, double> Missions,
+    IReadOnlyList<DirectiveKind> Directives,
+    UnitRole? Fears = null)
 {
     public double Weight(double danger) => CalmWeight + (DangerWeight - CalmWeight) * Math.Clamp(danger / 1000.0, 0.0, 1.0);
 }
@@ -46,7 +50,9 @@ public sealed record ConceptDefinition(
 /// <param name="Members">유닛 id. 맨 앞이 리더다</param>
 /// <param name="HasLeader">거짓이면 리더 없이 저마다 움직인다</param>
 /// <param name="SkipsHall">던전 입구에서 줄을 서지 않고, 때가 되면 계단 앞에 나타나 바로 내려온다. 시작하자마자 오는 첫 침입자가 그렇다</param>
-public sealed record FixedParty(string Name, MissionKind Mission, IReadOnlyList<string> Members, bool HasLeader = true, bool SkipsHall = false);
+/// <param name="Concept">어떤 성격의 무리인지. 리더가 있으면 꼭 적는다</param>
+public sealed record FixedParty(
+    string Name, MissionKind Mission, IReadOnlyList<string> Members, bool HasLeader = true, bool SkipsHall = false, string? Concept = null);
 
 /// <summary>위험도가 이만큼일 때 한 번에 오는 파티 수의 비중. 맨 앞이 한 파티다.</summary>
 public sealed record PartyCountRow(double Danger, IReadOnlyList<double> Weights);

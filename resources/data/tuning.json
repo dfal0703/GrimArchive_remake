@@ -87,6 +87,15 @@
       "warrior": 30, "archer": 55, "mage": 45, "healer": 40,   // 임시: 클래스마다 다르다는 것은 시야 03의 9-2, 값은 새로 정했다
       "perUnderstanding": 0.3,                           // 원본
       "fumbleDread": 5                                   // 임시: 정신력이 준다는 것은 후퇴도주, 값은 새로 정했다
+    },
+    "directives": {
+      // 임시: 리더명령 v0.17은 20과 40이다. 그런데 파티 구성 v0.9가 정한 첫 리더들의 통솔력이 10~19라, 그 안에서 나뉘도록 낮췄다
+      "focusLeadership": 10, "actionLeadership": 15,
+      "cooldown": 10, "seconds": 5,                      // 문서: 리더명령 v0.17
+      "newFocus": 1.5, "switchFocus": 1.2,               // 문서: 리더명령 v0.17
+      "chaseSeconds": 5,                                 // 문서: 리더명령 v0.17
+      "fearScale": 1.3,                                  // 문서: 리더명령 v0.17
+      "lowHealth": 0.3                                   // 문서: 리더명령 v0.17
     }
   }
 }

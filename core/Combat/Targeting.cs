@@ -1,3 +1,4 @@
+using Grim.Core.Humans;
 using Grim.Core.Units;
 using Grim.Core.World;
 
@@ -39,6 +40,9 @@ internal sealed class Targeting(Game game)
     /// <param name="only">이 조건에 맞는 적만 본다</param>
     internal Unit? Choose(Unit unit, Room? within, Func<Unit, bool>? only = null)
     {
+        if (only is null && unit.Mind is { Focus: { } focus } mind && Follow(unit, mind, focus, within) is { } marked)
+            return marked;
+
         _candidates.Clear();
         Candidate? current = null;
         foreach (var (enemy, sighting) in unit.Awareness.Enemies)
@@ -68,6 +72,51 @@ internal sealed class Targeting(Game game)
             return order != 0 ? order : a.Enemy.Id.CompareTo(b.Enemy.Id);
         });
         return current is { } now ? NextTarget(unit, now, within) : FirstTarget(unit, within);
+    }
+
+    /// <summary>
+    /// 리더가 함께 치라고 한 적. 놓쳤으면 마지막으로 안 자리를 잠시 쫓는다.
+    /// 쓰러졌거나 칠 길이 없으면, 또 쫓는 사이에 다른 적과 마주치면 명령을 그만 따르고 스스로 고른다.
+    /// </summary>
+    private Unit? Follow(Unit unit, HumanMind mind, FocusOrder order, Room? within)
+    {
+        var enemy = order.Target;
+        if (mind.FocusOn(mind.Squad) == enemy && enemy.IsTargetable)
+        {
+            bool isKnown = unit.Awareness.Enemies.TryGetValue(enemy, out var sighting);
+            bool isTracked = isKnown && game.Senses.IsTracked(sighting!);
+            var body = isTracked || !isKnown ? enemy.Body : enemy.BodyAt(sighting!.Cell);
+            bool isEngageable = isKnown && IsEngageable(unit, enemy, body, isTracked, within);
+            if (isTracked && isEngageable)
+            {
+                order.LostAt = null;
+                var candidate = new Candidate(enemy, body, 0, 0.0);
+                if (CanHit(unit, candidate) || (!unit.Walk.IsStuck && CanApproach(unit, candidate, within)))
+                    return enemy;
+                // 아직 못 본 칸이 있어 길을 모를 뿐이면, 명령은 그대로 두고 그동안만 스스로 고른다.
+                if (!unit.Walk.IsStuck && game.Routes.CanReach(unit, Stance.Against(unit, body), new WalkRules(within, Blind: true, Quarry: enemy)))
+                    return null;
+            }
+            else
+            {
+                order.LostAt ??= game.Time;
+                if (game.Time - order.LostAt < game.Tuning.Humans.Directives.ChaseSeconds && !IsMet(unit, enemy, within))
+                    return isEngageable ? enemy : null;
+            }
+        }
+        mind.Focus = null;
+        return null;
+    }
+
+    /// <summary>그 적 말고 싸울 적을 마주했는지.</summary>
+    private bool IsMet(Unit unit, Unit but, Room? within)
+    {
+        foreach (var (enemy, sighting) in unit.Awareness.Enemies)
+        {
+            if (enemy != but && enemy.IsTargetable && game.Senses.IsTracked(sighting) && IsEngageable(unit, enemy, enemy.Body, true, within))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>싸움을 시작할 상대. 앞선 몇만 길을 따져 보고, 모두 막혀 있으면 가장 앞선 적이다.</summary>
@@ -147,9 +196,12 @@ internal sealed class Targeting(Game game)
     private static double Score(Unit unit, Unit enemy)
     {
         double score = RoleInterest[(int)unit.Definition.Role, (int)enemy.Definition.Role]
-            * (enemy.Definition.Boss ? 1.5 : enemy.Definition.Structure ? 1.15 : 1.0);
+            * KindScale(enemy.Definition);
         return unit.IsHuman ? score * unit.Mind!.Briefing.DangerOf(enemy.Definition) : score;
     }
+
+    /// <summary>보스와 방어 건물을 더 노리는 배율. 전투 목표 문서의 값이다.</summary>
+    internal static double KindScale(UnitDefinition enemy) => enemy.Boss ? 1.5 : enemy.Structure ? 1.15 : 1.0;
 
     private bool IsAttacking(Unit enemy, Side side) =>
         enemy.Target is { IsAlive: true } prey && prey.Side == side && enemy.IsFighting(game.Time);
